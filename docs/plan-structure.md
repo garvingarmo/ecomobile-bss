@@ -72,7 +72,9 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 
 ## 5. Lifecycle rules (per plan, with company defaults)
 
-| Rule | Example default *(owner)* |
+Every value below is a **setting** (owner, Dec 3 2026): a company default, overridable per plan. Examples only.
+
+| Rule | Example |
 |---|---|
 | Renewal source | Customer wallet, then AutoPay card |
 | Renew when | On the expiry day, N hours before expiry at the carrier |
@@ -81,7 +83,7 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 | Suspend / hotline | After grace: hotline (calls to care only) |
 | Deactivate | N days after suspend; number kept for N days |
 | Reactivate | Allowed within N days; fee; same number |
-| Balances at renewal | Reset (no carry-over) or carry over unused data |
+| Balances at renewal | **Per plan, following the carrier's rules** (owner, Dec 3 2026): reset or carry over, as the carrier plan works |
 | Low-balance / data alerts | At 80 % and 100 % data used |
 
 ## 6. Retail price
@@ -89,11 +91,11 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 | Field | Meaning |
 |---|---|
 | Price | Per period, in cents; effective from / to (history kept) |
-| Tax display | Price shown **plus tax** or **tax included** *(owner)* |
+| Tax display | A **setting**: prices shown plus tax, or tax included (owner, Dec 3 2026) |
 | Family / multi-line price | **Base price + price per extra line**, max lines (as Telgoo5's family config), plus discounts by number of lines **and** by plan (owner, Dec 3 2026): a table of plan × line count → discount |
 | AutoPay discount | Optional discount when the line renews by AutoPay, by payment type (card / bank) |
 | Promotional price | Temporary price with dates (e.g. first month) |
-| Channel price | Same everywhere, or different online *(owner)* |
+| Channel price | **The same in every channel** (stores and online) (owner, Dec 3 2026) |
 | Activation / port-in fees | If any |
 
 ## 7. Wholesale cost rules
@@ -114,7 +116,7 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 | Tax product code | The tax service's code for the service (prepaid wireless, data-only, IoT…), per plan and per add-on |
 | Taxed on | The customer's service / E911 address (ZIP+4 where possible) |
 | Fees | Regulatory and E911 fees the tax service returns (some states charge prepaid wireless E911 at the point of sale) |
-| Where tax is collected | On BSS customer charges (renewals, top-ups, add-ons); dealer sales in the portal *(owner: who collects at the store)* |
+| Where tax is collected | Depends on the sales channel, but **telecom taxes are always calculated and collected by the BSS** (owner, Dec 3 2026): the portal and the other channels ask the BSS for the quote, including tax, and the BSS records it |
 | Exemptions | Business / government customers with an exemption certificate |
 | Records | Tax per charge on the receipt and in the tax report |
 | Service | Not chosen yet: compare Avalara, CCH SureTax, Vertex, CereTax. **Telgoo5 calculates EcoMobile's taxes with SureTax
@@ -145,17 +147,13 @@ then uses exactly that quote.
 ## 11. The portal today and the move
 
 Today the portal holds `ecomobile_plans` (→ `t5_plan_code` → `telgoo5_plans`) and `catalogs` / `catalog_plans`
-(dealer cost). Proposed: the BSS becomes the source of plans; the portal keeps catalogs and dealer cost and reads plans
-from the BSS API; Telgoo5 plan codes become the mapping rows for lines still handled by Telgoo5 *(owner)*.
+(dealer cost). **Agreed (owner, Dec 3 2026)**: the BSS becomes the source of plans; the portal keeps catalogs and dealer cost and
+reads plans from the BSS API; Telgoo5 plan codes become the mapping rows for lines still handled by Telgoo5.
 
-## 12. Questions for the owner
+## 12. Decisions (owner, Dec 3 2026)
 
-Answered Dec 3 2026: plan and price changes are chosen as immediate or at the next renewal; an immediate change gives
-no credit back (unused days and balances are lost).
-
-1. **Tax display**: prices shown plus tax, or tax included?
-2. **Who collects tax** on dealer sales in the store: the dealer (portal) or the BSS?
-3. **Balances at renewal**: reset, or carry over unused data?
-4. **Lifecycle defaults**: grace, suspend and deactivate days; number retention; reactivation window and fee.
-5. **Online prices**: the same as in stores, or different?
-6. **Source of plans**: agree the BSS becomes the source, with the portal reading plans from it?
+Plan and price changes: immediate or at the next renewal, chosen each time; an immediate change gives no credit back ·
+tax display is a setting (plus tax / tax included) · telecom taxes are calculated and collected by the BSS, whatever the
+channel · balances at renewal follow the plan and the carrier · lifecycle values are settings · prices are the same in
+every channel · **the BSS is the source of plans**; the portal reads plans from the BSS and keeps catalogs and dealer
+cost.
