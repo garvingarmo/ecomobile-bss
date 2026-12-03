@@ -62,7 +62,7 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 
 | Rule | Meaning |
 |---|---|
-| Plan changes | Which plans a line may move to (upgrade / downgrade lists). Each change is **immediate or at the next renewal**, chosen when it is made (owner, Dec 3 2026). "At next renewal" is stored as a **scheduled plan** on the line and applied by the renewal engine. An immediate change either **keeps the paid-until date** or **starts a new period today**; pro-rated credit or none *(owner)* |
+| Plan changes | Which plans a line may move to (upgrade / downgrade lists). Each change is **immediate or at the next renewal**, chosen when it is made (owner, Dec 3 2026). "At next renewal" is stored as a **scheduled plan** on the line and applied by the renewal engine. An immediate change either **keeps the paid-until date** or **starts a new period today**. **No credit back** (owner, Dec 3 2026): the customer loses the unused days and balances of the old plan; the dealer / customer is told so before confirming |
 | Advance purchase | Buy **N periods ahead** (e.g. 3 or 6 months), with an optional discount per plan (as Telgoo5's advance purchase) |
 | Add-ons | Which add-ons and top-ups go with the plan; expire with the period or not |
 | Family / multi-line | Min / max lines; which plans may be mixed; one renewal date; pro-rated join (owner, Dec 3 2026); shared pool at the network (family) |
@@ -150,12 +150,12 @@ from the BSS API; Telgoo5 plan codes become the mapping rows for lines still han
 
 ## 12. Questions for the owner
 
-Answered Dec 3 2026: plan and price changes are chosen as immediate or at the next renewal.
+Answered Dec 3 2026: plan and price changes are chosen as immediate or at the next renewal; an immediate change gives
+no credit back (unused days and balances are lost).
 
-1. **Immediate plan change**: does the customer get credit for the unused part of the old plan (pro-rated), or not?
-2. **Tax display**: prices shown plus tax, or tax included?
-3. **Who collects tax** on dealer sales in the store: the dealer (portal) or the BSS?
-4. **Balances at renewal**: reset, or carry over unused data?
-5. **Lifecycle defaults**: grace, suspend and deactivate days; number retention; reactivation window and fee.
-6. **Online prices**: the same as in stores, or different?
-7. **Source of plans**: agree the BSS becomes the source, with the portal reading plans from it?
+1. **Tax display**: prices shown plus tax, or tax included?
+2. **Who collects tax** on dealer sales in the store: the dealer (portal) or the BSS?
+3. **Balances at renewal**: reset, or carry over unused data?
+4. **Lifecycle defaults**: grace, suspend and deactivate days; number retention; reactivation window and fee.
+5. **Online prices**: the same as in stores, or different?
+6. **Source of plans**: agree the BSS becomes the source, with the portal reading plans from it?
