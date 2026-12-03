@@ -1,0 +1,195 @@
+# Carrier structure: scope
+
+Started Dec 3 2026 with the owner. One standard structure for every carrier connection, so adding a carrier means
+filling in the same record and writing one adapter. Staff-only. Status: **proposal**; *(owner)* = decision needed.
+Plans that EcoMobile sells, and how they map onto carriers: `docs/plan-structure.md`.
+
+**Words used.** *Network* = the mobile network a customer is on (T-Mobile, AT&T). *Carrier* (in the BSS: *supplier*)
+= the company the BSS connects to for a network: today the aggregators (MVNAs) PWG, BlueConnects, 321; later IoT
+suppliers. Dealers and customers only ever see the network.
+
+## 1. The carriers
+
+| Code | Name | Network | Kind | Platform behind it | API | Reached today through | BSS status |
+|---|---|---|---|---|---|---|---|
+| `pwg` | PWG | T-Mobile | MVNA | Telgoo5 (MVNA instance) | XML over HTTPS POST (PWG API doc 10/23/2023) | Telgoo5 ECO; BSS lookups live since Dec 3 2026 | **Live: lookups**; changes to build |
+| `321` | 321 Communications | T-Mobile | MVNA | 321's own BSS/OSS | JSON REST, `/api/tmo/v1/*`, OpenAPI 3.0.1 (321 API v1) | — (new) | **Onboarding**: adapter built, answers pending (`docs/321-checklist.md`) |
+| `bc` | BlueConnects | AT&T | MVNA | Telgoo5 (MVNA instance) | JSON over HTTPS POST, API guide v2.3 | Telgoo5 ECO | **Planned** (direct later) |
+| *iot-…* | IoT suppliers (several) | various | IoT supplier | each their own | each their own | — | **Planned** (phase 3) |
+
+Telgoo5 ECO is not a carrier: it is EcoMobile's current BSS. A SIM whose carrier is "handled by Telgoo5" keeps going
+through the portal's existing path until it is moved (decision 2).
+
+## 2. The standard carrier record
+
+Every carrier has the sections below, kept in the database and edited on a staff page (Settings → Carriers), except
+secrets (server `.env` / Secret Manager, never on a page) and the adapter code itself.
+
+### 2.1 Identity and status
+
+| Field | Meaning |
+|---|---|
+| Code, name | Internal only (e.g. `pwg`, "PWG") |
+| Networks | Which networks it gives access to (one or more) |
+| Kind | MVNA, IoT supplier, direct carrier |
+| Handled by | `bss` or `telgoo5` (per carrier now; per SIM batch when a carrier is part-moved) |
+| **Status** | `planned` → `onboarding` → `sandbox` → `live` → `paused` → `retired`. Only `live` carriers receive real orders; `paused` blocks new activations but keeps lookups, renewals and porting running *(owner: what may run while paused)* |
+| Go-live date, contract reference, account / CLEC IDs (non-secret) | |
+| Contacts | Support desk, escalation, account manager, hours, how to open a ticket (always quote our transaction ID) |
+
+### 2.2 Environments (live / sandbox)
+
+| Field | Meaning |
+|---|---|
+| Environments available | Sandbox, live, or live only (PWG and 321's document show live only) |
+| Active environment | `sandbox` or `live`; switching to live is a four-eyes change |
+| Per environment | Base URL; credential *names* (e.g. `SUPPLIER_PWG_TOKEN`), never values; IP allow-list status (our IP registered?); TLS verification on / off (PWG: off, accepted); test SIMs / numbers |
+| Driver | `fake` (answers like the carrier, no calls), `live` |
+
+### 2.3 API settings
+
+| Setting | PWG | 321 | BlueConnects |
+|---|---|---|---|
+| Protocol | XML POST, one URL, `<request type="…">` | JSON POST per endpoint | JSON POST, `wholeSaleApi.session` + `requestType` |
+| Authentication | CLEC id, username, token, PIN in each request + registered IP | `client-id`, `client-api-key` headers | userName, token, PIN in each request + IP |
+| Our request ID | Ours only (no header) | `transaction-id` header (idempotency to confirm) | Ours only |
+| Rate limit | 8 transactions/s per MVNO (shared with Telgoo5 and the portal) | To confirm | 8 transactions/s per IP |
+| Timeouts | Query 15 s, change 60 s (settings) | Query 20 s, change 60 s | to set |
+| Retries | Queries only | Queries only | Queries only |
+| Failure format | `status="failure"` + `errors/error/code,message` | HTTP 200 + `data.error`; `result[].status` SUCCESS / WARNING / ERROR | Error codes 99–921 (527 in progress, 909 MDN not ours, 910 SIM not ours, 921 too many attempts) |
+| Maintenance windows | to collect | to collect | to collect |
+
+Plus, for every carrier: an **error-code table** (carrier code → plain meaning → retry allowed? → what staff see →
+what dealers see), filled as codes are met.
+
+### 2.4 Functions (what the carrier can do)
+
+The BSS's standard functions, and the carrier's call for each. Empty = not offered (or not documented yet).
+
+| Standard function | PWG | 321 | BlueConnects |
+|---|---|---|---|
+| SIM status | QuerySIM ✅ live | QuerySIM | validateSIM |
+| Device check | QueryDevice | QueryDevice, QueryIMEI, QueryDeviceUnlockStatus | validateDevice |
+| Coverage | GetCoverage, GetCoverage2 | CheckNetworkCoverage (incl. 5G) | getCoverageInfo |
+| Line details | GetServiceInfo ✅ built | SubscriberInquiry | subscriberInquiry |
+| Balance / usage | GetServiceInfoOnlyOcs, QueryUsage | QuerySubscriberUsage, QueryPoolUsage | (in inquiry) |
+| Activate | Activate (ESN/SIM + customer) | ActivateSubscriber / …WithAddress | activateNewSubscriber (**async**) |
+| eSIM profile / QR | GetESIMProfile | QueryeSIMProfileStatus (QR delivery to confirm) | getESIM, getRSPESIM, eSIMProfiles, eSimDeviceDetails, resendOTAProfile |
+| Buy / renew plan | Purchase a Plan, Cancel Purchase | (to confirm: renewal model) | purchasePlan (top-up), updateAirtimeExpiry |
+| Change plan | ChangePlan | Products (ReplaceProduct) | changePlan, changeBillingCode |
+| Add / remove feature (SOC) | AddWFC, … | Products (Add / Remove), QueryProducts | updateServicePackage |
+| Adjust balance | AdjustBalance (single / multiple / shared) | AdjustBalance (A additional / B base) | |
+| Suspend / restore (hotline) | WirelessHotline / RemoveHotline | SuspendSubscriber / RestoreSubscriber | suspendSubscriber / restoreSubscriber, suspendService / restoreService |
+| Deactivate / reactivate | Disconnect / Reconnect | DeActivateSubscriber / ReActivateSubscriber | deactivateSubscriber / reactivateSubscriber |
+| Change SIM | SwapESN | ChangeSIM | swapSIM |
+| Change IMEI | (DeviceSwapNotification) | ChangeIMEI | swapIMEI |
+| Change number | SwapMDN | ChangeMSISDN | swapMSISDN |
+| E911 / Wi-Fi Calling | Update E911 Address, Add WFC | UpdateE911Address, ProductsWithAddressUpdate | (to check) |
+| Address validation | | ValidateAddress | |
+| Port-in | ValidatePort, ActivatePortIn, QueryPortInStatus, ModifyPortIn, CancelPortIn, PortinWithChangeMSISDN | CheckPortInEligibility, CreatePortIn (ByPlanSOC), QueryPortInStatus, UpdatePortIn, CancelPortIn | validatePortIn, portIn, queryPortIn, updatePort, cancelPortIn, inquirePort |
+| Port-out | ValidatePortOutEligibility, Partner Portout Validation | PortOutValidation, PortOutDeactivation | portOut + notifications |
+| Family / pooled lines | Add / Remove Line Parent and Child | QueryPoolUsage (pool model to confirm) | |
+| Voicemail | Voicemail Password Reset, Change Voicemail Language | ResetVMPassword | resetVoicemailPassword |
+| SMS to the line | | SendSMS | sendSMS |
+| Network tools | QueryHLR, CancelDeviceLocation | CancelDeviceLocation, QueryNetwork | confirmHLRRegistration, netIPInquiry |
+| Plan list | (from onboarding profile) | QueryPhonePlans, GetActivePlanSOC | getVendorPlans, getBillingCode |
+| Other | | QueryCIM, NGPInquiry, ManagePhoneList, UpdateLabel | updateCallForward, updateSubscriberProfile |
+
+Per function the record also holds: **on / off** for EcoMobile (a function can exist but be switched off), **sync or
+async**, **changes something?** (never retried blindly), **min role** to use it on the staff site.
+
+### 2.5 Async settings and notifications
+
+| Setting | Meaning |
+|---|---|
+| Async functions | Which answer later (BlueConnects: activation result to a `returnUrl`) |
+| Callback URL | Ours, per carrier (e.g. `https://bss.ecomobile.com/api/carriers/bc/notify`), signed / IP-checked |
+| Notifications received | Port-out, port-out deactivation, device change (new IMEI), usage threshold, activation result… (BlueConnects sends all four; PWG has DeviceSwapNotification; 321 to confirm) |
+| Polling fallback | When a carrier does not notify: what to poll (port status, line status), how often, for how long |
+| Timeouts | How long to wait for an async answer before staff are alerted |
+
+### 2.6 Carrier plans (their catalog)
+
+One row per carrier plan, kept in sync (API where the carrier has a plan list; otherwise entered from the onboarding
+profile):
+
+| Field | Meaning |
+|---|---|
+| Carrier plan code / id | PWG plan ID, 321 `plan_soc`, BlueConnects plan / billing code |
+| Name (carrier's) | Internal only |
+| Allowances | Data total, high-speed data, talk, text, hotspot, international, in the carrier's units (+ converted) |
+| Validity | Days / monthly; whether the carrier enforces expiry (PWG, BlueConnects: yes; 321: to confirm) |
+| eSIM allowed, BYOD allowed | |
+| Pool / family capable | |
+| Wholesale cost | Monthly price, effective from / to (history kept) |
+| Status | Live at the carrier / retired; new plans arrive **unconfirmed** until staff confirm (as in the portal today) |
+| Area limits | ZIP / state restrictions if any |
+
+### 2.7 Features (SOC codes)
+
+| Field | Meaning |
+|---|---|
+| SOC / feature code | e.g. Wi-Fi Calling, hotspot, international, roaming block, voicemail, data throttle |
+| Kind | Standard EcoMobile feature it represents (`wifi_calling`, `hotspot`, `intl_calling`, `voicemail`, `roaming_block`, `throttle`, …) |
+| Default at activation | On / off |
+| Rules | Needs (WFC needs an E911 address); excludes (two throttles); order (e.g. send OFF before ON where the carrier needs it) |
+| Cost | Wholesale cost if any |
+| Add / remove call | Which function adds / removes it |
+
+### 2.8 Defaults
+
+Default features at activation; E911 handling (ask at activation or later); number selection (area code / NGP by ZIP);
+label format sent to the carrier (our line ID); voicemail language; default plan for a port-in when the dealer does not
+choose; ZIP used for plan lists.
+
+### 2.9 Porting rules (port-in)
+
+| Rule | Meaning |
+|---|---|
+| Eligibility check first | Always call the carrier's port-in check before creating the order |
+| Required fields | Number, old carrier account number, PIN / passcode, name, billing address, ZIP; which are optional |
+| Formats | PIN length, account number characters |
+| Follow-up | Poll status every N minutes for N days, or notification |
+| Rejection codes | Carrier code → plain reason → what the dealer is asked to fix |
+| Resubmit | How many updates allowed; auto-cancel after N days *(owner)* |
+| Activation while porting | Temporary number or not; what happens to the SIM if the port is cancelled |
+
+### 2.10 Port-out validation rules
+
+| Rule | Meaning |
+|---|---|
+| What we check | Account number = our account ID; PIN = the customer's number-transfer PIN; name / ZIP if sent |
+| Who answers | The carrier asks us (validation call) or decides itself with data we gave it |
+| Deadline | Answer time |
+| After a port-out | Stop renewals, mark the line ported out, final wallet handling, notify the customer and dealer, free the SIM |
+
+### 2.11 Business rules
+
+- **Status mapping**: carrier status → EcoMobile line status (active, suspended, hotlined, deactivated, ported out),
+  per carrier.
+- **Plan period**: who keeps expiry (carrier or BSS); what happens at expiry at the carrier (hotline, suspend, disconnect)
+  and after how many days; number retention window; reactivation window.
+- **Renewal**: function used (purchase plan / replace product / adjust balance); timing (before expiry by N hours).
+- **Plan change**: immediate or at renewal; balance carry-over.
+- **Sequences**: e.g. Wi-Fi Calling OFF then ON; top-up only on certain statuses (today's Telgoo5 rules); one call at a
+  time where tokens are single-use.
+- **Limits**: changes per day (SIM / number changes), port updates.
+
+### 2.12 Reconciliation
+
+Invoice frequency and format; matching keys (MSISDN, ICCID, plan code, dates); what counts as a difference; who is told.
+
+## 3. Tables (technical)
+
+`carriers`, `carrier_environments`, `carrier_functions`, `carrier_error_codes`, `carrier_notifications`,
+`carrier_plans` (+ `carrier_plan_costs` history), `carrier_features`, `carrier_feature_rules`, `carrier_status_map`,
+`carrier_port_rules`, `carrier_settings` (key / value for the rest). Secrets stay in the server's environment.
+The current `config/suppliers.php` becomes the defaults for these tables.
+
+## 4. Questions for the owner
+
+1. **Paused carrier**: may renewals, porting and lookups continue while new activations are blocked?
+2. **PWG and BlueConnects plan lists**: from the onboarding profiles (please share), or does Telgoo5 ECO's plan list
+   already hold their codes (`telgoo5_plans`)?
+3. **IoT suppliers**: names, so they can be listed (planned).
+4. **Port-in auto-cancel**: after how many days without completion?

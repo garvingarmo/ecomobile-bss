@@ -1,0 +1,146 @@
+# Plan structure management: scope
+
+Started Dec 3 2026 with the owner. How EcoMobile defines the plans it sells, and maps each one onto the carriers that
+deliver it. Staff-only. Status: **proposal**; *(owner)* = decision needed. Carriers, their plans and features:
+`docs/carrier-structure.md`.
+
+## 1. The idea
+
+```
+EcoMobile plan ("$10 Plan")                         what dealers and customers buy (name, price, rules)
+  ├─ version 3 (current), version 2 (old)           every change of price / content is a new version
+  ├─ carrier mappings
+  │    ├─ PWG  → plan ID 1910 + features [WFC, VM]  (physical PWG SIMs)
+  │    └─ 321  → plan_soc XYZ + features [WFC]      (321 SIMs, and eSIM: "eSIM goes to 321")
+  ├─ lifecycle rules (period, renewal, grace, suspend, deactivate)
+  ├─ retail price (+ multi-line / family discounts, promotions)
+  ├─ wholesale cost (per carrier, from the carrier plan + features)
+  └─ tax settings (tax code for the tax service, fees)
+```
+
+The **portal keeps dealer catalogs and dealer cost** (decision 13): it picks from the BSS's plans and adds its own
+dealer price. The BSS is the source of truth for what a plan *is*, what it costs at retail, and how it is delivered.
+
+## 2. EcoMobile plan
+
+| Field | Meaning |
+|---|---|
+| Plan code | Stable internal code (e.g. `ECO-10`) |
+| Name, short description | Dealer- and customer-facing: plain words, no carrier names |
+| Kind | Single line, family (shared balance), multi-line (own balances), add-on, data top-up, international, IoT, data-only |
+| Networks | Which networks it can be sold on |
+| Status | Draft → active → hidden (not sold, still renews) → retired (migrate customers) |
+| Channels | Where it is sold: dealer portal, My Account, self-activation, API partners |
+| Allowances | Talk, text, total data, high-speed data, hotspot, international; shown to customers |
+| Period | 30 days or calendar month |
+| Allowed for | New activation, port-in, renewal, plan change into it |
+| SIM types | Physical, eSIM, BYOD |
+| Display | Order in lists, badge (e.g. "Most popular"), terms text |
+
+Every change to price, allowances or mappings creates a **new version** with an effective date; lines keep the version
+they bought until renewal *(owner: or switch at once)*. Changes are a four-eyes action (access control).
+
+## 3. Carrier mapping
+
+One row per carrier that delivers the plan:
+
+| Field | Meaning |
+|---|---|
+| Carrier | `pwg`, `321`, `bc`, … |
+| Carrier plan | The carrier plan (code / id) from that carrier's catalog |
+| Features | Carrier features (SOCs) to add at activation, and at renewal if needed |
+| eSIM route | Whether eSIM orders of this plan on this network go to this carrier ("eSIM goes to"; one per plan and network) |
+| Effective from / to | So a plan can move carrier for new lines from a date |
+| Checks | The mapping is valid only if the carrier plan is live and its allowances match the EcoMobile plan (warning if not) |
+
+Rules from the owner (Dec 3 2026): physical SIM → the SIM's carrier (only plans mapped to that carrier are offered);
+eSIM → the plan's eSIM route; one plan can be on several carriers; plan changes and renewals stay on the line's carrier.
+
+## 4. Business rules
+
+| Rule | Meaning |
+|---|---|
+| Plan changes | Which plans a line may move to (upgrade / downgrade lists); now or at renewal; pro-rated credit or none |
+| Add-ons | Which add-ons and top-ups go with the plan; expire with the period or not |
+| Family / multi-line | Min / max lines; which plans may be mixed; one renewal date; pro-rated join (owner, Dec 3 2026); shared pool at the network (family) |
+| Eligibility | E.g. port-in only, new customers only, one per customer, ZIP / state limits |
+| Promotions | Which coupons may apply |
+| Dealer rules | Kept in the portal (catalogs, dealer cost, commissions) |
+
+## 5. Lifecycle rules (per plan, with company defaults)
+
+| Rule | Example default *(owner)* |
+|---|---|
+| Renewal source | Customer wallet, then AutoPay card |
+| Renew when | On the expiry day, N hours before expiry at the carrier |
+| Reminders | 3 days and 1 day before; on renewal; on failure |
+| Grace | N days after expiry: line still works? (carrier-dependent) |
+| Suspend / hotline | After grace: hotline (calls to care only) |
+| Deactivate | N days after suspend; number kept for N days |
+| Reactivate | Allowed within N days; fee; same number |
+| Balances at renewal | Reset (no carry-over) or carry over unused data |
+| Low-balance / data alerts | At 80 % and 100 % data used |
+
+## 6. Retail price
+
+| Field | Meaning |
+|---|---|
+| Price | Per period, in cents; effective from / to (history kept) |
+| Tax display | Price shown **plus tax** or **tax included** *(owner)* |
+| Multi-line / family discounts | By number of lines (2nd, 3rd, 4th+) **and** by plan (owner, Dec 3 2026): a table of plan × line count → discount |
+| Promotional price | Temporary price with dates (e.g. first month) |
+| Channel price | Same everywhere, or different online *(owner)* |
+| Activation / port-in fees | If any |
+
+## 7. Wholesale cost rules
+
+| Field | Meaning |
+|---|---|
+| Per carrier mapping | Carrier plan cost + feature costs = monthly wholesale cost on that carrier |
+| One-off costs | Activation, port-in, SIM / eSIM, number change fees per carrier |
+| Usage costs | Overage, data top-up cost (MB), international rates |
+| Effective dates | Cost history, so reports for past months use past costs |
+| Margin | Retail (after discounts, before tax) − wholesale − dealer commission (from the portal) = margin per line, per plan, per carrier |
+| Reconciliation | The carrier's invoice is checked against these costs line by line |
+
+## 8. Taxes
+
+| Field | Meaning |
+|---|---|
+| Tax product code | The tax service's code for the service (prepaid wireless, data-only, IoT…), per plan and per add-on |
+| Taxed on | The customer's service / E911 address (ZIP+4 where possible) |
+| Fees | Regulatory and E911 fees the tax service returns (some states charge prepaid wireless E911 at the point of sale) |
+| Where tax is collected | On BSS customer charges (renewals, top-ups, add-ons); dealer sales in the portal *(owner: who collects at the store)* |
+| Exemptions | Business / government customers with an exemption certificate |
+| Records | Tax per charge on the receipt and in the tax report |
+| Service | Not chosen yet: compare Avalara, CCH SureTax, Vertex, CereTax |
+
+## 9. Tables (technical)
+
+`plans`, `plan_versions`, `plan_carrier_mappings`, `plan_mapping_features`, `plan_lifecycle_rules`, `plan_prices`,
+`plan_discounts` (plan × line count), `plan_promotions`, `plan_wholesale_costs`, `plan_tax_settings`,
+`plan_change_rules`, `plan_addons`. Money in cents; every table with effective dates keeps history.
+
+## 10. Staff pages
+
+1. **Plans**: list (status, carriers, price, active lines), plan page with tabs: details, carriers, lifecycle, prices
+   and discounts, costs and margin, taxes, history.
+2. **Carrier plans**: per carrier, their catalog with sync, "unconfirmed" new plans, costs.
+3. **Mapping check**: plans whose carrier plan is retired or whose allowances differ.
+4. **Price change**: new version with a date, four-eyes approval, preview of affected lines.
+
+## 11. The portal today and the move
+
+Today the portal holds `ecomobile_plans` (→ `t5_plan_code` → `telgoo5_plans`) and `catalogs` / `catalog_plans`
+(dealer cost). Proposed: the BSS becomes the source of plans; the portal keeps catalogs and dealer cost and reads plans
+from the BSS API; Telgoo5 plan codes become the mapping rows for lines still handled by Telgoo5 *(owner)*.
+
+## 12. Questions for the owner
+
+1. **Price changes**: existing lines keep their price until the next renewal, or change at once?
+2. **Tax display**: prices shown plus tax, or tax included?
+3. **Who collects tax** on dealer sales in the store: the dealer (portal) or the BSS?
+4. **Balances at renewal**: reset, or carry over unused data?
+5. **Lifecycle defaults**: grace, suspend and deactivate days; number retention; reactivation window and fee.
+6. **Online prices**: the same as in stores, or different?
+7. **Source of plans**: agree the BSS becomes the source, with the portal reading plans from it?
