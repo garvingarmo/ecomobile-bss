@@ -20,3 +20,22 @@ No secrets in this file. Every server command is run by the owner.
   into the BSS `.env` on the server; it is never printed or pasted.
 - Check: `REDISCLI_AUTH="$(cat /root/bss-redis.secret)" redis-cli ping` → `PONG`.
 - The BSS uses the Predis library (no PHP extension added to cPanel's PHP).
+
+## The BSS site (installed Dec 3 2026)
+
+- cPanel account `bssadmin`, domain `bss.ecomobile.com` (ea-php85, AutoSSL). Code in `/home/bssadmin/bss` (git, read-only
+  deploy key `/home/bssadmin/.ssh/bss_deploy`); `public_html` is a link to `/home/bssadmin/bss/public` (cPanel's original
+  folder kept as `public_html.cpanel-original`).
+- Composer: `/home/bssadmin/bin/composer`, run as `php -d allow_url_fopen=1 …` (allow_url_fopen stays off for the sites).
+- Database `bssadmin_bss`, user `bssadmin_bss` (cPanel). `.env` is mode 600; its secrets were written with
+  `tools/env-set.php` (never printed). Cron: `schedule:run` every minute as bssadmin.
+- Commands run as root from `/home/bssadmin/bss`:
+  `runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
+- Update: `runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
+- Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
+
+## NGINX (ea-nginx) in front of Apache
+
+- cPanel's NGINX caching is ON server-wide (200/301/302 kept 60 min, stale copies served on errors). Switched OFF for
+  `bssadmin` on Dec 3 2026 (`ea-nginx cache bssadmin --enabled=0`). Every BSS answer also sends
+  `Cache-Control: no-store, private`. Server-wide: recommended off for all the sites (owner to decide).
