@@ -3,6 +3,8 @@
 namespace App\Suppliers;
 
 use App\Suppliers\Fake\FakeSupplier;
+use App\Suppliers\Pwg\Client as PwgClient;
+use App\Suppliers\Pwg\PwgSupplier;
 use App\Suppliers\ThreeTwoOne\Client as ThreeTwoOneClient;
 use App\Suppliers\ThreeTwoOne\ThreeTwoOneSupplier;
 use InvalidArgumentException;
@@ -30,6 +32,7 @@ class Suppliers
 
         return match ($code) {
             '321' => new ThreeTwoOneSupplier(new ThreeTwoOneClient($config)),
+            'pwg' => new PwgSupplier(new PwgClient($config)),
             default => throw new InvalidArgumentException("No live adapter for {$code}."),
         };
     }

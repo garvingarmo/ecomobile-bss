@@ -14,4 +14,9 @@ final class NotConfirmedYet extends LogicException
     {
         return new self("{$supplier}: the request for {$operation} is not confirmed yet (check the API specification).");
     }
+
+    public static function notBuilt(string $supplier, string $operation): self
+    {
+        return new self("{$supplier}: {$operation} is not built yet.");
+    }
 }

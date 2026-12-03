@@ -1,0 +1,241 @@
+<?php
+
+namespace Tests\Feature\Suppliers;
+
+use App\Models\SupplierCall;
+use App\Suppliers\NotConfirmedYet;
+use App\Suppliers\Outcome;
+use App\Suppliers\Pwg\Client;
+use App\Suppliers\Pwg\PwgSupplier;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Answers below are PWG's own samples from its API document (10/23/2023). */
+class PwgTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const URL = 'https://pwg.test/api/';
+
+    private const QUERY_SIM_OK = <<<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<session><clec><id>1004</id></clec><timestamp>20210105075106</timestamp></session>
+<response status='success' timestamp='20210105075106' type='GetQuerySIMResponse'>
+<SIM>8901260000000001236</SIM>
+<ACTIVATIONELIGIBLE>FALSE</ACTIVATIONELIGIBLE>
+<WFCEligible>TRUE</WFCEligible>
+<PUK1>04742099</PUK1>
+<PUK2>00930130</PUK2>
+<CREATEDATE>2017-04-11T09:40:20Z</CREATEDATE>
+<EXPIRATIONDATE></EXPIRATIONDATE>
+<ICCIDSTATUS>INUSE</ICCIDSTATUS>
+<statusCode>SUCCESS</statusCode>
+<description>SUCCESS</description>
+</response>
+</wholeSaleApi>
+XML;
+
+    private const FAILURE = <<<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<session><clec><id>1004</id></clec><timestamp>20200603093324</timestamp></session>
+<response timestamp="20200603093324" status="failure">
+<errors><error><code>GENS-0031</code><message>SIM NOT FOUND</message></error></errors>
+</response>
+</wholeSaleApi>
+XML;
+
+    private const SERVICE_INFO = <<<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<session><clec><id>1004</id></clec><timestamp>20150609122321</timestamp></session>
+<response status="success" timestamp="20150609122321" type="GetServiceInfoResponse">
+<mdn>9045550101</mdn>
+<sim>8901260000000001236</sim>
+<IMEI></IMEI>
+<status>ACTIVE</status>
+<billCycleDay>16</billCycleDay>
+<plan><plan>Prepaid Services</plan><effectiveDate>2014-12-15</effectiveDate></plan>
+<socs><soc>VM</soc><effectiveDate>2014-12-15</effectiveDate></socs>
+<socs><soc>NOROAM</soc><effectiveDate>2015-05-13</effectiveDate></socs>
+<BALANCEDETAIL>
+<SUBSCRIBERSTATE>ACTIVE</SUBSCRIBERSTATE>
+<HOTLINENUMBER></HOTLINENUMBER>
+<HOTLINECHARGEABLE></HOTLINECHARGEABLE>
+<PURCHASE><PURCHASEID>128927</PURCHASEID><TARIFFNAME>Activation Plan 2</TARIFFNAME><PLANCODE>1910</PLANCODE>
+<BALANCES><SUBSCRIPTIONID>128927</SUBSCRIPTIONID><UOM>SECOND</UOM><BALANCE>60</BALANCE><VALIDFROM>2015-05-13 23:55:08</VALIDFROM><VALIDTO>2015-06-12 23:55:08</VALIDTO></BALANCES>
+</PURCHASE>
+<PURCHASE><PURCHASEID>128928</PURCHASEID><TARIFFNAME>100 Voice Add on</TARIFFNAME><PLANCODE>1912</PLANCODE>
+<BALANCES><SUBSCRIPTIONID>128928</SUBSCRIPTIONID><UOM>SECOND</UOM><BALANCE>6000</BALANCE><VALIDFROM>2015-05-13 23:55:08</VALIDFROM><VALIDTO>2015-06-01 23:55:08</VALIDTO></BALANCES>
+</PURCHASE>
+<TOTALBALANCE><TALK>101</TALK><TEXT>0</TEXT><DATA>0</DATA></TOTALBALANCE>
+</BALANCEDETAIL>
+<statusCode>SUCCESS</statusCode>
+<description>Successful Subscriber Inquiry</description>
+</response>
+</wholeSaleApi>
+XML;
+
+    private function config(array $override = []): array
+    {
+        return $override + [
+            'base_url' => self::URL, 'clec_id' => '1004', 'username' => 'test-user',
+            'token' => 'test-token-not-real', 'pin' => '9999', 'query_retries' => 1,
+        ];
+    }
+
+    private function supplier(array $override = []): PwgSupplier
+    {
+        return new PwgSupplier(new Client($this->config($override)));
+    }
+
+    public function test_query_sim_sends_the_documented_xml_and_returns_plain_data_without_puks(): void
+    {
+        Http::fake([self::URL => Http::response(self::QUERY_SIM_OK)]);
+
+        $result = $this->supplier()->querySim('8901260000000001236');
+
+        $this->assertSame(Outcome::Success, $result->outcome);
+        $this->assertSame([
+            'iccid' => '8901260000000001236', 'status' => 'inuse', 'activation_eligible' => false,
+            'wifi_calling_eligible' => true, 'created' => '2017-04-11T09:40:20Z', 'expires' => null,
+        ], $result->data);
+
+        Http::assertSent(function (Request $r) {
+            $xml = simplexml_load_string($r->body());
+
+            return $r->method() === 'POST'
+                && str_contains($r->header('Content-Type')[0], 'text/xml')
+                && (string) $xml->session->clec->id === '1004'
+                && (string) $xml->session->clec->agentUser->username === 'test-user'
+                && (string) $xml->request['type'] === 'QuerySIM'
+                && (string) $xml->request->esn === '8901260000000001236';
+        });
+    }
+
+    public function test_credentials_and_puks_never_reach_the_log(): void
+    {
+        Http::fake([self::URL => Http::response(self::QUERY_SIM_OK)]);
+
+        $this->supplier()->querySim('8901260000000001236');
+
+        $call = SupplierCall::sole();
+        $this->assertSame('pwg', $call->supplier);
+        $this->assertSame('QuerySIM', $call->operation);
+        $this->assertFalse($call->state_changing);
+        $json = json_encode($call->toArray());
+        foreach (['test-token-not-real', '9999', '04742099', '00930130'] as $secret) {
+            $this->assertStringNotContainsString($secret, $json);
+        }
+        $this->assertSame('***', $call->response['PUK1']);
+        $this->assertSame('***************1236', $call->request['esn']);
+        $this->assertSame('***************1236', $call->response['SIM']);
+    }
+
+    public function test_failure_answer_is_a_refusal_with_code_and_message(): void
+    {
+        Http::fake([self::URL => Http::response(self::FAILURE)]);
+
+        $result = $this->supplier()->querySim('8901260000000009999');
+
+        $this->assertSame(Outcome::Failed, $result->outcome);
+        $this->assertSame('GENS-0031', $result->errorCode);
+        $this->assertSame('SIM NOT FOUND', $result->errorMessage);
+        $this->assertSame([], $result->data);
+    }
+
+    public function test_line_inquiry_finds_plan_expiry_balances_and_features(): void
+    {
+        Http::fake([self::URL => Http::response(self::SERVICE_INFO)]);
+
+        $result = $this->supplier()->lineInquiry('9045550101');
+
+        $this->assertTrue($result->ok());
+        $this->assertSame('9045550101', $result->get('msisdn'));
+        $this->assertSame('8901260000000001236', $result->get('iccid'));
+        $this->assertNull($result->get('imei'));
+        $this->assertSame('active', $result->get('status'));
+        $this->assertSame('1910', $result->get('plan_code'));
+        $this->assertSame('Activation Plan 2', $result->get('plan_name'));
+        $this->assertSame('2015-06-12 23:55:08', $result->get('plan_valid_to'));
+        $this->assertSame(['talk' => '101', 'text' => '0', 'data' => '0'], $result->get('balance'));
+        $this->assertSame(['VM', 'NOROAM'], $result->get('features'));
+        Http::assertSent(fn (Request $r) => (string) simplexml_load_string($r->body())->request->mdn === '9045550101');
+    }
+
+    public function test_warning_on_success_is_kept(): void
+    {
+        $body = str_replace('<statusCode>SUCCESS</statusCode>', '<warning>Failed To Add WFC</warning><statusCode>SUCCESS</statusCode>', self::QUERY_SIM_OK);
+        Http::fake([self::URL => Http::response($body)]);
+
+        $result = $this->supplier()->querySim('8901260000000001236');
+
+        $this->assertSame(Outcome::Warning, $result->outcome);
+        $this->assertSame(['Failed To Add WFC'], $result->warnings);
+    }
+
+    public function test_unreadable_answer_and_gateway_error_are_unknown_and_queries_retry(): void
+    {
+        $n = 0;
+        Http::fake(function () use (&$n) {
+            $n++;
+
+            return $n === 1 ? Http::response('<html>proxy error</html>', 200) : Http::response('', 502);
+        });
+
+        $result = $this->supplier(['query_retries' => 1])->querySim('8901260000000001236');
+
+        $this->assertSame(Outcome::Unknown, $result->outcome);
+        $this->assertSame(2, $n);
+        $this->assertSame(2, SupplierCall::count());
+    }
+
+    public function test_timeout_is_unknown(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('timed out'));
+
+        $this->assertSame('NO_ANSWER', $this->supplier(['query_retries' => 0])->querySim('8901260000000001236')->errorCode);
+    }
+
+    public function test_special_characters_are_escaped(): void
+    {
+        $xml = (new Client($this->config(['username' => 'a&b<c'])))->xml('QuerySIM', ['esn' => '"><x/>']);
+
+        $parsed = simplexml_load_string($xml);
+        $this->assertSame('a&b<c', (string) $parsed->session->clec->agentUser->username);
+        $this->assertSame('"><x/>', (string) $parsed->request->esn);
+    }
+
+    public function test_missing_login_is_refused_before_any_call(): void
+    {
+        Http::fake();
+        $this->expectException(\RuntimeException::class);
+        try {
+            $this->supplier(['token' => ''])->querySim('8901260000000001236');
+        } finally {
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_changes_are_not_built_yet(): void
+    {
+        $this->expectException(NotConfirmedYet::class);
+        $this->supplier()->suspend('9045550101');
+    }
+
+    public function test_lookup_command_is_read_only_and_prints_plain_data(): void
+    {
+        config(['suppliers.pwg' => $this->config() + ['driver' => 'live', 'network' => 'tmo']]);
+        Http::fake([self::URL => Http::response(self::QUERY_SIM_OK)]);
+
+        $this->artisan('supplier:lookup', ['supplier' => 'pwg', 'what' => 'sim', 'value' => '8901260000000001236'])
+            ->expectsOutputToContain('Outcome: success')
+            ->expectsOutputToContain('activation_eligible')
+            ->doesntExpectOutputToContain('04742099')
+            ->assertSuccessful();
+    }
+}
