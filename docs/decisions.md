@@ -1,0 +1,106 @@
+# Decisions: EcoMobile BSS/OSS
+
+Decisions for the EcoMobile BSS/OSS (copied from the dealer portal planning session, Dec 3 2026).
+Staff-only: aggregator and Telgoo5 names never appear in anything a dealer or customer sees (see CLAUDE.md).
+Background and the aggregators' APIs: `docs/carriers-and-bss.md` in the dealer portal repository. Questions for 321: `docs/321-checklist.md`.
+
+## The picture (owner, Dec 3 2026)
+
+PWG, BlueConnects and 321 are **MVNAs (aggregators)**. PWG and BlueConnects run their business on Telgoo5 themselves;
+321 has its own BSS/OSS.
+
+```
+Today:   Portal / My Account / self-activation ─► Telgoo5 ECO ─► Telgoo5 PWG (MVNA)          ─► T-Mobile
+                                                              └► Telgoo5 BlueConnects (MVNA) ─► AT&T
+New:     Portal / My Account / self-activation ─► EcoMobile BSS ─► 321 BSS (MVNA)            ─► T-Mobile
+Later?:                                           EcoMobile BSS ─► PWG / BlueConnects directly
+```
+
+| Aggregator | Network | Reached through |
+|---|---|---|
+| PWG | T-Mobile | Telgoo5 ECO (today) |
+| BlueConnects | AT&T | Telgoo5 ECO (today) |
+| 321 Communications | T-Mobile | EcoMobile BSS (new) |
+
+The EcoMobile BSS takes the role Telgoo5 ECO has today: the MVNO's retail side (customers, lines, customer wallets,
+plan periods and renewals, SIM inventory, reconciliation against the aggregators). The aggregator does provisioning,
+porting and the wholesale line.
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| 1 | The BSS is a **separate application with its own database**. The portal connects to it the way it connects to Telgoo5 today (an API). | Dec 3 2026 |
+| 2 | Telgoo5 ECO keeps the existing lines. Moving them is a later discussion. | Dec 3 2026 |
+| 3 | The BSS is built so PWG and BlueConnects can be connected **directly** later (one supplier interface, one adapter per aggregator). | Dec 3 2026 |
+| 4 | Dealers and customers see only the **network** (T-Mobile, AT&T), never the aggregator. | Dec 3 2026 |
+| 5 | **Physical SIM: the SIM decides** the aggregator. SIM validation looks the ICCID up in inventory (loaded from each aggregator's SIM files); 321 SIMs are separate stock. There is no choice. | Dec 3 2026 |
+| 6 | **eSIM: the plan decides.** Each catalog plan has an "eSIM goes to" aggregator per network, set by staff (Plan Editor). Example: eSIM + $10 Plan → 321. AT&T eSIM → BlueConnects for now, changeable the same way. | Dec 3 2026 |
+| 7 | One catalog plan can be carried by several aggregators, with one plan code per aggregator (e.g. $10 Plan on 321 and on PWG). | Dec 3 2026 |
+| 8 | Plan list: a physical SIM shows only the plans its aggregator carries; eSIM shows all the network's eSIM plans. | Dec 3 2026 |
+| 9 | Order screen: eSIM = plan first, then the aggregator is known; physical SIM = SIM first (as today). eSIM port-in follows the plan too. | Dec 3 2026 |
+| 10 | Plan changes and renewals stay on the line's aggregator. Moving a line to another aggregator is a SIM change (later feature). | Dec 3 2026 |
+| 11 | **eSIM stock** is a list loaded per aggregator (as with PWG and BlueConnects in Telgoo5 today). At activation the BSS takes the next free eSIM, sends it to the aggregator, marks it used. | Dec 3 2026 |
+| 12 | The next free eSIM is **reserved in one locked step**, so two activations never get the same one. Failure → back to stock; refused by the aggregator → marked "check", never handed out again. | Dec 3 2026 |
+| 13 | **Money stays in the portal**: dealer wallet, catalog dealer cost and commissions work the same for 321 lines as for today's carriers. | Dec 3 2026 |
+
+## Decided Dec 3 2026 (second round)
+
+| # | Decision |
+|---|---|
+| 14 | **Laravel / PHP 8.3** (same as the portal), MySQL-compatible database, Redis queues, the Laravel scheduler. The load is set by the aggregators' rate limits (about 8 transactions/second), not by the language; the API boundary lets a busy part be rewritten later if ever needed. |
+| 15 | **Hosted in a public cloud that can scale (AWS or Google Cloud)**, not the cPanel account: queue workers and the scheduler run all the time, and outbound calls leave from a **fixed IP address** the aggregators can allow-list. Which cloud: to decide. |
+| 16 | **Its own private repository** (e.g. `garvingarmo/ecomobile-bss`) with its own CLAUDE.md. Table changes are Laravel migrations, shown as a dry run first. |
+| 17 | **SIM inventory lives in the BSS**: import of every aggregator's SIM and eSIM files, routing by ICCID, the eSIM pool. Dealer assignment comes later (below). |
+| 18 | The portal's old `sim_inventory` / `sim_assignment` code is **rebuilt, not patched**. |
+
+## Decided Dec 3 2026 (third round)
+
+| # | Decision |
+|---|---|
+| 19 | **Google Cloud** (EcoMobile's DNS is already there). Layout: Cloud Run (API and staff site, scales; a separate always-on worker service), Cloud Scheduler, Cloud SQL (MySQL), Memorystore (Redis), Cloud NAT with a reserved static IP for every aggregator call, Secret Manager, deploys from GitHub Actions (production waits for the owner's approval). |
+| 20 | **The BSS is built on Google Cloud from the start.** The portal, My Account and self-activation stay on the GoDaddy server and move to Google Cloud later, as a separate project. |
+| 21 | **Staff screens**: the BSS has its own staff site (customers, lines, inventory, aggregator logs, reconciliation); the portal's MVNO / CSR pages also show BSS information for convenience. |
+| 22 | **Repository `garvingarmo/ecomobile-bss`** (private). The owner creates it on GitHub (Claude's access cannot create repositories); its CLAUDE.md and first docs are drafted in this session. |
+
+## Hosting facts
+
+- Dealer portal (production and likeprod): GoDaddy VPS in **Phoenix, Arizona** (checked Dec 3 2026).
+- EcoMobile's DNS is on Google Cloud DNS.
+- Region for the BSS: proposed near 321's servers (most calls in an activation go BSS → 321); the portal follows to the
+  same region when it moves. To decide once 321 says where they are.
+
+## Phase 1 scope (proposed, not yet agreed)
+
+SIM / eSIM inventory and routing · physical SIM and eSIM activation on 321 · port-in · customer wallet, top-up and
+monthly renewal · suspend on expiry, restore on payment, deactivate after the grace period · Wi-Fi Calling with E911 ·
+usage and balance · staff site · reconciliation against 321's invoice. Later: AutoPay, My Account and self-activation on
+the BSS, moving a line between aggregators, PWG / BlueConnects direct.
+
+What depends on 321's answers (`docs/321-checklist.md`): who keeps the plan period (if 321 does not, the BSS runs
+the whole clock: renew → suspend → deactivate), polling vs notifications, how eSIM activation codes are delivered.
+
+## Future enhancement: SIM assignment (owner, Dec 3 2026)
+
+Not in phase 1. Today SIMs are not assigned to dealers.
+- Assign SIMs to master agents / dealers (by range, file or scan), passed down the chain; every move logged.
+- Track where each SIM ends up.
+- Lock a SIM to a dealer's accounts so only they can activate it.
+- **SIM-based incentive**: the distributor / dealer the SIM was assigned to may earn an incentive wherever the SIM is
+  finally activated.
+- The portal has an old, unused start: table `sim_inventory` (columns `residual_master_id`, `residual_sub_id`,
+  `residual_emp_id`), `sim_assignment`, page `admin/my-sim-inventory` (`Admin\SimController::simRenge`). Raw SQL and
+  ranges only: rebuild, do not patch.
+
+## Waiting for
+
+- The SIM file layout from each aggregator (headings + 2–3 rows, no PUK / PIN / Ki / OPc): owner, later.
+- 321's answers to the checklist: the owner has only the API document so far.
+- The owner creates `garvingarmo/ecomobile-bss` and gives Claude's GitHub app access to it.
+- 321's server location → the Google Cloud region.
+
+## Done
+
+- Dec 3 2026: picture, routing rules (SIM decides / plan decides), eSIM pool, money in the portal; 321 checklist started;
+  Laravel, cloud hosting, own repository, inventory in the BSS;
+  Google Cloud, BSS on Google Cloud first and the portal later, staff screens.
