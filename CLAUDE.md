@@ -1,6 +1,7 @@
 # EcoMobile BSS/OSS: rules for every Claude session
 
-Laravel 13, PHP 8.3+, MySQL (Cloud SQL), Redis (Memorystore), hosted on Google Cloud. EcoMobile is a prepaid wireless
+Laravel 13, **PHP 8.5** on the server (code stays compatible with 8.3; tests run on both), MySQL / MariaDB, Redis.
+Runs on EcoMobile's GoDaddy VPS (cPanel, AlmaLinux 9) for now; moves to Google Cloud later (decisions 23–24). EcoMobile is a prepaid wireless
 brand (MVNO) sold through dealers. This system is EcoMobile's own BSS/OSS. The dealer portal
 (`garvingarmo/dealerportal`), My Account and the self-activation sites call its API; it calls the aggregators.
 

@@ -68,6 +68,7 @@ porting and the wholesale line.
 | # | Decision |
 |---|---|
 | 23 | **Replaces 20.** The BSS is built and run **on the current GoDaddy VPS** (cPanel) for now, and moves to Google Cloud later. Reason: PWG already accepts calls from this server's IP, the PWG credentials, plans and SIMs are in hand; 321 is not ready yet. |
+| 25 | **PHP 8.5** on the server. Redis installed on the VPS, listening on 127.0.0.1 only, with a password kept on the server; the BSS uses the Predis library (no PHP extension). |
 | 24 | **PWG is the first aggregator connected directly** from the BSS (XML API, same login the portal's Validate SIM uses). 321 follows when its account and answers arrive. The supplier interface stays the same. |
 
 ## Hosting facts
