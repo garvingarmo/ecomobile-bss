@@ -94,9 +94,21 @@ dealer made a sale; the BSS never charges a dealer.
 | **Receipts and statements** | A receipt for every payment and renewal (with tax); monthly statement for business accounts. | 1 (receipts) |
 | **Refunds and adjustments** | Staff refunds and credits with reason and approval limits per role. | 1 |
 
+## 6b. TSP real-time recharge (RTR) (owner, Dec 3 2026) — phase 2
+
+TSPs (third-party prepaid distributors) recharge EcoMobile lines in real time from their own portals and stores, through
+a **partner API**: one key per TSP, allowed only to look up a number (plan, amount due) and to top up / recharge it.
+
+| Module | What it does | Phase |
+|---|---|---|
+| **Partner API (RTR)** | Validate a phone number (is it EcoMobile, which plans / amounts), recharge (wallet amount or a plan), check a transaction, reverse within minutes if allowed. Signed requests, one request ID per recharge (never charged twice). | 2 |
+| **TSP accounts** | Each TSP: key, allowed products, commission / discount, credit limit or prepaid deposit, daily limits, IP allow-list. | 2 |
+| **TSP settlement** | Daily statement per TSP (recharges, reversals, commission), balance / invoice, reconciliation against the TSP's report. | 2 |
+
 ## 6a. PIN vouchers (owner, Dec 3 2026) — phase 2
 
-Prepaid PINs **sold to TSPs** (third-party prepaid distributors). The TSP loads them into its own portal; dealers pull
+Prepaid PINs **sold to TSPs** (third-party prepaid distributors). EcoMobile generates them and **e-mails the TSP the file**
+(encrypted, password sent separately; see `docs/access-control.md`). The TSP loads them into its own portal; dealers pull
 a PIN there and redeem it on EcoMobile (dealer portal, My Account, self-activation).
 
 | Module | What it does | Phase |

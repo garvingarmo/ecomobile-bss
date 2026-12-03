@@ -11,10 +11,10 @@ it. Staff-only document. Status: **proposal**; items marked *(owner)* need a dec
 | **Dealers / master agents** | Through the dealer portal | No: the portal calls the BSS with its channel key; the portal keeps dealer accounts and roles |
 | **Customers** | Through My Account and self-activation | No: those sites call the BSS with their channel keys; customer sign-in stays there |
 | **Systems** (portal, My Account, self-activation, later partners) | BSS API | Channel keys (signed requests), not people |
-| **TSPs** (PIN voucher distributors, phase 2) | API or file exchange *(owner)* | Maybe: a partner account limited to their own PIN lots |
+| **TSPs** (prepaid distributors, phase 2) | **PIN files** e-mailed by EcoMobile; **RTR** (real-time recharge) through a partner API (owner, Dec 3 2026) | **No**: a partner API key per TSP, limited to top-ups / recharges |
 | **Aggregators** (notifications to us) | Webhook endpoint | No: signed / allow-listed callbacks |
 
-So "users" in the BSS are **EcoMobile staff** (and possibly TSP partner accounts later). Everyone else comes through a
+So "users" in the BSS are **EcoMobile staff**: in-house and **outsourced** teams (owner, Dec 3 2026). Everyone else comes through a
 channel that has its own sign-in.
 
 ## 2. The building blocks
@@ -33,9 +33,8 @@ Limits      = numbers attached to a role (max refund, max wallet credit per day)
   Groups are also used to route tickets, to report per team, and to switch a whole team on or off.
 - **A user's access = union of their groups' roles + roles given directly** (direct roles for exceptions only;
   shown in red on the user's page so they are reviewed).
-- **Scope** *(owner)*: today every staff member sees all of EcoMobile. If EcoMobile later runs several brands, or
-  regional teams must see only their region, a role can be limited to a **brand** or **region**. Proposed: build the
-  hook now, use it only when needed.
+- **Scope by brand or region**: left out (owner, Dec 3 2026). Every staff member with a permission sees all of
+  EcoMobile's data for it.
 
 ## 3. Permissions by module
 
@@ -89,39 +88,48 @@ Today's three roles map as: `admin` → Admin, `csr` → Customer care, `invento
 
 Start with one group per team, e.g. **Management**, **Customer care**, **Finance**, **Inventory / warehouse**, **IT**.
 Each group carries its default role. Groups are also used for: ticket queues, team reports, and switching a team off at
-once (e.g. an outsourced care team). *(owner: list your actual teams, and whether any team is outsourced.)*
+once.
+
+EcoMobile has **in-house and outsourced teams** (owner, Dec 3 2026). Each group is marked **in-house** or
+**outsourced**; proposed defaults for outsourced groups: masked data only, no exports, no full answers, optional IP
+restriction to the provider's office, and their own accounts (never shared logins). *(owner: team names.)*
 
 ## 6. Security rules
 
 **Sign-in**
-- Password + two-factor (authenticator app) for every staff account (**in place**). Later option: sign-in with the
-  company's Google Workspace / Microsoft 365 account (SSO), so leaving the company closes BSS access too *(owner)*.
+- Password + two-factor (authenticator app) for every staff account (**in place**). EcoMobile's email is on
+  **Exchange Online (Microsoft 365)**: later option, sign-in with the Microsoft account (SSO through Microsoft Entra ID),
+  so leaving the company closes BSS access too; outsourced staff without EcoMobile Microsoft accounts keep BSS
+  password + two-factor *(owner: when)*.
 - Passwords: at least 12 characters, mixed case and a number (**in place**); checked against known-leaked passwords
   (to add); temporary passwords must be changed at first sign-in (**in place**).
 - Wrong attempts slowed down per email and IP (**in place**); after 10 in a row the account locks for 15 minutes and
   an admin is notified (to add).
 - Sessions: secure cookies (**in place**), signed out after **30 minutes idle** and **12 hours** at most (to set);
   "sign out everywhere" on password change and when an account is switched off.
-- Optional: admin and owner sign-in only from known IP addresses / office VPN *(owner)*.
+- Sign-in from **anywhere with two-factor**, plus an **optional IP restriction per user or per group** (e.g. an
+  outsourced team only from its provider's office) (owner, Dec 3 2026).
 - Email to the user on each new sign-in from a new device / IP (to add).
 
 **Doing things**
 - Least privilege: a new person gets the smallest role that fits; extra access is time-limited if possible.
 - ⚠ actions ask **why** and are recorded (**in place** for SIM codes and full answers).
 - ⚠⚠ actions need a **second person** (four-eyes): the request waits until someone with the permission approves;
-  nobody approves their own request.
-- Money limits per role (refund, wallet credit per action and per day), set by the owner.
+  nobody approves their own request. The list is agreed (owner, Dec 3 2026): price changes, refunds above the limit,
+  PIN generation and export, settings, role changes (and the other ⚠⚠ items above).
+- **Money limits** per role (wallet credit and refund per action and per day): agreed (owner, Dec 3 2026); amounts set on
+  the Roles page.
 - Masking by default: identifiers and personal data are masked unless the role has `*.view_unmasked`.
 - Exports are recorded (who, what, how many rows) and limited by role.
 - CPNI: customer-specific information is given to a caller only after the account PIN / security check; care screens
   show whether the caller was verified.
 
 **Records**
-- **Audit log** of every change (who, what, before / after, when, from which IP), append-only, never edited; kept at
-  least **2 years** *(owner)*.
+- **Audit log** of every change (who, what, before / after, when, from which IP), append-only, never edited; kept **as
+  long as possible** (owner, Dec 3 2026): no automatic deletion; revisit when it grows.
 - **Sensitive-access log** (**in place**): every look at codes, full answers, unmasked data, exports.
-- Monthly **access review**: the owner gets a list of users, their roles, last sign-in, unused accounts; accounts not
-  used for 60 days are switched off automatically *(owner)*.
+- Monthly **access review**: the owner gets a list of users, their roles, last sign-in, unused accounts. Switching off
+  accounts unused for 60 days automatically *(owner: not decided yet)*.
 - Joiner / mover / leaver: accounts created only by Admin / Owner; switching a person off removes all sessions at once.
 
 **Break-glass**
@@ -129,7 +137,10 @@ once (e.g. an outsourced care team). *(owner: list your actual teams, and whethe
 
 **Systems**
 - API channel keys: one per system, signed requests (**in place**); scopes per channel (the portal may activate, My
-  Account may not); rotation every 12 months and at once if exposed.
+  Account may not; a **TSP may only recharge**); rotation every 12 months and at once if exposed.
+- **TSP PIN files** are e-mailed by EcoMobile (owner, Dec 3 2026). A PIN file is money: sent as an **encrypted file**
+  (password-protected archive) with the password sent another way (phone / SMS), each export recorded and needing a
+  second approval; later option, SFTP.
 - Aggregator and gateway keys only in the server's `.env` / Secret Manager, never shown on a page.
 
 ## 7. Staff pages to build
@@ -159,13 +170,15 @@ once (e.g. an outsourced care team). *(owner: list your actual teams, and whethe
 | **With billing** | Money limits, four-eyes approvals, masking by role, export records. |
 | **Later** | SSO, IP allow-list, scopes per brand / region, partner (TSP) accounts, monthly access review email. |
 
-## 10. Questions for the owner
+## 10. Answered by the owner (Dec 3 2026)
 
-1. Your **teams** today (and which are outsourced)?
-2. **SSO**: does EcoMobile use Google Workspace or Microsoft 365 for staff email? Should BSS sign-in use it?
-3. **Admin access only from the office / VPN** (IP allow-list), or from anywhere with two-factor?
-4. **Four-eyes**: agree with the ⚠⚠ list (prices, refunds above limit, PIN generation and export, settings, roles)?
-5. **Money limits** for care: e.g. wallet credit up to $X per action / $Y per day?
-6. **Brands / regions**: any plan for sub-brands or regional teams that should see only their own data?
-7. **Records**: keep the audit log 2 years? Switch off unused accounts after 60 days?
-8. **TSP partner accounts** for PIN vouchers: a sign-in for TSPs, or only file / API exchange?
+In-house and outsourced teams · email on Exchange Online (Microsoft 365) · sign-in from anywhere with two-factor, optional
+IP restriction per user or group · four-eyes list agreed · money limits for care agreed · no scope by brand / region ·
+audit log kept as long as possible · TSPs: PIN files e-mailed, RTR through a partner API (no TSP sign-in).
+
+## 11. Open questions
+
+1. **Team names** (and which are outsourced), to create the groups.
+2. **Microsoft sign-in (SSO)** for in-house staff: now, or later?
+3. **Unused accounts**: switch off automatically after 60 days?
+4. **Money limit amounts** for each care role.
