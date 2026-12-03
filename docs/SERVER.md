@@ -36,6 +36,8 @@ No secrets in this file. Every server command is run by the owner.
 
 ## NGINX (ea-nginx) in front of Apache
 
-- cPanel's NGINX caching is ON server-wide (200/301/302 kept 60 min, stale copies served on errors). Switched OFF for
-  `bssadmin` on Dec 3 2026 (`ea-nginx cache bssadmin --enabled=0`). Every BSS answer also sends
-  `Cache-Control: no-store, private`. Server-wide: recommended off for all the sites (owner to decide).
+- cPanel's NGINX caching is **OFF for the whole server** since Dec 3 2026 (`ea-nginx cache --system --enabled=0`; the
+  defaults kept 200/301/302 for 60 min and served stale copies on errors). `portaladmin` and `clawadmin` had their own
+  "enabled: true" and were reset to follow the server; `bssadmin` is explicitly off. The portal was checked afterwards.
+  Undo: `ea-nginx cache --system --reset` (server) or `ea-nginx cache <user> --enabled=1` (one account).
+- NGINX itself stays (static files, connections, HTTP/2). Every BSS answer also sends `Cache-Control: no-store, private`.
