@@ -5,7 +5,8 @@ namespace App\Suppliers;
 use App\Models\SupplierCall;
 
 /**
- * Writes every aggregator call to `supplier_calls`, with keys never stored and customer data masked.
+ * Writes every aggregator call to `supplier_calls`: the request masked (it never contains our login), the answer
+ * masked in `response` and in full, encrypted, in `response_full` (owner, Dec 3 2026: keep all information returned).
  */
 final class CallLog
 {
@@ -45,6 +46,7 @@ final class CallLog
             'error_message' => $result->errorMessage !== null ? mb_substr($result->errorMessage, 0, 500) : null,
             'request' => self::mask($request),
             'response' => $response === null ? null : self::mask($response),
+            'response_full' => $response,
             'duration_ms' => $durationMs,
         ]);
     }

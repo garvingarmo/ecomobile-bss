@@ -51,7 +51,8 @@ Existing lines stay on Telgoo5 (formerly VCare), reached by the portal directly;
   the line's real state first. Queries may be retried.
 - Stay under each aggregator's rate limit. No fixed pauses: each call goes as soon as the limit allows.
 - All aggregator calls leave from the static Cloud NAT IP the aggregators allow-list.
-- Log requests and answers without keys and with customer data masked.
+- Log every call: the request masked and never with our login; the answer masked in `response` and **in full, encrypted**
+  (APP_KEY) in `response_full` (owner, Dec 3 2026: keep all information returned). Never show `response_full` in lists.
 
 ## Routing rules (owner, Dec 3 2026)
 

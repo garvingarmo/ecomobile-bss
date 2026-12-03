@@ -137,6 +137,22 @@ XML;
         $this->assertSame('***************1236', $call->response['SIM']);
     }
 
+    public function test_the_full_answer_is_kept_encrypted(): void
+    {
+        Http::fake([self::URL => Http::response(self::QUERY_SIM_OK)]);
+
+        $this->supplier()->querySim('8901260000000001236');
+
+        $call = SupplierCall::sole();
+        $this->assertSame('04742099', $call->response_full['PUK1']);
+        $this->assertSame('8901260000000001236', $call->response_full['SIM']);
+        $this->assertSame('INUSE', $call->response_full['ICCIDSTATUS']);
+        $raw = (string) \DB::table('supplier_calls')->value('response_full');
+        $this->assertStringNotContainsString('04742099', $raw);
+        $this->assertStringNotContainsString('ICCIDSTATUS', $raw);
+        $this->assertArrayNotHasKey('response_full', $call->toArray());
+    }
+
     public function test_failure_answer_is_a_refusal_with_code_and_message(): void
     {
         Http::fake([self::URL => Http::response(self::FAILURE)]);
