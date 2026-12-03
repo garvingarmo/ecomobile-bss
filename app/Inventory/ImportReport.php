@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Inventory;
+
+/** What an import found (dry run) or did (applied). Line numbers are the file's own (header = line 1). */
+final class ImportReport
+{
+    public int $rowsInFile = 0;
+
+    /** @var array<string, ?string> ICCID => activation code (eSIM) */
+    public array $toAdd = [];
+
+    /** @var list<int> */
+    public array $invalid = [];
+
+    /** @var list<int> */
+    public array $missingCode = [];
+
+    /** @var list<int> */
+    public array $duplicateInFile = [];
+
+    /** @var list<string> */
+    public array $alreadyInInventory = [];
+
+    public bool $applied = false;
+
+    public ?int $batchId = null;
+
+    /** @param  array<string, ?string>  $columns  the columns used */
+    public function __construct(public readonly array $columns) {}
+}
