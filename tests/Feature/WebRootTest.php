@@ -11,4 +11,13 @@ class WebRootTest extends TestCase
         $this->get('/')->assertNotFound();
         $this->get('/up')->assertOk();
     }
+
+    public function test_no_answer_may_be_stored_by_a_proxy(): void
+    {
+        foreach (['/', '/up', '/api/v1/ping'] as $uri) {
+            $cc = $this->get($uri)->headers->get('Cache-Control');
+            $this->assertStringContainsString('no-store', $cc, $uri);
+            $this->assertStringContainsString('private', $cc, $uri);
+        }
+    }
 }
