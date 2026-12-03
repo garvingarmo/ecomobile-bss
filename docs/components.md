@@ -33,7 +33,7 @@ dealer made a sale; the BSS never charges a dealer.
 | **Settings** | System settings in the database, changed on a staff page with history: brand, time zone, grace periods, renewal times, reminder days, default eSIM aggregator per network, feature switches. No setting needs a deploy. | 1 |
 | **Staff users, roles and audit** | Staff logins (MVNO, CSR, finance, inventory), roles and permissions, two-factor sign-in. Every change by staff or the system is written to an audit log (who, what, before / after). | 1 |
 | **BSS API** | The API the portal, My Account and self-activation call. One signed key per channel, rate limits, request IDs, versioned (`/api/v1`). Returns plain results, never aggregator field names. | 1 |
-| **Integrations registry** | One place listing every outside service (aggregators, gateways, SMS, email, tax, shipping): on / off, test / live, health, last error. Keys stay in Secret Manager; the page shows only that a key is set. | 1 |
+| **Integrations registry** | One place listing every outside service (aggregators, IoT suppliers, payment gateways, SMS, email, tax): on / off, test / live, health, last error. Keys stay in Secret Manager; the page shows only that a key is set. | 1 |
 | **Scheduler and queues** | Renewals, reminders, port checks, reconciliation and imports run as queued jobs with retries, visible on a staff page (running, failed, retry). | 1 |
 | **Outbound webhooks** | The BSS tells the portal and the customer sites when something changes (port complete, line suspended, payment failed), so they do not have to ask. | 2 |
 
@@ -44,7 +44,7 @@ dealer made a sale; the BSS never charges a dealer.
 | **Supplier interface** | One set of operations every aggregator adapter provides: activate, port in, suspend, restore, deactivate, reactivate, change plan / product, adjust balance, usage, change SIM / IMEI / number, E911, device and coverage check, SIM status. | 1 |
 | **321 adapter** | 321's API v1. transaction-id on every call, result / warning / error handling, safe retries, rate limit, call log. A test version answers like 321 without calling it. | 1 |
 | **PWG and BlueConnects adapters** | Direct connection to the other aggregators (owner: "eventually"). | 3 |
-| **IoT aggregator(s)** | Data-only lines for devices (trackers, routers, telematics), when EcoMobile adds an IoT supplier. | 3 |
+| **IoT suppliers** | Owner, Dec 3 2026: **several IoT suppliers / carriers, each with its own API**. Each gets an adapter behind the same supplier interface; the interface declares what each supplier can do (data-only, pooled data, SMS, eSIM), so the BSS only offers what that supplier supports. | 3 |
 | **Aggregator notifications** | Receives events the aggregator sends (port-out, threshold, device change), or polls when it sends none (321 to confirm). | 1 |
 | **Device and coverage checks** | IMEI compatibility, eSIM / VoLTE / Wi-Fi Calling support, blacklist, coverage by address. | 1 |
 | **Number management** | Pick area code / number (NGP), change number, number history per line. | 1 (basic) |
@@ -56,9 +56,10 @@ dealer made a sale; the BSS never charges a dealer.
 |---|---|---|
 | **Plans and plan settings** | Retail plans: price, period (30 days / month), data / talk / text, high-speed amount, hotspot, international, eSIM allowed, renewal rules. One plan code per aggregator that carries it, plus "eSIM goes to" per network. Shared with the portal's catalog (the portal keeps dealer cost). | 1 |
 | **Add-ons and top-ups** | Data top-ups, international packs, hotspot: price and the aggregator product / bucket behind each. | 1 (data top-up) / 2 |
-| **Family plans and multi-line** | One account, several lines: a parent who pays, per-line discounts (2nd line, 3rd line…), shared or separate data, one renewal date or one per line. | 2 |
+| **Family plans** | Owner, Dec 3 2026: **one payment, one synced renewal date for all lines, discounts for multiple lines, shared balances** (one data / talk / text pool for the family; 321 has `QueryPoolUsage` for pooled usage). | 2 |
+| **Multi-line plans** | Same as family (one payment, one synced renewal, multi-line discounts) but **each line keeps its own balance**. | 2 |
 | **Coupons, discounts and promotions** | Codes (amount or %; first month, N months, forever), limits per customer / per code, start / end dates, which plans and channels; automatic promotions (e.g. port-in credit). | 2 |
-| **Taxes and fees** | Telecom taxes and regulatory fees on retail charges (state and local sales / telecom tax, E911 fees, USF if it applies), by the customer's address. Through a tax engine (e.g. Avalara, CCH SureTax); tax shown on receipts and in tax reports. | 1 (to decide) |
+| **Taxes and fees** | Owner, Dec 3 2026: **integrate a tax service**. Telecom taxes and regulatory fees on retail charges (state and local sales / telecom tax, E911 fees, USF if it applies), by the customer's address; tax shown on receipts and in tax reports. Candidates: Avalara (Communications), CCH SureTax, Vertex. | 1 |
 | **IoT plans** | Data-only, pooled data, per-device pricing. | 3 |
 
 ## 4. Customers and CRM
@@ -70,7 +71,7 @@ dealer made a sale; the BSS never charges a dealer.
 | **Customer 360 (staff page)** | One page for a customer: lines, wallet, payments, orders, ports, tickets, notifications sent, notes, audit. | 1 |
 | **Notes and tags** | Staff notes on customers and lines; tags (VIP, fraud watch). | 1 |
 | **Consent and privacy** | SMS / email consent (TCPA), marketing opt-out, CPNI rules (who may see / change an account), data export and deletion requests. | 1 (consent) / 2 |
-| **PIN management** | Account PIN (to verify the customer for support), port-out PIN (number transfer PIN) with reset and expiry, and refill PINs (prepaid cards sold in stores: batches, value, redeemed by whom). Which ones EcoMobile needs: owner to confirm. | 1 (account and port-out PIN) / 2 (refill PINs) |
+| **Account and port-out PIN** | The customer's account PIN (support checks) and number-transfer PIN, with reset. | 1 |
 
 ## 5. Orders, provisioning and porting
 
@@ -88,17 +89,32 @@ dealer made a sale; the BSS never charges a dealer.
 |---|---|---|
 | **Customer wallet (ledger)** | Every credit and debit as a row that is never edited; the balance is their sum. Credits: payments, refill PINs, refunds, promotions. Debits: renewals, add-ons, fees. | 1 |
 | **Renewal engine** | Each line's paid-until date; on the day: take the plan price from the wallet (or AutoPay), renew at the aggregator, extend the date. Not enough money: grace period → suspend → deactivate after N days (settings). Family plans renew from the parent. | 1 |
-| **Payment gateways** | Card and bank payments through gateway adapters. The portal already uses Stripe, Fortis and Plaid (ACH); the BSS uses the same or chosen ones. Card data never touches the BSS (tokens only, PCI). | 1 (one gateway) |
+| **Payment gateways** | Owner, Dec 3 2026: **Stripe, Authorize.net, PayPal Payflow Pro, Fortis and CardPointe**. One gateway interface (charge, refund, void, save card as a token, charge a saved token), one adapter per gateway; which gateway a channel uses is a setting. Card data never touches the BSS (tokens / hosted fields only, PCI). | 1 (first gateway) / 2 (the rest) |
 | **AutoPay** | Saved payment method; charge before the renewal date; retries and reminders when a charge fails (dunning). | 2 |
 | **Receipts and statements** | A receipt for every payment and renewal (with tax); monthly statement for business accounts. | 1 (receipts) |
 | **Refunds and adjustments** | Staff refunds and credits with reason and approval limits per role. | 1 |
+
+## 6a. PIN vouchers (owner, Dec 3 2026)
+
+Prepaid PINs that customers (or dealers on their behalf) redeem instead of paying by card.
+
+| Module | What it does | Phase |
+|---|---|---|
+| **Generate** | Create PINs in **lots** and **batches** (a lot holds batches): how many, value, what they can be used for, **expiry date**, PIN length and format. Random, never sequential; each PIN unique across all lots. | 1 or 2 (to decide) |
+| **What a PIN pays for** | Add wallet (an amount), add / change plan (a set plan), data top-up, international (ILD), new activation. Set per batch. | same |
+| **Assign** | Assign PINs to a customer (and later to a dealer or store, for retail sales). | same |
+| **Validate** | Check a PIN without using it: valid / used / expired / turned off, what it is for and its value. Failed attempts are limited per caller to stop guessing. | same |
+| **Redeem** | Use a PIN once, in one locked step (two redemptions of the same PIN can never both succeed), then credit the wallet or apply the plan / top-up / ILD / activation. | same |
+| **Turn off / on** | Turn off one PIN, a batch or a whole lot (lost, stolen, recalled), and back on. | same |
+| **Export** | Staff export of a batch's PINs for printing or delivery, logged; PINs are stored encrypted (plus a hash for look-up), never shown in logs. | same |
+| **Reports** | Generated / assigned / redeemed / expired / turned off, by lot, batch, value, customer, date; outstanding value (money the PINs still represent). | same |
 
 ## 7. Lifecycle and notifications
 
 | Module | What it does | Phase |
 |---|---|---|
 | **Line lifecycle** | States: reserved → pending (port) → active → grace → suspended → deactivated / ported out; reactivate. Every change logged with who / why. | 1 |
-| **Notification engine** | Sends SMS and email from templates (EcoMobile brand, English / Spanish), records every message, respects consent. SMS through an SMS provider or the aggregator's SendSMS; email through the portal's provider (Mailgun / SendGrid). | 1 |
+| **Notification engine** | Sends SMS and email from templates (EcoMobile brand, English / Spanish), records every message, respects consent. Owner, Dec 3 2026: **SMS through the aggregator's API when it has one (321 SendSMS), otherwise Twilio**. Email through the portal's provider (Mailgun / SendGrid). | 1 |
 | **Lifecycle notifications** | Welcome, activation done, port status, renewal reminder (e.g. 3 days and 1 day before), renewed, payment failed, low balance, data almost used, suspended, about to be deactivated, win-back. Each one switched on / off and timed in Settings. | 1 (main ones) / 2 |
 
 ## 8. Inventory, shipments and fulfilment
@@ -108,8 +124,8 @@ dealer made a sale; the BSS never charges a dealer.
 | **SIM and eSIM inventory** | Import each aggregator's SIM and eSIM files; ICCID → aggregator, network, type, batch; status (in stock, reserved, used, check, void); the eSIM pool. | 1 |
 | **SIM assignment to dealers** | Assign SIMs down the dealer chain, lock a SIM to a dealer, SIM-based incentive wherever it is activated. | 2 |
 | **Device inventory** | Phones and hotspots sold by EcoMobile: model, IMEI, cost, status. | 3 |
-| **Shipments** | Orders from My Account / self-activation / the website that need a SIM or device shipped: pick, pack, label, tracking number, delivered; returns. | 2 |
-| **Shipping integrations** | Labels and tracking through a shipping service (e.g. ShipStation, EasyPost, USPS / UPS directly). | 2 |
+| **Shipments** | Owner, Dec 3 2026: **EcoMobile ships internally**. A fulfilment queue for orders that need a SIM or device (My Account, self-activation, website, dealer SIM orders): pick, pack, which ICCIDs went in the box, tracking number, delivered; returns. | 2 |
+| **Shipping integrations** | Optional later: print labels and follow tracking through a shipping service (e.g. ShipStation, EasyPost, USPS / UPS). | 3 |
 
 ## 9. Support
 
@@ -134,12 +150,18 @@ dealer made a sale; the BSS never charges a dealer.
 |---|---|---|
 | **Line migration** | Moving existing lines from Telgoo5 to the BSS (with PWG / BlueConnects direct): customers, wallets, paid-until dates, history. Separate decision. | 3 |
 
-## Questions for the owner
+## Answered by the owner (Dec 3 2026)
 
-1. **Tax**: how are taxes and fees handled today (does Telgoo5 calculate them, or are prices tax-included)?
-2. **Payment gateways**: which one(s) for customers on the BSS: Stripe, Fortis, another?
-3. **SMS provider**: which one today for customer texts (or none)? 321 also offers SendSMS to its own subscribers.
-4. **PIN management**: account PIN, port-out PIN, refill PIN cards in stores: which ones?
-5. **Shipments**: who ships SIMs today, and with which service?
-6. **IoT**: what kind of IoT products (trackers, routers, cars), and through which supplier?
-7. **Family plans**: how do they work today in Telgoo5 (one renewal date, parent pays, discounts per line)?
+Tax: integrate a tax service · Gateways: Stripe, Authorize.net, Payflow Pro, Fortis, CardPointe · SMS: aggregator API,
+else Twilio · PINs: PIN vouchers (section 6a) · Shipping: internal · IoT: several suppliers, different APIs · Family:
+one payment, synced renewal, multi-line discounts, shared balances; multi-line: same without shared balances.
+
+## Open questions
+
+1. **Tax service**: a preference (Avalara, CCH SureTax, Vertex), or should we compare them?
+2. **First payment gateway** for the 321 launch (the others follow)?
+3. **PIN vouchers in phase 1 or 2?** PIN length / format; are they sold through dealers or stores (assigned to a dealer)?
+   What does "assign to a customer" mean: reserved for that customer only, or a record of who received it?
+4. **Family / multi-line**: when a line joins mid-cycle, is its first period shortened to the family date (pro-rated) or
+   charged in full? How are the multi-line discounts set (per line count, per plan)?
+5. **Shared balances**: one pool at the network (321 pooled plan) or does the BSS keep the pool?
