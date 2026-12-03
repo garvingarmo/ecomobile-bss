@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\PingController;
+use App\Http\Controllers\Api\V1\SimController;
 use App\Http\Middleware\VerifyChannelSignature;
 use Illuminate\Support\Facades\Route;
 
@@ -11,4 +12,5 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware([VerifyChannelSignature::class, 'throttle:api'])->group(function () {
     Route::get('ping', PingController::class);
+    Route::get('sims/{iccid}', [SimController::class, 'show'])->where('iccid', '[0-9 -]{18,30}');
 });

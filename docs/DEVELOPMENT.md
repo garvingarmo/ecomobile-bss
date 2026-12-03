@@ -24,7 +24,26 @@ answer, plan code `WARN` succeeds with a warning.
 | `app/Suppliers/CallLog.php` | Writes every aggregator call to `supplier_calls`, masked, never with keys. |
 | `app/Channels/Signature.php` | How the portal and the customer sites sign calls to the BSS API. |
 | `app/Http/Middleware/VerifyChannelSignature.php` | Checks the signature, the 5-minute window and refuses replays. |
-| `routes/api.php` | The BSS API, `/api/v1/...`. `GET /api/v1/ping` checks a channel's key. `/up` is the health check. |
+| `routes/api.php` | The BSS API, `/api/v1/...`. `GET /api/v1/ping` checks a channel's key; `GET /api/v1/sims/{iccid}` is the SIM look-up for SIM validation. `/up` is the health check. |
+| `app/Inventory/SimInventory.php` | SIM / eSIM look-up and routing (`handled_by`: bss or telgoo5), reserve, next free eSIM, used, release, check, restock, void. Every change is a conditional UPDATE (two orders can never take the same SIM) and is logged in `sim_events`. |
+| `app/Inventory/SimImporter.php` | Reads an aggregator's SIM / eSIM CSV. Only the ICCID and the eSIM activation code are read; PUK, Ki and every other column are ignored. |
+
+## Importing an aggregator's SIM file
+
+```
+php artisan sims:import sims.csv --supplier=321 --type=physical                      # dry run: counts, problems
+php artisan sims:import sims.csv --supplier=321 --type=physical --apply --reference=PO-1001 --by="Name"
+```
+
+- `--supplier`: 321, pwg or bc (`config/suppliers.php` gives the network and who activates it).
+- `--type`: physical or esim. An eSIM file needs an activation code column (LPA), or SM-DP+ address and matching ID
+  columns (the code is then built as `LPA:1$<smdp>$<matching id>`). Activation codes are stored encrypted.
+- Columns are guessed from the header (ICCID / SIM / Serial ...); name them with `--iccid-column`, `--code-column`,
+  `--smdp-column`, `--matching-column` if needed.
+- Comma, tab, semicolon or pipe separated: detected from the header line. SKU and IMSI are kept when present
+  (`--sku-column`, `--imsi-column`). PIN1/2, PUK1/2, Ki and other columns are never stored.
+- PWG files (Dec 3 2026): tab separated, `sku  imsi  sim  pin1  puk1  pin2  puk2`; `sim` is the ICCID.
+- An ICCID with or without its last (check) digit is the same SIM: already-imported SIMs are skipped either way.
 
 ## Giving a system access to the API
 
@@ -45,5 +64,5 @@ Headers `X-Key-Id`, `X-Timestamp` (Unix seconds), `X-Signature` = hex HMAC-SHA25
 
 ## Not built yet
 
-Rate limiting toward the aggregators, the Google Cloud deploy, staff sign-in, and every business module (see
-`docs/components.md`).
+Rate limiting toward the aggregators, the Google Cloud deploy, staff sign-in (and the staff import / inventory pages),
+SIM assignment to dealers, and the other business modules (see `docs/components.md`).
