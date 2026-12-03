@@ -5,7 +5,7 @@ Runs on EcoMobile's GoDaddy VPS (cPanel, AlmaLinux 9) for now; moves to Google C
 brand (MVNO) sold through dealers. This system is EcoMobile's own BSS/OSS. The dealer portal
 (`garvingarmo/dealerportal`), My Account and the self-activation sites call its API; it calls the aggregators.
 
-Start every session by reading this file, `docs/decisions.md` and `docs/components.md`. Local setup and layout:
+Start every session by reading this file, `docs/decisions.md`, `docs/components.md` and `docs/access-control.md`. Local setup and layout:
 `docs/DEVELOPMENT.md`. Questions for 321: `docs/321-checklist.md`.
 
 ## The picture
