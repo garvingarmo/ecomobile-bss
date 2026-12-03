@@ -20,6 +20,7 @@ answer, plan code `WARN` succeeds with a warning.
 |---|---|
 | `app/Suppliers/Supplier.php` | The interface every aggregator adapter provides. Results are `SupplierResult` with an `Outcome`: success, warning, failed, unknown. |
 | `app/Suppliers/ThreeTwoOne/` | 321's API v1: `Client` (headers, transaction-id, error rules, retries for queries only, call log) and `ThreeTwoOneSupplier`. Operations whose request is not confirmed from 321's Swagger throw `NotConfirmedYet`. |
+| `app/Suppliers/Pwg/` | PWG's XML API (PWG API doc 10/23/2023): `Client` (session, failure / warning rules, retries for queries only, call log without login or PUKs) and `PwgSupplier`. Built so far: `QuerySIM` (SIM status) and `GetServiceInfo` (line, plan, expiry, balances). |
 | `app/Suppliers/Fake/FakeSupplier.php` | The test aggregator. |
 | `app/Suppliers/CallLog.php` | Writes every aggregator call to `supplier_calls`, masked, never with keys. |
 | `app/Channels/Signature.php` | How the portal and the customer sites sign calls to the BSS API. |
@@ -44,6 +45,15 @@ php artisan sims:import sims.csv --supplier=321 --type=physical --apply --refere
   (`--sku-column`, `--imsi-column`). PIN1/2, PUK1/2, Ki and other columns are never stored.
 - PWG files (Dec 3 2026): tab separated, `sku  imsi  sim  pin1  puk1  pin2  puk2`; `sim` is the ICCID.
 - An ICCID with or without its last (check) digit is the same SIM: already-imported SIMs are skipped either way.
+
+## Checking an aggregator from the server (read-only)
+
+```
+php artisan supplier:lookup pwg sim  <ICCID>         # SIM status at PWG
+php artisan supplier:lookup pwg line <phone number>  # line, plan, expiry, balances
+```
+
+Changes nothing. Needs `SUPPLIER_PWG_DRIVER=live` and the PWG login in `.env`. PUKs are never shown.
 
 ## Giving a system access to the API
 

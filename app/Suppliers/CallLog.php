@@ -12,11 +12,12 @@ final class CallLog
     /** Fields whose value is replaced entirely. */
     private const HIDE = [
         'e911addressstreet1', 'e911addressstreet2', 'e911addresscity', 'street', 'street1', 'street2', 'address',
-        'firstname', 'lastname', 'name', 'email', 'pin', 'password', 'accountnumber', 'ssn',
+        'firstname', 'lastname', 'name', 'email', 'pin', 'password', 'accountnumber', 'ssn', 'token',
+        'puk', 'puk1', 'puk2', 'pin1', 'pin2', 'ki', 'opc',
     ];
 
     /** Fields that keep their last 4 characters. */
-    private const LAST4 = ['msisdn', 'mdn', 'iccid', 'sim', 'imei', 'eid', 'accountid'];
+    private const LAST4 = ['msisdn', 'mdn', 'iccid', 'sim', 'esn', 'imei', 'eid', 'accountid'];
 
     /**
      * @param  array<string, mixed>  $request
