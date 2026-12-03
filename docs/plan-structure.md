@@ -36,6 +36,7 @@ dealer price. The BSS is the source of truth for what a plan *is*, what it costs
 | Allowed for | New activation, port-in, renewal, plan change into it |
 | SIM types | Physical, eSIM, BYOD |
 | Display | Order in lists, badge (e.g. "Most popular"), terms text |
+| Bundles | Plans that bring an add-on with them (Telgoo5's "connected plans") |
 
 Every change to price, allowances or mappings creates a **new version**. For each change staff choose when it reaches
 existing lines (owner, Dec 3 2026): **immediately**, or **at each line's next renewal**. New sales use the new version
@@ -61,7 +62,8 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 
 | Rule | Meaning |
 |---|---|
-| Plan changes | Which plans a line may move to (upgrade / downgrade lists). Each change is **immediate or at the next renewal**, chosen when it is made (owner, Dec 3 2026); pro-rated credit for an immediate change or none *(owner)* |
+| Plan changes | Which plans a line may move to (upgrade / downgrade lists). Each change is **immediate or at the next renewal**, chosen when it is made (owner, Dec 3 2026). "At next renewal" is stored as a **scheduled plan** on the line and applied by the renewal engine. An immediate change either **keeps the paid-until date** or **starts a new period today**; pro-rated credit or none *(owner)* |
+| Advance purchase | Buy **N periods ahead** (e.g. 3 or 6 months), with an optional discount per plan (as Telgoo5's advance purchase) |
 | Add-ons | Which add-ons and top-ups go with the plan; expire with the period or not |
 | Family / multi-line | Min / max lines; which plans may be mixed; one renewal date; pro-rated join (owner, Dec 3 2026); shared pool at the network (family) |
 | Eligibility | E.g. port-in only, new customers only, one per customer, ZIP / state limits |
@@ -88,7 +90,8 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 |---|---|
 | Price | Per period, in cents; effective from / to (history kept) |
 | Tax display | Price shown **plus tax** or **tax included** *(owner)* |
-| Multi-line / family discounts | By number of lines (2nd, 3rd, 4th+) **and** by plan (owner, Dec 3 2026): a table of plan × line count → discount |
+| Family / multi-line price | **Base price + price per extra line**, max lines (as Telgoo5's family config), plus discounts by number of lines **and** by plan (owner, Dec 3 2026): a table of plan × line count → discount |
+| AutoPay discount | Optional discount when the line renews by AutoPay, by payment type (card / bank) |
 | Promotional price | Temporary price with dates (e.g. first month) |
 | Channel price | Same everywhere, or different online *(owner)* |
 | Activation / port-in fees | If any |
@@ -114,7 +117,16 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 | Where tax is collected | On BSS customer charges (renewals, top-ups, add-ons); dealer sales in the portal *(owner: who collects at the store)* |
 | Exemptions | Business / government customers with an exemption certificate |
 | Records | Tax per charge on the receipt and in the tax report |
-| Service | Not chosen yet: compare Avalara, CCH SureTax, Vertex, CereTax |
+| Service | Not chosen yet: compare Avalara, CCH SureTax, Vertex, CereTax. **Telgoo5 calculates EcoMobile's taxes with SureTax
+today** (on the service ZIP), so CCH SureTax would keep results consistent |
+| Tax flags | Price includes tax or not; regulatory fee applies or not (per plan, as in Telgoo5) |
+
+## 8a. Charges and quotes
+
+Every money movement on a customer has a **charge type**: new sign-up, plan, renewal, plan change, extend, upgrade,
+top-up, data, international (ILD), add-on, equipment, fee, refund, adjustment. Before charging, the BSS makes a **quote**
+(price, discounts, coupon, tax, fees: what Telgoo5's payment_details does) that the dealer or customer sees; the charge
+then uses exactly that quote.
 
 ## 9. Tables (technical)
 
