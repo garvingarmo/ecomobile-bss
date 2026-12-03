@@ -5,4 +5,4 @@ plan periods and renewals, and the connection to the wholesale aggregators (321 
 
 The dealer portal, My Account and the self-activation sites call this system's API.
 
-Start with `CLAUDE.md`, then `docs/decisions.md`.
+Start with `CLAUDE.md`, then `docs/decisions.md` and `docs/components.md` (every module and its phase).
