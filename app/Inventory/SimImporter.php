@@ -13,8 +13,9 @@ use SplFileObject;
 /**
  * Reads an aggregator's SIM or eSIM file (CSV with a header row) and adds the SIMs to inventory.
  *
- * Only the ICCID column and, for eSIM, the activation code (or SM-DP+ address + matching ID) are read; every other
- * column (PUK, Ki, ...) is ignored and never stored. check() reports what would happen; import() does it.
+ * Read: the ICCID, the SKU and IMSI when present, and for eSIM the activation code (or SM-DP+ address + matching ID).
+ * Every other column (PIN1/2, PUK1/2, Ki, ...) is ignored and never stored. Comma, tab, semicolon or pipe separated:
+ * the separator is detected from the header line. check() reports what would happen; import() does it.
  */
 class SimImporter
 {
@@ -22,9 +23,12 @@ class SimImporter
     private const CODE_HEADERS = ['activationcode', 'lpa', 'qrcode', 'qr', 'lpastring'];
     private const SMDP_HEADERS = ['smdp', 'smdpaddress', 'smdpplusaddress'];
     private const MATCHING_HEADERS = ['matchingid', 'matching', 'acmatchingid'];
+    private const SKU_HEADERS = ['sku', 'productcode', 'itemcode', 'partnumber'];
+    private const IMSI_HEADERS = ['imsi'];
+    private const DELIMITERS = ["\t", ',', ';', '|'];
 
     /**
-     * @param  array<string, string|null>  $columns  iccid, code, smdp, matching: header names to use instead of guessing
+     * @param  array<string, string|null>  $columns  iccid, code, smdp, matching, sku, imsi: header names to use instead of guessing
      */
     public function check(string $path, string $supplier, string $type, array $columns = []): ImportReport
     {
@@ -61,7 +65,11 @@ class SimImporter
                 continue;
             }
             $seen[$key] = true;
-            $report->toAdd[$iccid] = $code;
+            $report->toAdd[$iccid] = [
+                'code' => $code,
+                'sku' => $this->cell($row, $map['sku'], 60),
+                'imsi' => $this->cell($row, $map['imsi'], 15),
+            ];
         }
 
         // Already in inventory (any supplier), in any of the ICCID's forms.
@@ -103,11 +111,12 @@ class SimImporter
             $now = now();
             foreach (array_chunk($report->toAdd, 1000, true) as $chunk) {
                 $rows = [];
-                foreach ($chunk as $iccid => $code) {
+                foreach ($chunk as $iccid => $extra) {
                     $rows[] = [
                         'iccid' => (string) $iccid, 'supplier' => $supplier, 'network' => $network, 'type' => $type,
                         'sim_batch_id' => $batch->id, 'status' => SimStatus::InStock->value,
-                        'activation_code' => $code === null ? null : Crypt::encryptString($code),
+                        'activation_code' => $extra['code'] === null ? null : Crypt::encryptString($extra['code']),
+                        'sku' => $extra['sku'], 'imsi' => $extra['imsi'],
                         'created_at' => $now, 'updated_at' => $now,
                     ];
                 }
@@ -138,6 +147,7 @@ class SimImporter
         }
 
         $file = new SplFileObject($path);
+        $file->setCsvControl($this->delimiter($path));
         $file->setFlags(SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY | SplFileObject::READ_AHEAD | SplFileObject::DROP_NEW_LINE);
 
         $header = null;
@@ -165,7 +175,7 @@ class SimImporter
     /**
      * @param  list<string>  $header
      * @param  array<string, string|null>  $columns
-     * @return array{iccid: string, code: ?string, smdp: ?string, matching: ?string}
+     * @return array{iccid: string, code: ?string, smdp: ?string, matching: ?string, sku: ?string, imsi: ?string}
      */
     private function map(array $header, string $type, array $columns): array
     {
@@ -189,6 +199,8 @@ class SimImporter
         $map = [
             'iccid' => $find($columns['iccid'] ?? null, self::ICCID_HEADERS),
             'code' => null, 'smdp' => null, 'matching' => null,
+            'sku' => $find($columns['sku'] ?? null, self::SKU_HEADERS),
+            'imsi' => $find($columns['imsi'] ?? null, self::IMSI_HEADERS),
         ];
         if ($map['iccid'] === null) {
             throw new InvalidArgumentException('No ICCID column found; name it with --iccid-column. Columns: '.implode(', ', $header));
@@ -204,6 +216,44 @@ class SimImporter
         }
 
         return $map;
+    }
+
+    /** The separator that splits the header line into the most columns. */
+    private function delimiter(string $path): string
+    {
+        $handle = fopen($path, 'r');
+        $first = '';
+        while ($handle && ($line = fgets($handle)) !== false) {
+            if (trim($line) !== '') {
+                $first = $line;
+                break;
+            }
+        }
+        if ($handle) {
+            fclose($handle);
+        }
+
+        $best = ',';
+        $most = 0;
+        foreach (self::DELIMITERS as $d) {
+            $n = substr_count($first, $d);
+            if ($n > $most) {
+                [$best, $most] = [$d, $n];
+            }
+        }
+
+        return $best;
+    }
+
+    /** @param  array<string, string>  $row */
+    private function cell(array $row, ?string $column, int $max): ?string
+    {
+        if ($column === null) {
+            return null;
+        }
+        $value = trim((string) ($row[$column] ?? ''));
+
+        return $value === '' ? null : mb_substr($value, 0, $max);
     }
 
     /** @param  array<string, string>  $row */

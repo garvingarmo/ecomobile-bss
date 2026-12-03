@@ -22,6 +22,8 @@ class SimsImport extends Command
         {--code-column= : eSIM: header of the activation code (LPA) column}
         {--smdp-column= : eSIM: header of the SM-DP+ address column}
         {--matching-column= : eSIM: header of the matching ID column}
+        {--sku-column= : header of the SKU / product code column}
+        {--imsi-column= : header of the IMSI column}
         {--apply : add the SIMs; without it nothing is changed}';
 
     protected $description = 'Import an aggregator\'s SIM or eSIM file into inventory (dry run unless --apply)';
@@ -44,6 +46,7 @@ class SimsImport extends Command
         $columns = [
             'iccid' => $this->option('iccid-column'), 'code' => $this->option('code-column'),
             'smdp' => $this->option('smdp-column'), 'matching' => $this->option('matching-column'),
+            'sku' => $this->option('sku-column'), 'imsi' => $this->option('imsi-column'),
         ];
 
         try {

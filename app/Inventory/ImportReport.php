@@ -7,7 +7,7 @@ final class ImportReport
 {
     public int $rowsInFile = 0;
 
-    /** @var array<string, ?string> ICCID => activation code (eSIM) */
+    /** @var array<string, array{code: ?string, sku: ?string, imsi: ?string}> ICCID => what is stored with it */
     public array $toAdd = [];
 
     /** @var list<int> */

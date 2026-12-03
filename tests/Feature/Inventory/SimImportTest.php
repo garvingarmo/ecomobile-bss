@@ -68,6 +68,24 @@ class SimImportTest extends TestCase
         $this->assertSame('pwg', Sim::where('iccid', '8901260000000001244')->value('supplier'));
     }
 
+    public function test_pwg_layout_tab_separated_keeps_sku_and_imsi_and_never_pins_or_puks(): void
+    {
+        $file = $this->csv("sku\timsi\tsim\tpin1\tpuk1\tpin2\tpuk2\n"
+            ."TMO-TRIPLE\t310260000000001\t8901260000000001236\t1111\t22223333\t4444\t55556666\n");
+
+        $report = (new SimImporter)->import($file, 'pwg', 'physical', 'PWG-1', 'Owner');
+
+        $this->assertSame(['iccid' => 'sim', 'sku' => 'sku', 'imsi' => 'imsi'], array_filter($report->columns));
+        $sim = Sim::sole();
+        $this->assertSame('8901260000000001236', $sim->iccid);
+        $this->assertSame('TMO-TRIPLE', $sim->sku);
+        $this->assertSame('310260000000001', $sim->imsi);
+        $stored = json_encode(DB::table('sims')->get());
+        foreach (['1111', '22223333', '4444', '55556666'] as $secret) {
+            $this->assertStringNotContainsString($secret, $stored);
+        }
+    }
+
     public function test_esim_file_with_activation_code_column_stores_it_encrypted(): void
     {
         $file = $this->csv("ICCID,Activation Code\n8901260000000001236,LPA:1\$smdp.example\$ABC-123\n8901260000000001244,\n");

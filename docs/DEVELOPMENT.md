@@ -40,6 +40,9 @@ php artisan sims:import sims.csv --supplier=321 --type=physical --apply --refere
   columns (the code is then built as `LPA:1$<smdp>$<matching id>`). Activation codes are stored encrypted.
 - Columns are guessed from the header (ICCID / SIM / Serial ...); name them with `--iccid-column`, `--code-column`,
   `--smdp-column`, `--matching-column` if needed.
+- Comma, tab, semicolon or pipe separated: detected from the header line. SKU and IMSI are kept when present
+  (`--sku-column`, `--imsi-column`). PIN1/2, PUK1/2, Ki and other columns are never stored.
+- PWG files (Dec 3 2026): tab separated, `sku  imsi  sim  pin1  puk1  pin2  puk2`; `sim` is the ICCID.
 - An ICCID with or without its last (check) digit is the same SIM: already-imported SIMs are skipped either way.
 
 ## Giving a system access to the API

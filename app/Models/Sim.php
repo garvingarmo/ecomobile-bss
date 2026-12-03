@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Sim extends Model
 {
     protected $fillable = [
-        'iccid', 'supplier', 'network', 'type', 'sim_batch_id', 'status', 'activation_code',
+        'iccid', 'supplier', 'network', 'type', 'sim_batch_id', 'sku', 'imsi', 'status', 'activation_code',
         'reservation', 'reserved_for', 'reserved_at', 'used_by', 'used_at', 'note',
     ];
 

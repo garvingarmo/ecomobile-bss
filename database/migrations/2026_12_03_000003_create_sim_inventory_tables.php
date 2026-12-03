@@ -30,6 +30,8 @@ return new class extends Migration
             $table->string('network', 10);
             $table->string('type', 10);
             $table->foreignId('sim_batch_id')->constrained('sim_batches');
+            $table->string('sku', 60)->nullable();             // the aggregator's product code, as in its file
+            $table->string('imsi', 15)->nullable();
             $table->string('status', 12)->default('in_stock'); // in_stock, reserved, used, check, void
             $table->text('activation_code')->nullable();       // eSIM LPA string, encrypted
             $table->uuid('reservation')->nullable();           // token of the order holding it
@@ -42,6 +44,7 @@ return new class extends Migration
 
             $table->index(['supplier', 'type', 'status', 'id']); // next free eSIM
             $table->index(['status', 'reserved_at']);
+            $table->index('imsi');
         });
 
         // Every status change of a SIM: who, why, for which order.
