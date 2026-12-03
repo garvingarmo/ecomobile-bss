@@ -26,8 +26,8 @@ class PwgSupplier implements Supplier
      * data: iccid, status (available, in_use, ... lower-case of ICCIDSTATUS), activation_eligible, wifi_calling_eligible,
      * created, expires, puk1, puk2.
      *
-     * The PUKs are fetched live for staff (owner, Dec 3 2026: a customer's PUK is looked up from the aggregator when needed)
-     * and never stored: the call log masks them and inventory does not keep them. Never pass them to dealer-facing answers.
+     * The PUKs are for EcoMobile's team (owner, Dec 3 2026): kept encrypted (call log `response_full`, the SIM's inventory
+     * record), never in masked logs or dealer-facing answers.
      */
     public function querySim(string $iccid): SupplierResult
     {

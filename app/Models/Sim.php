@@ -10,17 +10,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Sim extends Model
 {
     protected $fillable = [
-        'iccid', 'supplier', 'network', 'type', 'sim_batch_id', 'sku', 'imsi', 'status', 'activation_code',
+        'iccid', 'supplier', 'network', 'type', 'sim_batch_id', 'sku', 'imsi', 'pin1', 'puk1', 'pin2', 'puk2', 'status', 'activation_code',
         'reservation', 'reserved_for', 'reserved_at', 'used_by', 'used_at', 'note',
     ];
 
-    protected $hidden = ['activation_code', 'reservation'];
+    /** Secrets: read only on purpose (App\Inventory\SimCodes), never in lists or API answers. */
+    protected $hidden = ['activation_code', 'reservation', 'pin1', 'puk1', 'pin2', 'puk2'];
 
     protected function casts(): array
     {
         return [
             'status' => SimStatus::class,
             'activation_code' => 'encrypted',
+            'pin1' => 'encrypted',
+            'puk1' => 'encrypted',
+            'pin2' => 'encrypted',
+            'puk2' => 'encrypted',
             'reserved_at' => 'datetime',
             'used_at' => 'datetime',
         ];

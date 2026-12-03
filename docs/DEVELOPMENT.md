@@ -42,7 +42,8 @@ php artisan sims:import sims.csv --supplier=321 --type=physical --apply --refere
 - Columns are guessed from the header (ICCID / SIM / Serial ...); name them with `--iccid-column`, `--code-column`,
   `--smdp-column`, `--matching-column` if needed.
 - Comma, tab, semicolon or pipe separated: detected from the header line. SKU and IMSI are kept when present
-  (`--sku-column`, `--imsi-column`). PIN1/2, PUK1/2, Ki and other columns are never stored.
+  (`--sku-column`, `--imsi-column`). PIN1/2 and PUK1/2 are kept encrypted on the SIM (for the team, see `sim:codes`);
+  Ki, OPc and other columns are never stored.
 - PWG files (Dec 3 2026): tab separated, `sku  imsi  sim  pin1  puk1  pin2  puk2`; `sim` is the ICCID.
 - An ICCID with or without its last (check) digit is the same SIM: already-imported SIMs are skipped either way.
 
@@ -53,8 +54,8 @@ php artisan supplier:lookup pwg sim  <ICCID>         # SIM status at PWG
 php artisan supplier:lookup pwg line <phone number>  # line, plan, expiry, balances
 ```
 
-Changes nothing. Needs `SUPPLIER_PWG_DRIVER=live` and the PWG login in `.env`. A SIM answer shows its PUKs (staff tool:
-fetched live from the aggregator, never stored; the call log keeps them masked).
+Changes nothing. Needs `SUPPLIER_PWG_DRIVER=live` and the PWG login in `.env`. A SIM answer shows its PUKs (staff tool).
+For a SIM's codes with an access record, use `sim:codes` (below).
 
 ## Giving a system access to the API
 

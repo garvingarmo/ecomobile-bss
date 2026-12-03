@@ -8,7 +8,7 @@ use Throwable;
 
 /**
  * READ-ONLY: asks an aggregator about a SIM or a line and prints the plain answer. Changes nothing anywhere.
- * Staff tool: a SIM answer includes its PUKs (fetched live, never stored).
+ * Staff tool: a SIM answer includes its PUKs. To get a SIM's codes with an access record, use sim:codes.
  * Used to prove the connection on the server (IP, login, adapter) before anything is activated.
  */
 class SupplierLookup extends Command

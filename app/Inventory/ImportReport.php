@@ -7,7 +7,7 @@ final class ImportReport
 {
     public int $rowsInFile = 0;
 
-    /** @var array<string, array{code: ?string, sku: ?string, imsi: ?string}> ICCID => what is stored with it */
+    /** @var array<string, array{code: ?string, sku: ?string, imsi: ?string, pin1: ?string, puk1: ?string, pin2: ?string, puk2: ?string}> ICCID => what is stored with it */
     public array $toAdd = [];
 
     /** @var list<int> */

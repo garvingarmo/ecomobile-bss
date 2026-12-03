@@ -13,8 +13,9 @@ use SplFileObject;
 /**
  * Reads an aggregator's SIM or eSIM file (CSV with a header row) and adds the SIMs to inventory.
  *
- * Read: the ICCID, the SKU and IMSI when present, and for eSIM the activation code (or SM-DP+ address + matching ID).
- * Every other column (PIN1/2, PUK1/2, Ki, ...) is ignored and never stored. Comma, tab, semicolon or pipe separated:
+ * Read: the ICCID, the SKU and IMSI, the SIM codes PIN1 / PUK1 / PIN2 / PUK2 (stored encrypted: owner, Dec 3 2026, the team
+ * must be able to get them when needed), and for eSIM the activation code (or SM-DP+ address + matching ID).
+ * Network authentication keys (Ki, OPc) and every other column are ignored and never stored. Comma, tab, semicolon or pipe separated:
  * the separator is detected from the header line. check() reports what would happen; import() does it.
  */
 class SimImporter
@@ -25,6 +26,7 @@ class SimImporter
     private const MATCHING_HEADERS = ['matchingid', 'matching', 'acmatchingid'];
     private const SKU_HEADERS = ['sku', 'productcode', 'itemcode', 'partnumber'];
     private const IMSI_HEADERS = ['imsi'];
+    private const CODE_COLUMNS = ['pin1' => ['pin1', 'pin'], 'puk1' => ['puk1', 'puk'], 'pin2' => ['pin2'], 'puk2' => ['puk2']];
     private const DELIMITERS = ["\t", ',', ';', '|'];
 
     /**
@@ -69,6 +71,10 @@ class SimImporter
                 'code' => $code,
                 'sku' => $this->cell($row, $map['sku'], 60),
                 'imsi' => $this->cell($row, $map['imsi'], 15),
+                'pin1' => $this->cell($row, $map['pin1'], 16),
+                'puk1' => $this->cell($row, $map['puk1'], 16),
+                'pin2' => $this->cell($row, $map['pin2'], 16),
+                'puk2' => $this->cell($row, $map['puk2'], 16),
             ];
         }
 
@@ -117,6 +123,8 @@ class SimImporter
                         'sim_batch_id' => $batch->id, 'status' => SimStatus::InStock->value,
                         'activation_code' => $extra['code'] === null ? null : Crypt::encryptString($extra['code']),
                         'sku' => $extra['sku'], 'imsi' => $extra['imsi'],
+                        'pin1' => self::enc($extra['pin1']), 'puk1' => self::enc($extra['puk1']),
+                        'pin2' => self::enc($extra['pin2']), 'puk2' => self::enc($extra['puk2']),
                         'created_at' => $now, 'updated_at' => $now,
                     ];
                 }
@@ -175,7 +183,7 @@ class SimImporter
     /**
      * @param  list<string>  $header
      * @param  array<string, string|null>  $columns
-     * @return array{iccid: string, code: ?string, smdp: ?string, matching: ?string, sku: ?string, imsi: ?string}
+     * @return array{iccid: string, code: ?string, smdp: ?string, matching: ?string, sku: ?string, imsi: ?string, pin1: ?string, puk1: ?string, pin2: ?string, puk2: ?string}
      */
     private function map(array $header, string $type, array $columns): array
     {
@@ -202,6 +210,9 @@ class SimImporter
             'sku' => $find($columns['sku'] ?? null, self::SKU_HEADERS),
             'imsi' => $find($columns['imsi'] ?? null, self::IMSI_HEADERS),
         ];
+        foreach (self::CODE_COLUMNS as $field => $guesses) {
+            $map[$field] = $find($columns[$field] ?? null, $guesses);
+        }
         if ($map['iccid'] === null) {
             throw new InvalidArgumentException('No ICCID column found; name it with --iccid-column. Columns: '.implode(', ', $header));
         }
@@ -216,6 +227,11 @@ class SimImporter
         }
 
         return $map;
+    }
+
+    private static function enc(?string $value): ?string
+    {
+        return $value === null ? null : Crypt::encryptString($value);
     }
 
     /** The separator that splits the header line into the most columns. */

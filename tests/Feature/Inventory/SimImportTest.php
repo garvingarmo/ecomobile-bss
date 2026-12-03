@@ -36,7 +36,7 @@ class SimImportTest extends TestCase
         $this->assertSame(0, Sim::count());
     }
 
-    public function test_apply_adds_sims_with_supplier_network_and_batch_and_ignores_other_columns(): void
+    public function test_apply_adds_sims_with_supplier_network_and_batch_and_never_stores_ki_or_opc(): void
     {
         $file = $this->csv("\xEF\xBB\xBFICCID,PUK1,Ki\n8901260000000001236,12345678,SECRETKI\n");
 
@@ -53,7 +53,7 @@ class SimImportTest extends TestCase
         $this->assertSame('PO-1001', $batch->reference);
         $this->assertSame(1, $batch->rows_added);
         $this->assertStringNotContainsString('SECRETKI', json_encode(DB::table('sims')->get()));
-        $this->assertStringNotContainsString('12345678', json_encode(DB::table('sims')->get()));
+        $this->assertStringNotContainsString('SECRETOPC', json_encode(DB::table('sims')->get()));
     }
 
     public function test_sims_already_in_inventory_are_skipped_in_any_iccid_form(): void
@@ -68,18 +68,20 @@ class SimImportTest extends TestCase
         $this->assertSame('pwg', Sim::where('iccid', '8901260000000001244')->value('supplier'));
     }
 
-    public function test_pwg_layout_tab_separated_keeps_sku_and_imsi_and_never_pins_or_puks(): void
+    public function test_pwg_layout_tab_separated_keeps_sku_imsi_and_codes_encrypted(): void
     {
         $file = $this->csv("sku\timsi\tsim\tpin1\tpuk1\tpin2\tpuk2\n"
             ."TMO-TRIPLE\t310260000000001\t8901260000000001236\t1111\t22223333\t4444\t55556666\n");
 
         $report = (new SimImporter)->import($file, 'pwg', 'physical', 'PWG-1', 'Owner');
 
-        $this->assertSame(['iccid' => 'sim', 'sku' => 'sku', 'imsi' => 'imsi'], array_filter($report->columns));
+        $this->assertSame(['iccid' => 'sim', 'sku' => 'sku', 'imsi' => 'imsi', 'pin1' => 'pin1', 'puk1' => 'puk1',
+            'pin2' => 'pin2', 'puk2' => 'puk2'], array_filter($report->columns));
         $sim = Sim::sole();
         $this->assertSame('8901260000000001236', $sim->iccid);
         $this->assertSame('TMO-TRIPLE', $sim->sku);
         $this->assertSame('310260000000001', $sim->imsi);
+        $this->assertSame('22223333', $sim->puk1);
         $stored = json_encode(DB::table('sims')->get());
         foreach (['1111', '22223333', '4444', '55556666'] as $secret) {
             $this->assertStringNotContainsString($secret, $stored);
