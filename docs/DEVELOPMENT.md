@@ -53,7 +53,8 @@ php artisan supplier:lookup pwg sim  <ICCID>         # SIM status at PWG
 php artisan supplier:lookup pwg line <phone number>  # line, plan, expiry, balances
 ```
 
-Changes nothing. Needs `SUPPLIER_PWG_DRIVER=live` and the PWG login in `.env`. PUKs are never shown.
+Changes nothing. Needs `SUPPLIER_PWG_DRIVER=live` and the PWG login in `.env`. A SIM answer shows its PUKs (staff tool:
+fetched live from the aggregator, never stored; the call log keeps them masked).
 
 ## Giving a system access to the API
 

@@ -93,7 +93,7 @@ XML;
         return new PwgSupplier(new Client($this->config($override)));
     }
 
-    public function test_query_sim_sends_the_documented_xml_and_returns_plain_data_without_puks(): void
+    public function test_query_sim_sends_the_documented_xml_and_returns_plain_data_with_puks(): void
     {
         Http::fake([self::URL => Http::response(self::QUERY_SIM_OK)]);
 
@@ -103,6 +103,7 @@ XML;
         $this->assertSame([
             'iccid' => '8901260000000001236', 'status' => 'inuse', 'activation_eligible' => false,
             'wifi_calling_eligible' => true, 'created' => '2017-04-11T09:40:20Z', 'expires' => null,
+            'puk1' => '04742099', 'puk2' => '00930130',
         ], $result->data);
 
         Http::assertSent(function (Request $r) {
@@ -235,7 +236,10 @@ XML;
         $this->artisan('supplier:lookup', ['supplier' => 'pwg', 'what' => 'sim', 'value' => '8901260000000001236'])
             ->expectsOutputToContain('Outcome: success')
             ->expectsOutputToContain('activation_eligible')
-            ->doesntExpectOutputToContain('04742099')
+            ->expectsOutputToContain('04742099')
             ->assertSuccessful();
+
+        // Shown to staff, but the log keeps it masked.
+        $this->assertSame('***', SupplierCall::sole()->response['PUK1']);
     }
 }

@@ -24,7 +24,10 @@ class PwgSupplier implements Supplier
 
     /**
      * data: iccid, status (available, in_use, ... lower-case of ICCIDSTATUS), activation_eligible, wifi_calling_eligible,
-     * created, expires. PUKs are never passed on.
+     * created, expires, puk1, puk2.
+     *
+     * The PUKs are fetched live for staff (owner, Dec 3 2026: a customer's PUK is looked up from the aggregator when needed)
+     * and never stored: the call log masks them and inventory does not keep them. Never pass them to dealer-facing answers.
      */
     public function querySim(string $iccid): SupplierResult
     {
@@ -37,6 +40,8 @@ class PwgSupplier implements Supplier
             'wifi_calling_eligible' => self::yes($r['WFCEligible'] ?? null),
             'created' => Client::text($r['CREATEDATE'] ?? '') ?: null,
             'expires' => Client::text($r['EXPIRATIONDATE'] ?? '') ?: null,
+            'puk1' => self::orNull($r['PUK1'] ?? null),
+            'puk2' => self::orNull($r['PUK2'] ?? null),
         ]);
     }
 
