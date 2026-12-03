@@ -1,8 +1,15 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Http\Controllers\Staff\InventoryController;
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Uploaded SIM files (they hold SIM codes) left behind by an import that was never finished: delete after a day.
+Schedule::call(function () {
+    $disk = Storage::disk('local');
+    foreach ($disk->files(InventoryController::UPLOAD_DIR) as $file) {
+        if ($disk->lastModified($file) < now()->subDay()->getTimestamp()) {
+            $disk->delete($file);
+        }
+    }
+})->hourly()->name('delete-old-sim-uploads')->withoutOverlapping();

@@ -14,6 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(\App\Http\Middleware\NoStore::class);
+        $middleware->alias([
+            'staff' => \App\Http\Middleware\StaffAuth::class,
+            'staff.role' => \App\Http\Middleware\StaffRole::class,
+        ]);
+        $middleware->redirectGuestsTo(fn () => route('staff.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
