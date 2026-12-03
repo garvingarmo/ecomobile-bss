@@ -57,6 +57,20 @@ php artisan supplier:lookup pwg line <phone number>  # line, plan, expiry, balan
 Changes nothing. Needs `SUPPLIER_PWG_DRIVER=live` and the PWG login in `.env`. A SIM answer shows its PUKs (staff tool).
 For a SIM's codes with an access record, use `sim:codes` (below).
 
+## The staff site (bss.ecomobile.com)
+
+Sign-in: email + password, then a 6-digit code from an authenticator app (set up at the first sign-in), then a new
+password on the first sign-in. Roles: admin (everything, incl. full aggregator answers), csr (look-ups, SIM codes,
+inventory and call log), inventory (inventory incl. import, look-ups). Pages: Home, SIM lookup, SIM codes (recorded),
+Inventory (search, totals, batches, import with dry run), Call log (masked; full answer for admin, recorded), Health.
+
+```
+php artisan staff:create name@ecomobile.com "Full Name" --role=admin   # temporary password to a private file
+php artisan staff:create name@ecomobile.com --reset-password           # new temporary password
+php artisan staff:create name@ecomobile.com --reset-2fa                # new phone: set up two-factor again
+php artisan staff:create name@ecomobile.com --disable                  # switch off (--enable to switch on)
+```
+
 ## Giving a system access to the API
 
 ```
@@ -76,5 +90,5 @@ Headers `X-Key-Id`, `X-Timestamp` (Unix seconds), `X-Signature` = hex HMAC-SHA25
 
 ## Not built yet
 
-Rate limiting toward the aggregators, the Google Cloud deploy, staff sign-in (and the staff import / inventory pages),
-SIM assignment to dealers, and the other business modules (see `docs/components.md`).
+Rate limiting toward the aggregators, the Google Cloud deploy, a staff page for managing staff accounts (command for
+now), SIM assignment to dealers, and the other business modules (see `docs/components.md`).
