@@ -33,7 +33,7 @@ secrets (server `.env` / Secret Manager, never on a page) and the adapter code i
 | Networks | Which networks it gives access to (one or more) |
 | Kind | MVNA, IoT supplier, direct carrier |
 | Handled by | `bss` or `telgoo5` (per carrier now; per SIM batch when a carrier is part-moved) |
-| **Status** | `planned` → `onboarding` → `sandbox` → `live` → `paused` → `retired`. Only `live` carriers receive real orders. While a carrier is `paused` **or its API is down**, requests are **stored and queued**, then processed when it is back (owner, Dec 3 2026; see 2.13) |
+| **Status** | `planned` → `onboarding` → `sandbox` → `live` → `paused` → `retired`. Only `live` carriers receive real orders. While a carrier is `paused` **or its API is down**, requests are **stored and queued**, then processed when it is back (owner, Dec 3 2026; see 2.12) |
 | Go-live date, contract reference, account / CLEC IDs (non-secret) | |
 | Contacts | Support desk, escalation, account manager, hours, how to open a ticket (always quote our transaction ID) |
 
