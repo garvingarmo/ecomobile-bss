@@ -25,3 +25,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# cPanel files placed in the web root on the server (public_html points to public/)
+/public/.well-known
+/public/.user.ini
+/public/php.ini
+/public/cgi-bin
