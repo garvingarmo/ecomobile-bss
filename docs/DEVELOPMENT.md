@@ -71,6 +71,18 @@ php artisan staff:create name@ecomobile.com --reset-2fa                # new pho
 php artisan staff:create name@ecomobile.com --disable                  # switch off (--enable to switch on)
 ```
 
+## Carriers and the request queue
+
+- `php artisan carriers:setup` (dry run) / `--apply`: creates the carrier records (PWG, 321, BlueConnects) from their API
+  documents; never changes a record that exists. Then edited on the staff site (Carriers).
+- Every carrier request goes through `App\Carriers\RequestQueue::submit()`: stored first, sent when the carrier is live
+  / sandbox and reachable, in order per `sequence_key`, under the rate limit. A change with no answer becomes
+  **unclear** and is never resent automatically (staff: Queue → resend / mark done / cancel).
+- Circuit breaker: after `breaker_failures` no-answers in a row the carrier is marked down; tried again after
+  `breaker_retry_seconds`.
+- The scheduler (cron, every minute) runs the queue tick and a queue worker (`queue:work --stop-when-empty`), so no
+  resident process is needed on cPanel.
+
 ## Giving a system access to the API
 
 ```

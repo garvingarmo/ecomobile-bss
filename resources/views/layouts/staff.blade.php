@@ -31,6 +31,8 @@
         @if ($u->hasRole('csr'))<a href="{{ route('staff.sims.codes') }}" @class(['on' => request()->routeIs('staff.sims.codes*')])>SIM codes</a>@endif
         @if ($u->hasRole('csr', 'inventory'))<a href="{{ route('staff.inventory') }}" @class(['on' => request()->routeIs('staff.inventory*')])>Inventory</a>@endif
         @if ($u->hasRole('csr'))<a href="{{ route('staff.calls') }}" @class(['on' => request()->routeIs('staff.calls*')])>Call log</a>@endif
+        @if ($u->hasRole('csr'))<a href="{{ route('staff.carriers') }}" @class(['on' => request()->routeIs('staff.carriers*')])>Carriers</a>@endif
+        @if ($u->hasRole('csr'))<a href="{{ route('staff.queue') }}" @class(['on' => request()->routeIs('staff.queue*')])>Queue</a>@endif
         <a href="{{ route('staff.health') }}" @class(['on' => request()->routeIs('staff.health')])>Health</a>
     </div>
 </nav>

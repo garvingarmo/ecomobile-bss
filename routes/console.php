@@ -13,3 +13,11 @@ Schedule::call(function () {
         }
     }
 })->hourly()->name('delete-old-sim-uploads')->withoutOverlapping();
+
+// Carrier request queue: reopen carriers marked down, expire late requests, send what is due.
+Schedule::call(fn () => app(\App\Carriers\RequestQueue::class)->tick())
+    ->everyMinute()->name('carrier-queue-tick')->withoutOverlapping();
+
+// Queue worker without a resident process (cPanel): runs every minute for up to 55 seconds.
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')
+    ->everyMinute()->name('queue-worker')->withoutOverlapping()->runInBackground();

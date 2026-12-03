@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Staff\AuthController;
 use App\Http\Controllers\Staff\CallController;
+use App\Http\Controllers\Staff\CarrierController;
+use App\Http\Controllers\Staff\CarrierPlanController;
 use App\Http\Controllers\Staff\HomeController;
 use App\Http\Controllers\Staff\InventoryController;
+use App\Http\Controllers\Staff\QueueController;
 use App\Http\Controllers\Staff\SimController;
 use Illuminate\Support\Facades\Route;
 
@@ -51,5 +54,27 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
     Route::middleware('staff.role:admin')->group(function () {
         Route::post('/calls/{call}/full', [CallController::class, 'full'])->whereNumber('call')->name('staff.calls.full');
+    });
+
+    // Carriers (docs/carrier-structure.md): everyone who sees the call log can view; changes are admin only.
+    Route::middleware('staff.role:csr')->group(function () {
+        Route::get('/carriers', [CarrierController::class, 'index'])->name('staff.carriers');
+        Route::get('/carriers/{carrier:code}', [CarrierController::class, 'show'])->name('staff.carriers.show');
+        Route::get('/carriers/{carrier:code}/plans', [CarrierPlanController::class, 'index'])->name('staff.carriers.plans');
+        Route::get('/queue', [QueueController::class, 'index'])->name('staff.queue');
+        Route::get('/queue/{carrierRequest:uuid}', [QueueController::class, 'show'])->name('staff.queue.show');
+    });
+    Route::middleware('staff.role:admin')->group(function () {
+        Route::post('/carriers/{carrier:code}/status', [CarrierController::class, 'status'])->name('staff.carriers.status');
+        Route::post('/carriers/{carrier:code}/settings', [CarrierController::class, 'settings'])->name('staff.carriers.settings');
+        Route::post('/carriers/{carrier:code}/functions/{function}', [CarrierController::class, 'function'])->name('staff.carriers.function');
+        Route::get('/carriers/{carrier:code}/plans/new', [CarrierPlanController::class, 'form'])->name('staff.carriers.plans.new');
+        Route::post('/carriers/{carrier:code}/plans', [CarrierPlanController::class, 'save'])->name('staff.carriers.plans.create');
+        Route::get('/carriers/{carrier:code}/plans/{plan}', [CarrierPlanController::class, 'form'])->whereNumber('plan')->name('staff.carriers.plans.edit');
+        Route::post('/carriers/{carrier:code}/plans/{plan}', [CarrierPlanController::class, 'save'])->whereNumber('plan')->name('staff.carriers.plans.update');
+        Route::post('/carriers/{carrier:code}/plans/{plan}/cost', [CarrierPlanController::class, 'cost'])->whereNumber('plan')->name('staff.carriers.plans.cost');
+        Route::post('/carriers/{carrier:code}/features', [CarrierPlanController::class, 'feature'])->name('staff.carriers.features.create');
+        Route::post('/carriers/{carrier:code}/features/{feature}', [CarrierPlanController::class, 'feature'])->whereNumber('feature')->name('staff.carriers.features.update');
+        Route::post('/queue/{carrierRequest:uuid}', [QueueController::class, 'act'])->name('staff.queue.act');
     });
 });
