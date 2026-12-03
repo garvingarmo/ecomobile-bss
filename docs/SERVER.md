@@ -33,6 +33,8 @@ No secrets in this file. Every server command is run by the owner.
   `runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
 - Update: `runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
 - Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
+- **First live PWG call from the BSS: Dec 3 2026**, `QuerySIM` on a SIM in hand → success (status available, activation
+  eligible, Wi-Fi Calling eligible). The server's IP, the PWG login and the adapter work.
 
 ## NGINX (ea-nginx) in front of Apache
 
