@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Providers;
+
+use App\Suppliers\Suppliers;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(Suppliers::class);
+    }
+
+    public function boot(): void
+    {
+        // Per channel (or per IP before the channel is known).
+        RateLimiter::for('api', function (Request $request) {
+            $channel = $request->attributes->get('channel');
+
+            return Limit::perMinute(600)->by($channel ? 'channel:'.$channel->id : 'ip:'.$request->ip());
+        });
+    }
+}
