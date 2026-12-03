@@ -23,6 +23,8 @@ Staff-only. Started Dec 3 2026 from 321's API document (321communications API v1
       hotspot, international, and wholesale cost. Can we get our own codes (e.g. a $10 plan)?
 - [ ] Add-ons: data top-up (`AdjustBalance` bucket A additional / B base pack), international, hotspot: codes and costs.
 - [ ] What happens at the end of the allowance: throttled, blocked, or overage?
+- [ ] **Pooled (family) plans**: can several lines share one data / talk / text pool on your side (`QueryPoolUsage`)?
+      How is a pool created, and how are lines added or removed?
 
 ## 3. Activation, eSIM and SIMs
 
