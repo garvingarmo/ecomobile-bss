@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Suppliers\Fake;
+
+use App\Suppliers\ActivationRequest;
+use App\Suppliers\Address;
+use App\Suppliers\Outcome;
+use App\Suppliers\Supplier;
+use App\Suppliers\SupplierResult;
+use Illuminate\Support\Str;
+
+/**
+ * Answers like an aggregator without calling one: for development, tests and demos before test credentials exist.
+ *
+ * Special values to try the unhappy paths:
+ * - an ICCID ending in 0000 is refused; one ending in 9999 gives no answer (Outcome::Unknown);
+ * - plan code "WARN" succeeds with a warning.
+ */
+class FakeSupplier implements Supplier
+{
+    public function __construct(private readonly string $code = '321') {}
+
+    public function code(): string
+    {
+        return $this->code;
+    }
+
+    public function querySim(string $iccid): SupplierResult
+    {
+        return match (true) {
+            str_ends_with($iccid, '0000') => $this->failed('SIM_NOT_FOUND', 'SIM not found.'),
+            str_ends_with($iccid, '9999') => $this->unknown(),
+            default => $this->ok(['iccid' => $iccid, 'status' => 'available']),
+        };
+    }
+
+    public function activate(ActivationRequest $request): SupplierResult
+    {
+        if (str_ends_with($request->iccid, '0000')) {
+            return $this->failed('SIM_NOT_AVAILABLE', 'SIM cannot be activated.');
+        }
+        if (str_ends_with($request->iccid, '9999')) {
+            return $this->unknown();
+        }
+
+        $data = [
+            'msisdn' => '555'.substr(str_pad(preg_replace('/\D/', '', $request->iccid), 7, '0', STR_PAD_LEFT), -7),
+            'iccid' => $request->iccid,
+            'account_id' => 'FAKE-'.substr(md5($request->iccid), 0, 8),
+            'status' => 'active',
+        ];
+
+        return $request->planCode === 'WARN'
+            ? new SupplierResult(Outcome::Warning, $this->tx(), $data, ['GENS-0420'])
+            : $this->ok($data);
+    }
+
+    public function lineInquiry(string $msisdn): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'status' => 'active', 'plan_code' => 'FAKEPLAN']);
+    }
+
+    public function suspend(string $msisdn): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'status' => 'suspended']);
+    }
+
+    public function restore(string $msisdn): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'status' => 'active']);
+    }
+
+    public function deactivate(string $msisdn): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'status' => 'deactivated']);
+    }
+
+    public function updateE911(string $msisdn, Address $address): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn]);
+    }
+
+    public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult
+    {
+        return $this->ok(['remaining' => max(0, 1000 + $amount), 'adjustment' => $amount]);
+    }
+
+    private function ok(array $data): SupplierResult
+    {
+        return new SupplierResult(Outcome::Success, $this->tx(), $data);
+    }
+
+    private function failed(string $code, string $message): SupplierResult
+    {
+        return new SupplierResult(Outcome::Failed, $this->tx(), errorCode: $code, errorMessage: $message);
+    }
+
+    private function unknown(): SupplierResult
+    {
+        return new SupplierResult(Outcome::Unknown, $this->tx(), errorCode: 'NO_ANSWER', errorMessage: 'No answer.');
+    }
+
+    private function tx(): string
+    {
+        return 'fake-'.Str::uuid();
+    }
+}

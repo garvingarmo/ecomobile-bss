@@ -4,7 +4,8 @@ Laravel 13, PHP 8.3+, MySQL (Cloud SQL), Redis (Memorystore), hosted on Google C
 brand (MVNO) sold through dealers. This system is EcoMobile's own BSS/OSS. The dealer portal
 (`garvingarmo/dealerportal`), My Account and the self-activation sites call its API; it calls the aggregators.
 
-Start every session by reading this file and `docs/decisions.md`. Questions for 321: `docs/321-checklist.md`.
+Start every session by reading this file, `docs/decisions.md` and `docs/components.md`. Local setup and layout:
+`docs/DEVELOPMENT.md`. Questions for 321: `docs/321-checklist.md`.
 
 ## The picture
 
@@ -31,6 +32,7 @@ Existing lines stay on Telgoo5 (formerly VCare), reached by the portal directly;
 - The owner approves every production change. Deploys run from GitHub Actions; production waits for approval.
 - Table changes are Laravel migrations. Show `php artisan migrate --pretend` (the dry run) to the owner before
   running them on a shared environment.
+- Work on a feature branch from `main`; merge to `main` when the owner agrees. Push with retries.
 - Commit messages end with:
   ```
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
