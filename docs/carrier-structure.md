@@ -33,7 +33,7 @@ secrets (server `.env` / Secret Manager, never on a page) and the adapter code i
 | Networks | Which networks it gives access to (one or more) |
 | Kind | MVNA, IoT supplier, direct carrier |
 | Handled by | `bss` or `telgoo5` (per carrier now; per SIM batch when a carrier is part-moved) |
-| **Status** | `planned` → `onboarding` → `sandbox` → `live` → `paused` → `retired`. Only `live` carriers receive real orders; `paused` blocks new activations but keeps lookups, renewals and porting running *(owner: what may run while paused)* |
+| **Status** | `planned` → `onboarding` → `sandbox` → `live` → `paused` → `retired`. Only `live` carriers receive real orders. While a carrier is `paused` **or its API is down**, requests are **stored and queued**, then processed when it is back (owner, Dec 3 2026; see 2.13) |
 | Go-live date, contract reference, account / CLEC IDs (non-secret) | |
 | Contacts | Support desk, escalation, account manager, hours, how to open a ticket (always quote our transaction ID) |
 
@@ -151,7 +151,7 @@ choose; ZIP used for plan lists.
 | Formats | PIN length, account number characters |
 | Follow-up | Poll status every N minutes for N days, or notification |
 | Rejection codes | Carrier code → plain reason → what the dealer is asked to fix |
-| Resubmit | How many updates allowed; auto-cancel after N days *(owner)* |
+| Resubmit | How many updates allowed; **auto-cancel after 30 days** without completion (owner, Dec 3 2026; setting per carrier) |
 | Activation while porting | Temporary number or not; what happens to the SIM if the port is cancelled |
 
 ### 2.10 Port-out validation rules
@@ -175,21 +175,40 @@ choose; ZIP used for plan lists.
   time where tokens are single-use.
 - **Limits**: changes per day (SIM / number changes), port updates.
 
-### 2.12 Reconciliation
+### 2.12 Request queue: paused carrier or API down (owner, Dec 3 2026)
+
+Every request to a carrier is first **stored** as a carrier request (what, for which line / order, by whom, when), then
+sent. When the carrier is **paused**, **unreachable** (timeouts, gateway errors) or **over its rate limit**, requests wait
+in the queue and are sent when it is back. Nothing is lost.
+
+| Rule | Meaning |
+|---|---|
+| Stored first | A request is saved before it is sent; its status: waiting → sending → done / refused / unclear |
+| Circuit breaker | After N failures in a row the carrier is marked **down**: new requests wait instead of being tried; a test lookup every minute closes it again |
+| Order | Requests for the same line go **in order** (e.g. restore before change plan); different lines in parallel up to the rate limit |
+| Unclear outcome | A change whose answer never came is **not resent**: the line is looked up first, then the request is marked done or sent again |
+| Expiry | Each kind of request has a "too late" time (e.g. a port-in update after the port date); expired requests go to staff |
+| What the dealer / customer sees | "Being processed", never an error, with a notification when done *(owner: activations included, see below)* |
+| Customers not punished | A renewal waiting because the carrier is down never suspends the line; the BSS's own expiry is extended by the delay |
+| Staff page | Queue per carrier: waiting, oldest, failures, pause / resume, retry, cancel one request (recorded) |
+
+### 2.13 Reconciliation
 
 Invoice frequency and format; matching keys (MSISDN, ICCID, plan code, dates); what counts as a difference; who is told.
 
 ## 3. Tables (technical)
 
-`carriers`, `carrier_environments`, `carrier_functions`, `carrier_error_codes`, `carrier_notifications`,
+`carriers`, `carrier_environments`, `carrier_requests` (the queue), `carrier_functions`, `carrier_error_codes`, `carrier_notifications`,
 `carrier_plans` (+ `carrier_plan_costs` history), `carrier_features`, `carrier_feature_rules`, `carrier_status_map`,
 `carrier_port_rules`, `carrier_settings` (key / value for the rest). Secrets stay in the server's environment.
 The current `config/suppliers.php` becomes the defaults for these tables.
 
 ## 4. Questions for the owner
 
-1. **Paused carrier**: may renewals, porting and lookups continue while new activations are blocked?
+Answered Dec 3 2026: paused / down carrier → store and queue everything; port-in auto-cancel after 30 days.
+
+1. **Activations while a carrier is down**: queued too (dealer sees "being processed", the customer leaves the store
+   without service until it goes through), or refused at once so the dealer can use another SIM?
 2. **PWG and BlueConnects plan lists**: from the onboarding profiles (please share), or does Telgoo5 ECO's plan list
    already hold their codes (`telgoo5_plans`)?
 3. **IoT suppliers**: names, so they can be listed (planned).
-4. **Port-in auto-cancel**: after how many days without completion?

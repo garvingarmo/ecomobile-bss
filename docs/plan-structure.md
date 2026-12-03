@@ -37,8 +37,9 @@ dealer price. The BSS is the source of truth for what a plan *is*, what it costs
 | SIM types | Physical, eSIM, BYOD |
 | Display | Order in lists, badge (e.g. "Most popular"), terms text |
 
-Every change to price, allowances or mappings creates a **new version** with an effective date; lines keep the version
-they bought until renewal *(owner: or switch at once)*. Changes are a four-eyes action (access control).
+Every change to price, allowances or mappings creates a **new version**. For each change staff choose when it reaches
+existing lines (owner, Dec 3 2026): **immediately**, or **at each line's next renewal**. New sales use the new version
+from its start date. Changes are a four-eyes action (access control).
 
 ## 3. Carrier mapping
 
@@ -60,7 +61,7 @@ eSIM → the plan's eSIM route; one plan can be on several carriers; plan change
 
 | Rule | Meaning |
 |---|---|
-| Plan changes | Which plans a line may move to (upgrade / downgrade lists); now or at renewal; pro-rated credit or none |
+| Plan changes | Which plans a line may move to (upgrade / downgrade lists). Each change is **immediate or at the next renewal**, chosen when it is made (owner, Dec 3 2026); pro-rated credit for an immediate change or none *(owner)* |
 | Add-ons | Which add-ons and top-ups go with the plan; expire with the period or not |
 | Family / multi-line | Min / max lines; which plans may be mixed; one renewal date; pro-rated join (owner, Dec 3 2026); shared pool at the network (family) |
 | Eligibility | E.g. port-in only, new customers only, one per customer, ZIP / state limits |
@@ -137,7 +138,9 @@ from the BSS API; Telgoo5 plan codes become the mapping rows for lines still han
 
 ## 12. Questions for the owner
 
-1. **Price changes**: existing lines keep their price until the next renewal, or change at once?
+Answered Dec 3 2026: plan and price changes are chosen as immediate or at the next renewal.
+
+1. **Immediate plan change**: does the customer get credit for the unused part of the old plan (pro-rated), or not?
 2. **Tax display**: prices shown plus tax, or tax included?
 3. **Who collects tax** on dealer sales in the store: the dealer (portal) or the BSS?
 4. **Balances at renewal**: reset, or carry over unused data?
