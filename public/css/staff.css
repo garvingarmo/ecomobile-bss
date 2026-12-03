@@ -144,3 +144,5 @@ body.auth { background: #fff; }
 }
 .codes { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 720px) { .codes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+td.wrap { white-space: normal; min-width: 220px; max-width: 420px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
