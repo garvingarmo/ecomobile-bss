@@ -63,6 +63,13 @@ porting and the wholesale line.
 | 21 | **Staff screens**: the BSS has its own staff site (customers, lines, inventory, aggregator logs, reconciliation); the portal's MVNO / CSR pages also show BSS information for convenience. |
 | 22 | **Repository `garvingarmo/ecomobile-bss`** (private). The owner creates it on GitHub (Claude's access cannot create repositories); its CLAUDE.md and first docs are drafted in this session. |
 
+## Decided Dec 3 2026 (fourth round): PWG first, on the current VPS
+
+| # | Decision |
+|---|---|
+| 23 | **Replaces 20.** The BSS is built and run **on the current GoDaddy VPS** (cPanel) for now, and moves to Google Cloud later. Reason: PWG already accepts calls from this server's IP, the PWG credentials, plans and SIMs are in hand; 321 is not ready yet. |
+| 24 | **PWG is the first aggregator connected directly** from the BSS (XML API, same login the portal's Validate SIM uses). 321 follows when its account and answers arrive. The supplier interface stays the same. |
+
 ## Hosting facts
 
 - Dealer portal (production and likeprod): GoDaddy VPS in **Phoenix, Arizona** (checked Dec 3 2026).
