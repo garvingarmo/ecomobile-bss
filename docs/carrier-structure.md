@@ -273,4 +273,14 @@ its billing code when, from the line's usage, another code would cost less.
   alone on G04 $15.50; with 7 light users (126 units) moved from G01 to G02 alongside: 8 x $3.50 = $28.00 for 5,882 units
   (cap 6,000), against 7 x $3.00 + $15.50 = $36.50 before: $8.50 saved. Few customers pay $20 or more today, so this
   matters more as heavier users grow.
+- **Out-of-credit and suspended lines** (owner, Dec 4 2026). Today EcoMobile deactivates a line 5 days after its plan
+  expires unpaid; PWG charges the code's rate while the line stays. A suspended line (no usage) adds its allowance to its
+  pool, worth allowance x $0.005 only while the pool is over cap: net G01 $0.50 at best (never better than M04SUSPEND
+  $0.50), G02 saves $0.25, G03 saves $5.00 when over cap; under cap it simply costs its MRC. So while pools are under cap
+  (today), out-of-credit lines go to `M04SUSPEND` at the Thursday change (saving $2.50 a line-month on G01) and back to
+  their pool the Thursday after a top-up; when a G02+ pool runs over cap, the review keeps them in (same total-cost
+  rule, suspended lines = zero usage). Only lines with no recent data move to M04SUSPEND (its data is $0.03 per MB and a
+  topped-up customer stays on it until the next Thursday). Keeping lines suspended longer than 5 days on M04SUSPEND costs
+  $0.50 a line-month: an owner decision on win-back, using the grace settings. To confirm with PWG: hotlined lines count
+  in the daily average subscriber count; a hotlined line can move to M04SUSPEND and back without affecting service.
 
