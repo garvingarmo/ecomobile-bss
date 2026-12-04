@@ -227,6 +227,17 @@ high-speed data, talk, texts, days, hotspot, international, rollover) that EcoMo
 
 ## Wholesale optimization (owner, Dec 4 2026; not built yet)
 
+**PWG timing (owner, Dec 4 2026):** PWG invoices weekly, per day (daily average subscriber count), with a monthly
+true-up of overages. Billing code changes must be done by **Thursday night, Eastern time**, and a line's code can change
+**once a week**.
+
+**Owner's example:** plan 511 (1 GB, retail $10) activates on `G02POOL750` ($3.50, 750 units pooled, overage $0.005 a
+unit). 1,000 lines averaging 750 units cost $3,500; averaging 850, the pool is 100,000 units over: +$500, so $4,000. If
+they average 550, moving them to `G01POOL500` costs $3,000 + 50,000 units over x $0.005 = $3,250, saving $250 a month.
+Break-even between pools: 500 → 750 units costs $0.50 a line for 250 units ($0.002 a unit), so moving up beats overage once
+a pool averages more than 100 units over its cap. Moving a line changes two pools' averages, so the review works on the
+total across pools: heavy users in a bigger pool, light users in a smaller one, each pool's average just under its cap.
+
 A carrier whose cost is per line (PWG billing codes) can be optimized: each week the BSS reviews every line and moves
 its billing code when, from the line's usage, another code would cost less.
 
@@ -238,6 +249,7 @@ its billing code when, from the line's usage, another code would cost less.
 3. **Weekly review**: for every line, the cheapest code given its usage, then the whole pools checked again (moving a
    heavy user into a pool raises that pool's average). Result: a list of proposed moves with the saving.
 4. **Moves**: staff approve the list (later automatic, under a setting), then the BSS sends `ChangeBillingCode` per line,
-   or PWG's bulk CSV, at least 5 days before PWG's billing cycle ends. Every move is logged with the reason and saving.
+   or PWG's bulk CSV, before Thursday night Eastern time; never twice for a line in a week. Every move is logged with
+   the reason and saving.
 5. **Report**: cost before / after per week, per code, per pool.
 

@@ -2,14 +2,14 @@
     "_about": "PWG plans, copied from PWG's online portal (owner's screenshots). Fields as in PWG's 'Create plan' (app/Carriers/PlanFormats/PwgPlanFormat.php). Load: php artisan carrier-plans:load pwg database/data/pwg-plans.json (dry run; --apply to save). No cost here: PWG's cost is per line (billing code), see pwg-billing-codes.json.",
     "plans": [
         {
-            "_source": "Screenshot of PWG plan 511, Dec 4 2026",
+            "_source": "Screenshot of PWG plan 511, Dec 4 2026. Billing code G02POOL750 (owner, Dec 4 2026: 511 maps to the $3.50 pool by default).",
             "status": "live",
             "values": {
                 "plan_id": "511",
                 "name": "1GB-Talk Text Data (30 Day)",
                 "description": "1GB-Talk Text Data (30 Day)",
                 "product_type": "service_plan",
-                "billing_code": null,
+                "billing_code": "G02POOL750",
                 "retail_price": "11.00",
                 "tax_included": true,
                 "activation_rule": "pending_activation",

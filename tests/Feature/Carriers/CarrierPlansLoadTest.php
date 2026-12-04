@@ -43,10 +43,10 @@ class CarrierPlansLoadTest extends TestCase
         $this->assertSame([1, 0], [CarrierPlan::count(), $p->costs()->count()]);
     }
 
-    public function test_the_file_as_committed_refuses_511_until_its_billing_code_is_named(): void
+    public function test_the_committed_file_puts_511_on_g02pool750(): void
     {
-        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json')])
-            ->expectsOutputToContain('billing code')->assertFailed();
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true])->assertSuccessful();
+        $this->assertSame('G02POOL750', CarrierPlan::where('code', '511')->sole()->billingCode->code);
     }
 
     public function test_a_wrong_value_is_refused_and_nothing_else_breaks(): void
