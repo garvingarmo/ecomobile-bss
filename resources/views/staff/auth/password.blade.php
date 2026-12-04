@@ -14,7 +14,7 @@
             <div>
                 <label for="password">New password</label>
                 <input id="password" type="password" name="password" autocomplete="new-password" required>
-                <div class="hint">At least 12 characters, with upper- and lower-case letters and a number.</div>
+                <div class="hint">At least {{ \App\Support\Settings::get('security.password_min_length') }} characters, with upper- and lower-case letters and a number.</div>
                 @error('password')<div class="err">{{ $message }}</div>@enderror
             </div>
             <div>

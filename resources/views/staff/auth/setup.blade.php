@@ -16,8 +16,10 @@
             <input id="code" type="text" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required>
             @error('code')<div class="err">{{ $message }}</div>@enderror
         </div>
+            @if (\App\Staff\TrustedDevices::enabled())
             <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" name="remember" value="1" checked> Remember this computer for {{ \App\Staff\TrustedDevices::days() }} days</label>
             <div class="hint" style="margin-top:-8px">Only on your own computer: the password is still needed, the code is not.</div>
+            @endif
         <button class="btn" type="submit">Turn on and sign in</button>
     </form>
 @endsection

@@ -4,6 +4,7 @@ namespace App\Staff;
 
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
@@ -18,9 +19,15 @@ class TrustedDevices
 {
     public const COOKIE = 'bss_trusted';
 
+    /** Back-office setting Security → "Remember a computer for (days)"; 0 = switched off. */
     public static function days(): int
     {
-        return max(1, (int) config('app.trusted_device_days', 90));
+        return max(0, (int) Settings::get('security.trusted_device_days'));
+    }
+
+    public static function enabled(): bool
+    {
+        return self::days() > 0;
     }
 
     public function remember(User $user, Request $request): HttpCookie
@@ -40,6 +47,10 @@ class TrustedDevices
 
     public function trusted(User $user, Request $request): bool
     {
+        if (! self::enabled()) {
+            return false;
+        }
+
         $value = (string) $request->cookie(self::COOKIE, '');
         [$id, $token] = array_pad(explode('|', $value, 2), 2, '');
         if ((string) $user->id !== $id || strlen($token) !== 64) {

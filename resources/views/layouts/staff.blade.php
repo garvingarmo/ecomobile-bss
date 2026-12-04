@@ -33,6 +33,7 @@
         @if ($u->hasRole('csr'))<a href="{{ route('staff.calls') }}" @class(['on' => request()->routeIs('staff.calls*')])>Call log</a>@endif
         @if ($u->hasRole('csr'))<a href="{{ route('staff.carriers') }}" @class(['on' => request()->routeIs('staff.carriers*')])>Carriers</a>@endif
         @if ($u->hasRole('csr'))<a href="{{ route('staff.queue') }}" @class(['on' => request()->routeIs('staff.queue*')])>Queue</a>@endif
+        @if ($u->hasRole('admin'))<a href="{{ route('staff.settings', 'security') }}" @class(['on' => request()->routeIs('staff.settings*')])>Settings</a>@endif
         <a href="{{ route('staff.health') }}" @class(['on' => request()->routeIs('staff.health')])>Health</a>
     </div>
 </nav>

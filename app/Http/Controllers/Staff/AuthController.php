@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Staff;
 use App\Models\User;
 use App\Staff\TrustedDevices;
 use App\Staff\TwoFactor;
+use App\Support\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,8 +21,6 @@ use Illuminate\View\View;
  */
 class AuthController
 {
-    private const PENDING_MINUTES = 10;
-
     public function __construct(private readonly TwoFactor $twoFactor, private readonly TrustedDevices $devices) {}
 
     public function showLogin(): View|RedirectResponse
@@ -34,7 +33,7 @@ class AuthController
         $data = $request->validate(['email' => ['required', 'email', 'max:255'], 'password' => ['required', 'string', 'max:255']]);
         $key = 'staff-login:'.strtolower($data['email']).'|'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, Settings::get('security.login_max_attempts'))) {
             return back()->withInput($request->only('email'))->withErrors(['email' =>
                 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.']);
         }
@@ -57,7 +56,7 @@ class AuthController
             return $this->signIn($request, $user);
         }
 
-        $request->session()->put(['staff.pending' => $user->id, 'staff.pending_until' => now()->addMinutes(self::PENDING_MINUTES)->timestamp]);
+        $request->session()->put(['staff.pending' => $user->id, 'staff.pending_until' => now()->addMinutes(Settings::get('security.code_step_minutes'))->timestamp]);
 
         return redirect()->route($user->hasTwoFactor() ? 'staff.2fa' : 'staff.2fa.setup');
     }
@@ -84,7 +83,7 @@ class AuthController
 
         $request->validate(['code' => ['required', 'string', 'max:10']]);
         $key = "staff-2fa:{$user->id}";
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, Settings::get('security.login_max_attempts'))) {
             return back()->withErrors(['code' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.']);
         }
 
@@ -96,7 +95,7 @@ class AuthController
 
         RateLimiter::clear($key);
 
-        return $this->signIn($request, $user, $request->boolean('remember'));
+        return $this->signIn($request, $user, $request->boolean('remember') && TrustedDevices::enabled());
     }
 
     public function showSetup(Request $request): View|RedirectResponse
@@ -135,7 +134,7 @@ class AuthController
         $request->session()->forget('staff.setup_secret');
         Log::info('Staff two-factor set up', ['user' => $user->id]);
 
-        return $this->signIn($request, $user, $request->boolean('remember'));
+        return $this->signIn($request, $user, $request->boolean('remember') && TrustedDevices::enabled());
     }
 
     public function showPassword(): View
@@ -148,7 +147,7 @@ class AuthController
         $user = $request->user();
         $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', 'different:current_password', Password::min(12)->letters()->mixedCase()->numbers()],
+            'password' => ['required', 'confirmed', 'different:current_password', Password::min(Settings::get('security.password_min_length'))->letters()->mixedCase()->numbers()],
         ]);
 
         $user->forceFill(['password' => $request->input('password'), 'must_change_password' => false])->save();

@@ -7,6 +7,7 @@ use App\Http\Controllers\Staff\CarrierPlanController;
 use App\Http\Controllers\Staff\HomeController;
 use App\Http\Controllers\Staff\InventoryController;
 use App\Http\Controllers\Staff\QueueController;
+use App\Http\Controllers\Staff\SettingsController;
 use App\Http\Controllers\Staff\SimController;
 use Illuminate\Support\Facades\Route;
 
@@ -77,5 +78,9 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/carriers/{carrier:code}/features', [CarrierPlanController::class, 'feature'])->name('staff.carriers.features.create');
         Route::post('/carriers/{carrier:code}/features/{feature}', [CarrierPlanController::class, 'feature'])->whereNumber('feature')->name('staff.carriers.features.update');
         Route::post('/queue/{carrierRequest:uuid}', [QueueController::class, 'act'])->name('staff.queue.act');
+
+        // Back-office settings (admin): one page per group.
+        Route::get('/settings/{group}', [SettingsController::class, 'show'])->name('staff.settings');
+        Route::post('/settings/{group}', [SettingsController::class, 'save'])->name('staff.settings.save');
     });
 });
