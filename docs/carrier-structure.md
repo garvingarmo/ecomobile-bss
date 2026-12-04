@@ -295,6 +295,6 @@ its billing code when, from the line's usage, another code would cost less.
 - **Suspend plan (decision 33).** PWG plan 888 "SUSPEND Plan" ($0, hotlined) is the PWG plan of every suspended line;
   the BSS keeps the customer's expected plan and changes the PWG plan back on payment, restoring the line's own code from
   before the suspension when the plan is unchanged (not the plan's default). Each carrier with this flow names
-  its suspend plan (PWG: 888). To confirm: 888's billing code (M04SUSPEND?) and whether Change Plan to 888 and back moves
-  the billing code with it.
+  its suspend plan (PWG: 888). 888's billing code: M04SUSPEND (owner, Dec 4 2026). To confirm with PWG: whether Change Plan to 888
+  and back moves the billing code with it.
 

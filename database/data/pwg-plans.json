@@ -44,8 +44,8 @@
             }
         },
         {
-            "_source": "Screenshot of PWG plan 888, Dec 4 2026. PWG's old 'Rate Plan' shows .35 MRC (no longer used). Billing code M04SUSPEND to be confirmed by the owner: status unconfirmed until then. Used by the BSS as the suspend plan (decision 33).",
-            "status": "unconfirmed",
+            "_source": "Screenshot of PWG plan 888, Dec 4 2026. Billing code M04SUSPEND (owner, Dec 4 2026; PWG's old 'Rate Plan .35 MRC' is no longer used). The BSS's suspend plan (decision 33).",
+            "status": "live",
             "values": {
                 "plan_id": "888",
                 "name": "Suspend Plan",
