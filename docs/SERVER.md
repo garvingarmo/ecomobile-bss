@@ -33,6 +33,8 @@ No secrets in this file. Every server command is run by the owner.
   `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
 - Update: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
 - Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
+- **PWG billing codes and plans live: Dec 4 2026.** Migration `create_carrier_billing_codes` ran; 10 PWG billing codes
+  loaded (`billing-codes:load`), PWG plans 511 (G01POOL500) and 888 Suspend Plan (M04SUSPEND) loaded (`carrier-plans:load`).
 - **Plans live: Dec 4 2026.** Migration `create_plan_tables` ran (first run failed on a too-narrow column and was
   fixed in `a99114a`); Plans, Tax rules and Service area pages work. No plans, tax rules or ZIPs loaded yet.
 - **Staff site live: Dec 3 2026.** First admin account created with `staff:create`; sign-in with two-factor works.
