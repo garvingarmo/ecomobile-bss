@@ -91,19 +91,68 @@ class PwgSupplier implements Supplier
         });
     }
 
+    /**
+     * Activate (PWG API doc 10/23/2023; fields as the dealer portal sends them: esn, planId, zip, state) with the plan's
+     * billing code (decision 30). data: msisdn (when PWG returns it), iccid, status. Written; first tried on the test line.
+     */
     public function activate(ActivationRequest $request): SupplierResult
     {
-        throw NotConfirmedYet::notBuilt('pwg', 'Activate');
+        $raw = $this->client->change('Activate', array_filter([
+            'esn' => $request->iccid, 'planId' => $request->planCode, 'zip' => $request->zip, 'state' => $request->state,
+            'BillingCode' => $request->billingCode,
+        ], fn ($v) => $v !== null && $v !== ''));
+
+        return $this->neutral($raw, fn (array $r) => [
+            'msisdn' => self::first($r, ['MDN', 'mdn', 'MSISDN', 'msisdn']),
+            'iccid' => self::first($r, ['SIM', 'sim', 'ESN', 'esn']) ?? $request->iccid,
+            'status' => 'active',
+        ]);
     }
 
+    /** Purchase (mdn, planId): a new period of the plan. */
+    public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+    {
+        $raw = $this->client->change('Purchase', ['mdn' => $msisdn, 'planId' => $planCode]);
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'plan_code' => $planCode]);
+    }
+
+    /** ChangePlan (mdn, sim, newplanID), e.g. to plan 888 "SUSPEND Plan" and back (decision 33). */
+    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult
+    {
+        $raw = $this->client->change('ChangePlan', ['mdn' => $msisdn, 'sim' => $iccid, 'newplanID' => $planCode]);
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'plan_code' => $planCode]);
+    }
+
+    /** ChangeBillingCode (mdn, BillingCode): PWG letter of Nov 2023. Field names to confirm on the test line. */
+    public function changeBillingCode(string $msisdn, string $code): SupplierResult
+    {
+        $raw = $this->client->change('ChangeBillingCode', ['mdn' => $msisdn, 'BillingCode' => $code]);
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'billing_code' => $code]);
+    }
+
+    /** Hotline (mdn, hotlineNumber, hotlineChargeable): the number and Y/N from the carrier's settings. */
     public function suspend(string $msisdn): SupplierResult
     {
-        throw NotConfirmedYet::notBuilt('pwg', 'WirelessHotline');
+        $c = \App\Models\Carrier::where('code', 'pwg')->first();
+        $number = preg_replace('/\D/', '', (string) $c?->setting('hotline_number'));
+        if ($number === '') {
+            throw new \RuntimeException('PWG: set the hotline number in Carriers → PWG → Settings first.');
+        }
+
+        $raw = $this->client->change('Hotline', ['mdn' => $msisdn, 'hotlineNumber' => $number, 'hotlineChargeable' => 'N']);
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'status' => 'hotlined']);
     }
 
+    /** RemoveHotline (mdn). */
     public function restore(string $msisdn): SupplierResult
     {
-        throw NotConfirmedYet::notBuilt('pwg', 'RemoveHotline');
+        $raw = $this->client->change('RemoveHotline', ['mdn' => $msisdn]);
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'status' => 'active']);
     }
 
     public function deactivate(string $msisdn): SupplierResult
@@ -128,6 +177,19 @@ class PwgSupplier implements Supplier
 
         return new SupplierResult($raw->outcome, $raw->transactionId, $ok ? $map($raw->data) : [],
             $raw->warnings, $raw->errorCode, $raw->errorMessage);
+    }
+
+    /** The first non-empty value among these response keys. */
+    private static function first(array $r, array $keys): ?string
+    {
+        foreach ($keys as $k) {
+            $v = Client::text($r[$k] ?? '');
+            if ($v !== '') {
+                return $v;
+            }
+        }
+
+        return null;
     }
 
     /** A repeated XML element as a list, whether PWG sent one or several. */

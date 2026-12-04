@@ -131,7 +131,7 @@
                     @php
                         [$label, $unit] = \App\Models\Carrier::SETTING_LABELS[$k] ?? [ucfirst(Fmt::label($k)), ''];
                     @endphp
-                    <div class="field"><label for="s-{{ $k }}">{{ $label }}</label><input id="s-{{ $k }}" type="text" inputmode="numeric" name="{{ $k }}" value="{{ $carrier->setting($k) }}" @disabled(! $admin)>@if ($unit)<div class="hint">{{ $unit }}</div>@endif</div>
+                    <div class="field"><label for="s-{{ $k }}">{{ $label }}</label><input id="s-{{ $k }}" type="text" inputmode="{{ in_array($k, \App\Models\Carrier::TEXT_SETTINGS, true) ? 'text' : 'numeric' }}" name="{{ $k }}" value="{{ $carrier->setting($k) }}" @disabled(! $admin)>@if ($unit)<div class="hint">{{ $unit }}</div>@endif</div>
                 @endforeach
                 <div class="field wide"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="3" @disabled(! $admin)>{{ $carrier->notes }}</textarea></div>
             </div>

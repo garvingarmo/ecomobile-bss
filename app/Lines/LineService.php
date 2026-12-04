@@ -1,0 +1,322 @@
+<?php
+
+namespace App\Lines;
+
+use App\Carriers\Functions;
+use App\Inventory\SimInventory;
+use App\Models\Carrier;
+use App\Models\CarrierFunction;
+use App\Models\CarrierPlan;
+use App\Models\Line;
+use App\Models\LineEvent;
+use App\Models\Plan;
+use App\Models\ServiceZip;
+use App\Suppliers\ActivationRequest;
+use App\Suppliers\Supplier;
+use App\Suppliers\SupplierResult;
+use App\Suppliers\Suppliers;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * What happens to a BSS line: activation, renewal, plan change, suspension on the carrier's suspend plan and return.
+ *
+ * Suspension (decision 33): the customer keeps their EcoMobile plan (plan_id) and the line moves, at the carrier, to the
+ * carrier's suspend plan (PWG 888, hotlined). On a top-up the line goes back: billing code first and confirmed
+ * (decision 32: the home code on the same plan, the new plan's default on another plan), then the carrier plan, then
+ * the hotline is removed. Each step is skipped when already done, so a retry carries on where it stopped.
+ *
+ * Calls go one after the other as soon as the previous one answers (no pauses), straight to the carrier: a step that
+ * fails stops the flow and leaves the line as it is, with the reason in `attention`.
+ */
+class LineService
+{
+    public function __construct(private readonly Suppliers $suppliers, private readonly SimInventory $inventory) {}
+
+    /** A new line on a SIM with an EcoMobile plan (staff; test lines first). */
+    public function activate(Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null): Line
+    {
+        $cp = $this->carrierPlan($plan, $carrier);
+        $this->ready($carrier, 'activate');
+        if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'active', 'suspended'])->exists()) {
+            throw new LineProblem("SIM {$iccid} already has a line in the BSS.");
+        }
+
+        $line = Line::create(['carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'zip' => $zip,
+            'status' => 'activating', 'label' => $label, 'created_by' => mb_substr($by, 0, 150)]);
+
+        $reservation = null;
+        if ($this->inventory->find($iccid) !== null) {
+            $r = $this->inventory->reserve($iccid, 'line-'.$line->id, $by);
+            if (! $r->ok) {
+                $line->update(['status' => 'failed', 'attention' => "SIM not available in inventory ({$r->reason})."]);
+                $this->event($line, 'step_failed', 'SIM not available in inventory', ['reason' => $r->reason], $by);
+                throw new LineProblem("SIM {$iccid} is not available in inventory ({$r->reason}).");
+            }
+            $reservation = $r->reservation;
+        }
+
+        $code = $cp->billingCode;
+        $result = $this->call($line, 'activate', 'Activate on plan '.$cp->code.($code ? ' with billing code '.$code->code : ''), $by,
+            fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $cp->code, label: 'line-'.$line->id,
+                billingCode: $code?->code, state: ServiceZip::where('zip', $zip)->value('state'))));
+
+        if ($result->ok()) {
+            $msisdn = $result->data['msisdn'] ?? null;
+            $line->update(['status' => 'active', 'msisdn' => $msisdn, 'carrier_plan_id' => $cp->id, 'home_billing_code_id' => $code?->id,
+                'billing_code_id' => $code?->id, 'activated_at' => now(), 'paid_through' => $this->periodEnd($plan),
+                'attention' => $msisdn ? null : 'Activated, but the carrier did not send the number: check the call log and enter it.']);
+            if ($reservation) {
+                $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
+            }
+            $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : ''), ['plan' => $plan->code, 'carrier_plan' => $cp->code, 'billing_code' => $code?->code], $by);
+        } elseif ($result->unknown()) {
+            $line->update(['attention' => 'No answer to the activation: check the SIM at the carrier before trying again.']);
+        } else {
+            $line->update(['status' => 'failed', 'attention' => 'Activation refused: '.($result->errorMessage ?? $result->errorCode)]);
+            if ($reservation) {
+                $this->inventory->markCheck($reservation, 'refused by the carrier: '.$result->errorCode, $by);
+            }
+        }
+
+        return $line->fresh();
+    }
+
+    /** Plan expired unpaid (prepaid) or staff: move the line to the carrier's suspend plan. */
+    public function suspend(Line $line, string $by, string $why = 'plan expired unpaid'): void
+    {
+        if (! in_array($line->status, ['active', 'suspended'], true)) {
+            throw new LineProblem("A {$line->status} line cannot be suspended.");
+        }
+        $carrier = $line->carrier;
+        $suspendPlan = $this->suspendPlan($carrier);
+
+        if ($line->carrier_plan_id !== $suspendPlan->id) {
+            $this->step($line, 'change_plan', "Change plan to the suspend plan {$suspendPlan->code}", $by,
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $suspendPlan->code));
+            $line->update(['carrier_plan_id' => $suspendPlan->id, 'status' => 'suspended', 'suspended_at' => $line->suspended_at ?? now(),
+                'hotlined' => ! $carrier->setting('suspend_hotline') || $line->hotlined]);
+        }
+        $line->update(['status' => 'suspended', 'suspended_at' => $line->suspended_at ?? now()]);
+
+        if ($carrier->setting('suspend_hotline') && ! $line->hotlined) {
+            $this->step($line, 'suspend', 'Hotline', $by, fn (Supplier $s) => $s->suspend((string) $line->msisdn));
+            $line->update(['hotlined' => true]);
+        }
+
+        if ($carrier->setting('suspend_moves_code') && $suspendPlan->billing_code_id && $line->billing_code_id !== $suspendPlan->billing_code_id) {
+            $this->step($line, 'billing_code', 'Change billing code to '.$suspendPlan->billingCode->code, $by,
+                fn (Supplier $s) => $s->changeBillingCode((string) $line->msisdn, $suspendPlan->billingCode->code));
+            $line->update(['billing_code_id' => $suspendPlan->billing_code_id]);
+        }
+
+        $line->update(['attention' => null]);
+        $this->event($line, 'suspended', 'Suspended: '.$why, ['carrier_plan' => $suspendPlan->code, 'billing_code' => $line->billingCode?->code], $by);
+    }
+
+    /**
+     * A top-up for $plan (payment is taken in the portal): a suspended line returns; an active line on the same plan
+     * renews; an active line on another plan changes plan. Returns a summary for staff.
+     */
+    public function topUp(Line $line, Plan $plan, string $by): string
+    {
+        return match ($line->status) {
+            'suspended' => $this->restore($line, $plan, $by),
+            'active' => $plan->id === $line->plan_id ? $this->renew($line, $by) : $this->changePlan($line, $plan, $by),
+            default => throw new LineProblem("A {$line->status} line cannot be topped up."),
+        };
+    }
+
+    private function restore(Line $line, Plan $plan, string $by): string
+    {
+        $cp = $this->carrierPlan($plan, $line->carrier);
+        $same = $plan->id === $line->plan_id;
+        $codeId = $same ? ($line->home_billing_code_id ?? $cp->billing_code_id) : $cp->billing_code_id;
+
+        // 1. Billing code back first, confirmed (decision 32). A refusal is urgent: the line stays suspended.
+        $this->moveCode($line, $codeId, $by, urgent: true);
+
+        // 2. The plan back at the carrier.
+        if ($line->carrier_plan_id !== $cp->id) {
+            $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code));
+            $line->update(['carrier_plan_id' => $cp->id]);
+        }
+
+        // 3. The hotline off.
+        if ($line->hotlined && $line->carrier->setting('restore_remove_hotline')) {
+            $this->step($line, 'restore', 'Remove hotline', $by, fn (Supplier $s) => $s->restore((string) $line->msisdn));
+        }
+
+        $line->update(['status' => 'active', 'hotlined' => false, 'plan_id' => $plan->id, 'home_billing_code_id' => $codeId,
+            'paid_through' => $this->periodEnd($plan), 'suspended_at' => null, 'attention' => null]);
+        $this->event($line, 'restored', 'Back in service on '.$plan->name.($same ? '' : ' (new plan)'),
+            ['plan' => $plan->code, 'carrier_plan' => $cp->code, 'billing_code' => $line->billingCode?->code], $by);
+
+        return 'Back in service on '.$plan->name.'.';
+    }
+
+    private function renew(Line $line, string $by): string
+    {
+        $cp = $line->carrierPlan ?? $this->carrierPlan($line->plan, $line->carrier);
+        $this->step($line, 'renew_plan', 'Buy plan '.$cp->code, $by, fn (Supplier $s) => $s->purchasePlan((string) $line->msisdn, $cp->code));
+        $from = $line->paid_through && $line->paid_through->isFuture() ? $line->paid_through : now();
+        $line->update(['paid_through' => $this->periodEnd($line->plan, $from), 'attention' => null]);
+        $this->event($line, 'renewed', 'Renewed until '.$line->paid_through->format('M j, Y'), ['carrier_plan' => $cp->code], $by);
+
+        return 'Renewed until '.$line->paid_through->format('M j, Y').'.';
+    }
+
+    /** Any plan change: the new plan's default code (owner, Dec 4 2026), code first, then the plan. */
+    private function changePlan(Line $line, Plan $plan, string $by): string
+    {
+        $cp = $this->carrierPlan($plan, $line->carrier);
+        $this->moveCode($line, $cp->billing_code_id, $by, urgent: false);
+        if ($line->carrier_plan_id !== $cp->id) {
+            $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code));
+        }
+        $old = $line->plan->name;
+        $line->update(['plan_id' => $plan->id, 'carrier_plan_id' => $cp->id, 'home_billing_code_id' => $cp->billing_code_id,
+            'paid_through' => $this->periodEnd($plan), 'attention' => null]);
+        $this->event($line, 'plan_changed', "Plan changed from {$old} to {$plan->name}", ['carrier_plan' => $cp->code, 'billing_code' => $line->billingCode?->code], $by);
+
+        return "Plan changed to {$plan->name}.";
+    }
+
+    /** Every 15 minutes: suspend prepaid lines whose plan has expired unpaid. Returns [suspended, failed]. */
+    public function suspendExpired(string $by = 'lines:suspend-expired'): array
+    {
+        $done = $failed = 0;
+        $due = Line::with(['carrier', 'plan'])->where('status', 'active')->whereNotNull('paid_through')->where('paid_through', '<', now())->get()
+            ->filter(fn (Line $l) => $l->plan->service_type !== 'postpaid' && $l->carrier->setting('suspend_plan') !== '');
+        foreach ($due as $line) {
+            try {
+                $this->suspend($line, $by);
+                $done++;
+            } catch (LineProblem) {
+                $failed++;
+            }
+        }
+
+        return [$done, $failed];
+    }
+
+    /**
+     * Daily safeguard (decision 32): a line on its carrier's suspend-plan code that is not suspended is urgent.
+     * Returns the lines flagged.
+     */
+    public function checkSuspendCodes(): int
+    {
+        $flagged = 0;
+        foreach (Carrier::all() as $carrier) {
+            $code = $carrier->setting('suspend_plan') !== '' ? CarrierPlan::where('carrier_id', $carrier->id)
+                ->where('code', $carrier->setting('suspend_plan'))->value('billing_code_id') : null;
+            if ($code === null) {
+                continue;
+            }
+            foreach (Line::where('carrier_id', $carrier->id)->where('billing_code_id', $code)->where('status', '!=', 'suspended')->get() as $line) {
+                $line->update(['attention' => 'Urgent: on the suspend billing code but not suspended. Move it to its home code now.']);
+                $this->event($line, 'alert', 'On the suspend billing code while not suspended', [], 'lines:check');
+                Log::critical('Line on suspend billing code while not suspended', ['line' => $line->id]);
+                $flagged++;
+            }
+        }
+
+        return $flagged;
+    }
+
+    private function moveCode(Line $line, ?int $codeId, string $by, bool $urgent): void
+    {
+        if ($codeId === null || $line->billing_code_id === $codeId) {
+            return;
+        }
+        $code = \App\Models\CarrierBillingCode::findOrFail($codeId);
+        try {
+            $this->step($line, 'billing_code', 'Change billing code to '.$code->code, $by,
+                fn (Supplier $s) => $s->changeBillingCode((string) $line->msisdn, $code->code));
+        } catch (LineProblem $e) {
+            if ($urgent) {
+                $line->update(['attention' => 'Urgent: billing code not moved back to '.$code->code.'; the line stays suspended. '.$e->getMessage()]);
+                Log::critical('Billing code not moved back before return', ['line' => $line->id, 'code' => $code->code]);
+            }
+            throw $e;
+        }
+        $line->update(['billing_code_id' => $codeId]);
+    }
+
+    /** One carrier call that must succeed; otherwise the line keeps the reason and the flow stops. */
+    private function step(Line $line, string $function, string $what, string $by, callable $fn): SupplierResult
+    {
+        $result = $this->call($line, $function, $what, $by, $fn);
+        if (! $result->ok()) {
+            $why = $result->unknown() ? 'no answer: check the line at the carrier, then retry' : ($result->errorMessage ?? $result->errorCode ?? 'refused');
+            $line->update(['attention' => "{$what}: {$why}."]);
+            throw new LineProblem("{$what}: {$why}.");
+        }
+
+        return $result;
+    }
+
+    private function call(Line $line, string $function, string $what, string $by, callable $fn): SupplierResult
+    {
+        $this->ready($line->carrier, $function);
+        try {
+            $result = $fn($this->suppliers->get($line->carrier->code));
+        } catch (Throwable $e) {
+            $this->event($line, 'step_failed', $what.': not sent', ['error' => mb_substr($e->getMessage(), 0, 300)], $by);
+            $line->update(['attention' => "{$what}: ".mb_substr($e->getMessage(), 0, 200)]);
+            throw new LineProblem("{$what}: ".$e->getMessage(), 0, $e);
+        }
+        $this->event($line, $result->ok() ? 'call' : 'step_failed', $what.($result->ok() ? '' : ': '.($result->unknown() ? 'no answer' : 'refused')), [
+            'function' => $function, 'outcome' => $result->outcome->value, 'transaction_id' => $result->transactionId,
+            'error_code' => $result->errorCode, 'error' => $result->errorMessage,
+        ], $by);
+
+        return $result;
+    }
+
+    private function ready(Carrier $carrier, string $function): void
+    {
+        if (! $carrier->sending()) {
+            throw new LineProblem("{$carrier->name} cannot take requests now ({$carrier->waitReason()}).");
+        }
+        if (! CarrierFunction::where('carrier_id', $carrier->id)->where('function', $function)->value('enabled')) {
+            throw new LineProblem(Functions::label($function)." is switched off for {$carrier->name} (Carriers → {$carrier->name} → Functions).");
+        }
+    }
+
+    private function carrierPlan(Plan $plan, Carrier $carrier): CarrierPlan
+    {
+        $mapping = $plan->activeMappings()->first(fn ($m) => $m->carrier_id === $carrier->id);
+        if ($mapping === null || $mapping->carrierPlan === null) {
+            throw new LineProblem("{$plan->name} has no {$carrier->name} plan.");
+        }
+
+        return $mapping->carrierPlan;
+    }
+
+    private function suspendPlan(Carrier $carrier): CarrierPlan
+    {
+        $code = (string) $carrier->setting('suspend_plan');
+        if ($code === '') {
+            throw new LineProblem("{$carrier->name} has no suspend plan (Carriers → {$carrier->name} → Settings).");
+        }
+
+        return CarrierPlan::where('carrier_id', $carrier->id)->where('code', $code)->first()
+            ?? throw new LineProblem("{$carrier->name}'s suspend plan {$code} is not in its carrier plans.");
+    }
+
+    private function periodEnd(Plan $plan, ?\DateTimeInterface $from = null): \Illuminate\Support\Carbon
+    {
+        $from = \Illuminate\Support\Carbon::instance($from ?? now());
+
+        return $plan->cycle_type === 'month' ? $from->copy()->addMonthNoOverflow() : $from->copy()->addDays(max(1, (int) $plan->cycle_days));
+    }
+
+    private function event(Line $line, string $event, string $summary, array $detail, string $by): void
+    {
+        LineEvent::create(['line_id' => $line->id, 'event' => $event, 'summary' => mb_substr($summary, 0, 255),
+            'detail' => array_filter($detail, fn ($v) => $v !== null), 'by' => mb_substr($by, 0, 150)]);
+    }
+}

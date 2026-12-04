@@ -60,6 +60,31 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'status' => 'active', 'plan_code' => 'FAKEPLAN']);
     }
 
+    /** A plan code ending in FAIL is refused; one ending in NOANSWER gets no answer. */
+    public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+    {
+        return $this->byCode($planCode, ['msisdn' => $msisdn, 'plan_code' => $planCode]);
+    }
+
+    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult
+    {
+        return $this->byCode($planCode, ['msisdn' => $msisdn, 'plan_code' => $planCode]);
+    }
+
+    public function changeBillingCode(string $msisdn, string $code): SupplierResult
+    {
+        return $this->byCode($code, ['msisdn' => $msisdn, 'billing_code' => $code]);
+    }
+
+    private function byCode(string $code, array $data): SupplierResult
+    {
+        return match (true) {
+            str_ends_with($code, 'FAIL') => $this->failed('REFUSED', 'Refused.'),
+            str_ends_with($code, 'NOANSWER') => $this->unknown(),
+            default => $this->ok($data),
+        };
+    }
+
     public function suspend(string $msisdn): SupplierResult
     {
         return $this->ok(['msisdn' => $msisdn, 'status' => 'suspended']);

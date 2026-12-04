@@ -66,6 +66,21 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'SubscriberInquiry');
     }
 
+    public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'purchase plan');
+    }
+
+    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'change plan');
+    }
+
+    public function changeBillingCode(string $msisdn, string $code): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'change billing code');
+    }
+
     public function suspend(string $msisdn): SupplierResult
     {
         throw NotConfirmedYet::for('321', 'SuspendSubscriber');

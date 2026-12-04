@@ -11,5 +11,7 @@ final class ActivationRequest
         public readonly ?string $imei = null,
         public readonly ?string $label = null, // our own reference, e.g. the BSS line ID
         public readonly ?Address $e911 = null,
+        public readonly ?string $billingCode = null,   // the carrier billing code the line starts on (PWG: decision 30)
+        public readonly ?string $state = null,         // two-letter state of the ZIP, where the carrier asks for it
     ) {}
 }

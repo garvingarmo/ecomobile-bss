@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** A line activated in the BSS. See App\Lines\LineService for what changes it. */
+class Line extends Model
+{
+    public const STATUSES = ['activating', 'active', 'suspended', 'deactivated', 'failed'];
+
+    protected $fillable = ['carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid',
+        'zip', 'status', 'hotlined', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
+
+    protected function casts(): array
+    {
+        return ['hotlined' => 'boolean', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime'];
+    }
+
+    public function carrier(): BelongsTo
+    {
+        return $this->belongsTo(Carrier::class);
+    }
+
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
+    public function carrierPlan(): BelongsTo
+    {
+        return $this->belongsTo(CarrierPlan::class);
+    }
+
+    public function homeBillingCode(): BelongsTo
+    {
+        return $this->belongsTo(CarrierBillingCode::class, 'home_billing_code_id');
+    }
+
+    public function billingCode(): BelongsTo
+    {
+        return $this->belongsTo(CarrierBillingCode::class, 'billing_code_id');
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(LineEvent::class)->orderByDesc('id');
+    }
+
+    /** The phone number as (555) 123-4567, or "not known yet". */
+    public function number(): string
+    {
+        $d = preg_replace('/\D/', '', (string) $this->msisdn);
+        if (strlen($d) === 11 && $d[0] === '1') {
+            $d = substr($d, 1);
+        }
+
+        return strlen($d) === 10 ? '('.substr($d, 0, 3).') '.substr($d, 3, 3).'-'.substr($d, 6) : ($this->msisdn ?: 'not known yet');
+    }
+}

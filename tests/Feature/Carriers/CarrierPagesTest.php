@@ -18,7 +18,7 @@ class CarrierPagesTest extends StaffTestCase
     public function test_setup_is_a_dry_run_without_apply_and_never_overwrites(): void
     {
         $this->assertSame(3, Carrier::count());
-        $this->assertSame(81, CarrierFunction::count());
+        $this->assertSame(84, CarrierFunction::count());   // 3 carriers × 28 functions
         $pwg = Carrier::where('code', 'pwg')->first();
         $this->assertSame('live', $pwg->status);
         $this->assertTrue((bool) CarrierFunction::where('carrier_id', $pwg->id)->where('function', 'sim_status')->value('enabled'));

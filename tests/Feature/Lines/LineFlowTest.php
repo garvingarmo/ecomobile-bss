@@ -1,0 +1,211 @@
+<?php
+
+namespace Tests\Feature\Lines;
+
+use App\Lines\LineProblem;
+use App\Lines\LineService;
+use App\Models\Carrier;
+use App\Models\CarrierBillingCode;
+use App\Models\CarrierFunction;
+use App\Models\CarrierPlan;
+use App\Models\Line;
+use App\Models\Plan;
+use App\Plans\PlanService;
+use App\Suppliers\Fake\FakeSupplier;
+use App\Suppliers\Outcome;
+use App\Suppliers\Supplier;
+use App\Suppliers\SupplierResult;
+use App\Suppliers\Suppliers;
+use Tests\Feature\Staff\StaffTestCase;
+
+/** Decisions 32 and 33: suspension on PWG plan 888 and the return, against the fake carrier. */
+class LineFlowTest extends StaffTestCase
+{
+    private Carrier $pwg;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $this->pwg = Carrier::where('code', 'pwg')->sole();
+        $this->pwg->update(['settings' => ['suspend_plan' => '888'] + ($this->pwg->settings ?? [])]);
+        CarrierFunction::where('carrier_id', $this->pwg->id)->whereIn('function', ['activate', 'renew_plan', 'change_plan', 'suspend', 'restore'])->update(['enabled' => true]);
+        CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'billing_code'], ['changes' => true])->update(['enabled' => true]);
+    }
+
+    private function line(): Line
+    {
+        return app(LineService::class)->activate($this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test', 'Test line');
+    }
+
+    private function code(string $code): int
+    {
+        return CarrierBillingCode::where('code', $code)->value('id');
+    }
+
+    /** A second plan on PWG plan 512, activated on G02POOL750. */
+    private function otherPlan(): Plan
+    {
+        $svc = app(PlanService::class);
+        $cp = CarrierPlan::create(['carrier_id' => $this->pwg->id, 'code' => '512', 'name' => 'Plan 512', 'status' => 'live', 'billing_code_id' => $this->code('G02POOL750')]);
+        $plan = $svc->create(['code' => 'ECO-20', 'internal_name' => '$20 plan', 'name' => '$20 Plan', 'plan_type' => 'talk_text_data',
+            'service_type' => 'prepaid', 'account_type' => 'single', 'group' => 'regular', 'display_order' => 20, 'max_lines' => 1,
+            'networks' => ['tmo'], 'cycle_type' => 'days', 'cycle_days' => 30, 'channels' => ['portal'], 'esim_allowed' => true,
+            'physical_allowed' => true, 'data_mb' => 5120, 'unlimited_talk' => true, 'unlimited_text' => true], 'test', 'creating');
+        $svc->setPrice($plan, ['price' => 2000, 'activation_fee' => 0], null, 'next_renewal', 'test', 'price');
+        $svc->addMapping($plan, $cp, ['esim_route' => true], 'test', 'map');
+        $svc->setStatus($plan, 'active', 'test', 'go live');
+
+        return $plan->fresh();
+    }
+
+    private function refuseCodeChanges(): void
+    {
+        $fake = new class('pwg') extends FakeSupplier
+        {
+            public function changeBillingCode(string $msisdn, string $code): SupplierResult
+            {
+                return new SupplierResult(Outcome::Failed, 'tx-test', errorCode: 'BC-1', errorMessage: 'Only one change a week');
+            }
+        };
+        $this->app->instance(Suppliers::class, new class($fake) extends Suppliers
+        {
+            public function __construct(private readonly Supplier $fake) {}
+
+            public function get(string $code): Supplier
+            {
+                return $this->fake;
+            }
+        });
+    }
+
+    public function test_staff_activates_a_line_on_the_plans_carrier_plan_and_billing_code(): void
+    {
+        $this->staff('admin');
+        $this->post('/lines', ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901 2600 0000 0001 236',
+            'zip' => '33101', 'label' => 'Test line'])->assertRedirect();
+
+        $line = Line::sole();
+        $this->assertSame(['active', '511', 'G01POOL500', 'G01POOL500', false], [$line->status, $line->carrierPlan->code,
+            $line->billingCode->code, $line->homeBillingCode->code, $line->hotlined]);
+        $this->assertNotNull($line->msisdn);
+        $this->assertEqualsWithDelta(30, now()->diffInDays($line->paid_through), 0.01);
+        $this->get("/lines/{$line->id}")->assertOk()->assertSee('Activated')->assertSee('G01POOL500')->assertSee('Top up');
+        $this->get('/lines')->assertOk()->assertSee($line->number());
+    }
+
+    public function test_an_expired_line_moves_to_888_and_keeps_its_plan(): void
+    {
+        $line = $this->line();
+        $line->update(['paid_through' => now()->subMinute()]);
+        $this->artisan('lines:suspend-expired')->expectsOutputToContain('1 line(s) suspended')->assertSuccessful();
+
+        $line->refresh();
+        $this->assertSame(['suspended', '888', 'ECO-1GB', true, 'G01POOL500'], [$line->status, $line->carrierPlan->code,
+            $line->plan->code, $line->hotlined, $line->billingCode->code]);   // code stays home until PWG allows a same-week move back
+        $this->assertNotNull($line->suspended_at);
+        $this->artisan('lines:suspend-expired')->expectsOutputToContain('0 line(s) suspended');
+    }
+
+    public function test_top_up_on_the_same_plan_returns_the_home_code_set_by_the_optimization(): void
+    {
+        $line = $this->line();
+        $line->update(['home_billing_code_id' => $this->code('G03POOL3000'), 'billing_code_id' => $this->code('G03POOL3000')]);
+        $this->pwg->update(['settings' => ['suspend_moves_code' => 1] + $this->pwg->settings]);
+        app(LineService::class)->suspend($line->fresh(), 'test');
+        $this->assertSame('M04SUSPEND', $line->fresh()->billingCode->code);
+
+        $msg = app(LineService::class)->topUp($line->fresh(), $line->plan, 'test');
+        $line->refresh();
+        $this->assertStringContainsString('Back in service', $msg);
+        $this->assertSame(['active', '511', 'G03POOL3000', 'G03POOL3000', false, null], [$line->status, $line->carrierPlan->code,
+            $line->billingCode->code, $line->homeBillingCode->code, $line->hotlined, $line->suspended_at]);
+        // Order: code first, then the plan, then the hotline.
+        $calls = $line->events()->where('event', 'call')->reorder('id')->pluck('summary')->all();
+        $this->assertSame(['Change billing code to G03POOL3000', 'Change plan to 511', 'Remove hotline'], array_slice($calls, -3));
+    }
+
+    public function test_top_up_on_another_plan_takes_that_plans_code(): void
+    {
+        $other = $this->otherPlan();
+        $line = $this->line();
+        app(LineService::class)->suspend($line, 'test');
+
+        app(LineService::class)->topUp($line->fresh(), $other, 'test');
+        $line->refresh();
+        $this->assertSame(['active', 'ECO-20', '512', 'G02POOL750', 'G02POOL750'], [$line->status, $line->plan->code,
+            $line->carrierPlan->code, $line->billingCode->code, $line->homeBillingCode->code]);
+    }
+
+    public function test_a_refused_code_change_keeps_the_line_suspended_and_is_urgent(): void
+    {
+        $line = $this->line();
+        $line->update(['billing_code_id' => $this->code('M04SUSPEND')]);   // as if suspended with the code moved
+        app(LineService::class)->suspend($line->fresh(), 'test');
+        $this->refuseCodeChanges();
+
+        try {
+            app(LineService::class)->topUp($line->fresh(), $line->plan, 'test');
+            $this->fail('expected a refusal');
+        } catch (LineProblem) {
+        }
+        $line->refresh();
+        $this->assertSame(['suspended', '888', 'M04SUSPEND', true], [$line->status, $line->carrierPlan->code, $line->billingCode->code, $line->hotlined]);
+        $this->assertStringStartsWith('Urgent: billing code not moved back to G01POOL500', $line->attention);
+
+        // Fixed at the carrier: the retry carries on.
+        $this->app->forgetInstance(Suppliers::class);
+        app(LineService::class)->topUp($line->fresh(), $line->plan, 'test');
+        $this->assertSame(['active', 'G01POOL500', null], [$line->fresh()->status, $line->fresh()->billingCode->code, $line->fresh()->attention]);
+    }
+
+    public function test_renewal_and_plan_change_on_an_active_line(): void
+    {
+        $other = $this->otherPlan();
+        $line = $this->line();
+        $until = $line->paid_through;
+        app(LineService::class)->topUp($line, $line->plan, 'test');
+        $this->assertEqualsWithDelta(30, $until->diffInDays($line->fresh()->paid_through), 0.01);
+
+        app(LineService::class)->topUp($line->fresh(), $other, 'test');
+        $this->assertSame(['512', 'G02POOL750', 'G02POOL750'], [$line->fresh()->carrierPlan->code, $line->fresh()->billingCode->code, $line->fresh()->homeBillingCode->code]);
+    }
+
+    public function test_switched_off_function_and_missing_suspend_plan_are_refused(): void
+    {
+        $line = $this->line();
+        CarrierFunction::where('carrier_id', $this->pwg->id)->where('function', 'change_plan')->update(['enabled' => false]);
+        try {
+            app(LineService::class)->suspend($line, 'test');
+            $this->fail('expected a refusal');
+        } catch (LineProblem $e) {
+            $this->assertStringContainsString('Change plan is switched off for PWG', $e->getMessage());
+        }
+        $this->assertSame('active', $line->fresh()->status);
+
+        $this->pwg->update(['settings' => ['suspend_plan' => ''] + $this->pwg->settings]);
+        $line->update(['paid_through' => now()->subDay()]);
+        $this->artisan('lines:suspend-expired')->expectsOutputToContain('0 line(s) suspended');
+    }
+
+    public function test_daily_check_flags_a_line_on_the_suspend_code_that_is_not_suspended(): void
+    {
+        $line = $this->line();
+        $this->artisan('lines:check')->assertSuccessful();
+        $line->update(['billing_code_id' => $this->code('M04SUSPEND')]);
+        $this->artisan('lines:check')->expectsOutputToContain('1 line(s) flagged')->assertFailed();
+        $this->assertStringStartsWith('Urgent', $line->fresh()->attention);
+    }
+
+    public function test_csr_sees_lines_but_cannot_change_them(): void
+    {
+        $line = $this->line();
+        $this->staff('csr');
+        $this->get("/lines/{$line->id}")->assertOk()->assertDontSee('Top up and restore')->assertDontSee('Suspend now');
+        $this->post("/lines/{$line->id}/suspend")->assertForbidden();
+        $this->get('/lines/new')->assertForbidden();
+    }
+}

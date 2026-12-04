@@ -21,6 +21,16 @@ interface Supplier
     /** data: msisdn, status, plan_code. */
     public function lineInquiry(string $msisdn): SupplierResult;
 
+    /** Buy / renew the plan on the line (a new plan period). data: msisdn, plan_code. */
+    public function purchasePlan(string $msisdn, string $planCode): SupplierResult;
+
+    /** Move the line to another of the carrier's plans (upgrade, downgrade, suspend plan). data: msisdn, plan_code. */
+    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult;
+
+    /** Move the line to another billing code (wholesale rate). data: msisdn, billing_code. */
+    public function changeBillingCode(string $msisdn, string $code): SupplierResult;
+
+    /** Hotline the line (calls go to the hotline number only). */
     public function suspend(string $msisdn): SupplierResult;
 
     public function restore(string $msisdn): SupplierResult;

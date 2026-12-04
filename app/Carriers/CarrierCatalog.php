@@ -22,7 +22,7 @@ final class CarrierCatalog
                 'functions' => [
                     'sim_status' => ['QuerySIM', true], 'device_check' => ['QueryDevice'], 'coverage' => ['GetCoverage, GetCoverage2'],
                     'line_details' => ['GetServiceInfo', true], 'usage' => ['GetServiceInfoOnlyOcs, QueryUsage'],
-                    'activate' => ['Activate'], 'esim_profile' => ['GetESIMProfile'], 'renew_plan' => ['Purchase a Plan, Cancel Purchase'],
+                    'activate' => ['Activate'], 'esim_profile' => ['GetESIMProfile'], 'renew_plan' => ['Purchase a Plan, Cancel Purchase'], 'billing_code' => ['ChangeBillingCode'],
                     'change_plan' => ['ChangePlan'], 'features' => ['AddWFC'], 'adjust_balance' => ['AdjustBalance'],
                     'suspend' => ['WirelessHotline'], 'restore' => ['RemoveHotline'], 'deactivate' => ['Disconnect'],
                     'reactivate' => ['Reconnect'], 'change_sim' => ['SwapESN'], 'change_imei' => ['DeviceSwapNotification'],

@@ -17,8 +17,9 @@ final class Functions
         'usage' => ['Balance / usage', false, null],
         'activate' => ['Activate', true, 'activate'],
         'esim_profile' => ['eSIM profile / QR', false, null],
-        'renew_plan' => ['Buy / renew plan', true, null],
-        'change_plan' => ['Change plan', true, null],
+        'renew_plan' => ['Buy / renew plan', true, 'purchasePlan'],
+        'change_plan' => ['Change plan', true, 'changePlan'],
+        'billing_code' => ['Change billing code', true, 'changeBillingCode'],
         'features' => ['Add / remove feature (SOC)', true, null],
         'adjust_balance' => ['Adjust balance', true, 'adjustBalance'],
         'suspend' => ['Suspend (hotline)', true, 'suspend'],
@@ -43,7 +44,7 @@ final class Functions
     public const AREAS = [
         'Lookups' => ['sim_status', 'line_details', 'usage', 'device_check', 'coverage', 'address_validation', 'plan_list'],
         'Activation and ports' => ['activate', 'esim_profile', 'port_in', 'port_out'],
-        'Plans and balance' => ['renew_plan', 'change_plan', 'adjust_balance', 'features', 'family_lines'],
+        'Plans and balance' => ['renew_plan', 'change_plan', 'billing_code', 'adjust_balance', 'features', 'family_lines'],
         'Line changes' => ['suspend', 'restore', 'deactivate', 'reactivate', 'change_sim', 'change_imei', 'change_number', 'e911', 'voicemail'],
         'Messages and tools' => ['sms', 'network_tools'],
     ];
@@ -59,6 +60,7 @@ final class Functions
         'esim_profile' => 'The eSIM QR code / activation code for the customer.',
         'renew_plan' => 'Buy or renew the plan on the line (top-up, renewal).',
         'change_plan' => 'Move the line to another plan (upgrade, downgrade, suspend plan).',
+        'billing_code' => 'Move the line to another billing code (wholesale rate): plan changes, the weekly review.',
         'features' => 'Add or remove a carrier feature (SOC), e.g. Wi-Fi Calling.',
         'adjust_balance' => 'Add or remove minutes, texts or data on the line.',
         'suspend' => 'Hotline the line (non-payment, lost phone).',
@@ -84,7 +86,8 @@ final class Functions
      * tested with the carrier. Anything else is not built.
      */
     public const BUILT = [
-        'pwg' => ['sim_status' => 'live', 'line_details' => 'live'],
+        'pwg' => ['sim_status' => 'live', 'line_details' => 'live', 'activate' => 'written', 'renew_plan' => 'written',
+            'change_plan' => 'written', 'billing_code' => 'written', 'suspend' => 'written', 'restore' => 'written'],
         '321' => ['sim_status' => 'written', 'activate' => 'written', 'line_details' => 'written', 'suspend' => 'written',
             'restore' => 'written', 'deactivate' => 'written', 'adjust_balance' => 'written'],
     ];

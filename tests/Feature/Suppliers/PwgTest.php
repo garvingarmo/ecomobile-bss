@@ -238,10 +238,37 @@ XML;
         }
     }
 
-    public function test_changes_are_not_built_yet(): void
+    public function test_plan_code_and_hotline_requests_are_sent_as_the_portal_sends_them(): void
+    {
+        $ok = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="R"><statusCode>SUCCESS</statusCode></response></wholeSaleApi>';
+        Http::fake([self::URL => Http::response($ok)]);
+        $pwg = $this->supplier();
+
+        $this->assertTrue($pwg->changePlan('9045550101', '8901260000000001236', '888')->ok());
+        $this->assertTrue($pwg->changeBillingCode('9045550101', 'G01POOL500')->ok());
+        $this->assertTrue($pwg->purchasePlan('9045550101', '511')->ok());
+        $this->assertTrue($pwg->restore('9045550101')->ok());
+        $bodies = [];
+        Http::assertSent(function (Request $r) use (&$bodies) {
+            $bodies[] = $r->body();
+
+            return true;
+        });
+        $this->assertStringContainsString('<request type="ChangePlan"><mdn>9045550101</mdn><sim>8901260000000001236</sim><newplanID>888</newplanID></request>', $bodies[0]);
+        $this->assertStringContainsString('<request type="ChangeBillingCode"><mdn>9045550101</mdn><BillingCode>G01POOL500</BillingCode></request>', $bodies[1]);
+        $this->assertStringContainsString('<request type="Purchase"><mdn>9045550101</mdn><planId>511</planId></request>', $bodies[2]);
+        $this->assertStringContainsString('<request type="RemoveHotline"><mdn>9045550101</mdn></request>', $bodies[3]);
+        $this->assertSame(4, SupplierCall::where('state_changing', true)->count());
+
+        // Hotline needs the hotline number from the carrier's settings.
+        $this->expectException(\RuntimeException::class);
+        $pwg->suspend('9045550101');
+    }
+
+    public function test_disconnect_is_not_built_yet(): void
     {
         $this->expectException(NotConfirmedYet::class);
-        $this->supplier()->suspend('9045550101');
+        $this->supplier()->deactivate('9045550101');
     }
 
     public function test_lookup_command_is_read_only_and_prints_plain_data(): void

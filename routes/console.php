@@ -24,3 +24,7 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')
 
 // Staff accounts with no sign-in for the days set in Settings → Security are switched off (owner, Dec 4 2026).
 Schedule::command('staff:disable-unused')->dailyAt('03:17')->name('staff-disable-unused')->withoutOverlapping();
+
+// BSS lines (decision 33): prepaid plans expired unpaid go to the carrier's suspend plan; daily billing code safeguard (decision 32).
+Schedule::command('lines:suspend-expired')->everyFifteenMinutes()->name('lines-suspend-expired')->withoutOverlapping();
+Schedule::command('lines:check')->dailyAt('06:41')->name('lines-check')->withoutOverlapping();

@@ -47,6 +47,7 @@
 <div class="main">
     <main class="page">
         @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
+        @if (session('warn'))<div class="msg warn">{{ session('warn') }}</div>@endif
         @yield('content')
     </main>
     <div class="foot">EcoMobile BSS · staff only · every look at SIM codes and full answers is recorded</div>

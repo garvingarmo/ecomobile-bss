@@ -91,9 +91,13 @@ class CarrierController
     {
         $rules = [];
         foreach (array_keys(Carrier::DEFAULT_SETTINGS) as $key) {
-            $rules[$key] = ['required', 'integer', 'min:0', 'max:100000'];
+            $rules[$key] = in_array($key, Carrier::TEXT_SETTINGS, true)
+                ? ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9 ()+._-]*$/'] : ['required', 'integer', 'min:0', 'max:100000'];
         }
-        $data = array_map('intval', $request->validate($rules + ['notes' => ['nullable', 'string', 'max:5000']]));
+        $data = $request->validate($rules + ['notes' => ['nullable', 'string', 'max:5000']]);
+        foreach ($data as $key => $value) {
+            $data[$key] = in_array($key, Carrier::TEXT_SETTINGS, true) ? trim((string) $value) : (int) $value;
+        }
         $carrier->update(['settings' => array_diff_key($data, ['notes' => 1]), 'notes' => $request->input('notes')]);
         Log::info('Carrier settings changed', ['carrier' => $carrier->code, 'by' => $request->user()->email]);
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\Staff\BillingCodeController;
 use App\Http\Controllers\Staff\CarrierPlanController;
 use App\Http\Controllers\Staff\HomeController;
 use App\Http\Controllers\Staff\InventoryController;
+use App\Http\Controllers\Staff\LineController;
 use App\Http\Controllers\Staff\PlanController;
 use App\Http\Controllers\Staff\QueueController;
 use App\Http\Controllers\Staff\ServiceAreaController;
@@ -60,6 +61,19 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
     Route::middleware('staff.role:admin')->group(function () {
         Route::post('/calls/{call}/full', [CallController::class, 'full'])->whereNumber('call')->name('staff.calls.full');
+    });
+
+    // BSS lines (test lines first, owner Dec 4 2026): view csr; activate, top up, suspend: admin.
+    Route::middleware('staff.role:csr')->group(function () {
+        Route::get('/lines', [LineController::class, 'index'])->name('staff.lines');
+        Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
+    });
+    Route::middleware('staff.role:admin')->group(function () {
+        Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
+        Route::post('/lines', [LineController::class, 'store'])->middleware('throttle:20,1')->name('staff.lines.store');
+        Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
+        Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
+        Route::post('/lines/{line}/number', [LineController::class, 'number'])->whereNumber('line')->name('staff.lines.number');
     });
 
     // Carriers (docs/carrier-structure.md): everyone who sees the call log can view; changes are admin only.

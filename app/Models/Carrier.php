@@ -18,7 +18,16 @@ class Carrier extends Model
         'breaker_failures' => 5,      // failures in a row before the carrier is marked down
         'breaker_retry_seconds' => 60,
         'port_in_cancel_days' => 30,  // owner, Dec 3 2026
+        // Suspension (decision 33): the carrier's suspend plan (PWG: 888) and what goes with it.
+        'suspend_plan' => '',         // the carrier's plan code; empty = lines on this carrier are not suspended by plan change
+        'suspend_hotline' => 0,       // 1 = also send a hotline after the plan change (0: the suspend plan hotlines the line)
+        'suspend_moves_code' => 0,    // 1 = move the code to the suspend plan's code while suspended (needs PWG's yes on a same-week move back)
+        'restore_remove_hotline' => 1,// 1 = remove the hotline on return
+        'hotline_number' => '',       // where a hotlined line's calls go (customer care)
     ];
+
+    /** Settings that are text, not whole numbers. */
+    public const TEXT_SETTINGS = ['suspend_plan', 'hotline_number'];
 
     /** How each setting is named on the staff site. */
     public const SETTING_LABELS = [
@@ -29,6 +38,11 @@ class Carrier extends Model
         'breaker_failures' => ['Failures before "down"', 'in a row'],
         'breaker_retry_seconds' => ['Retry a down carrier after', 'seconds'],
         'port_in_cancel_days' => ['Cancel an open port-in after', 'days'],
+        'suspend_plan' => ['Suspend plan', 'the carrier\'s plan code (PWG: 888); empty = off'],
+        'suspend_hotline' => ['Also hotline on suspend', '1 = yes, 0 = the suspend plan does it'],
+        'suspend_moves_code' => ['Move to suspend plan\'s code', '1 = yes (only once the carrier allows a same-week move back)'],
+        'restore_remove_hotline' => ['Remove hotline on return', '1 = yes'],
+        'hotline_number' => ['Hotline number', 'customer care, 10 digits'],
     ];
 
     protected $fillable = ['code', 'name', 'kind', 'networks', 'handled_by', 'status', 'environment', 'settings',

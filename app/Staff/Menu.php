@@ -17,6 +17,10 @@ final class Menu
             'Overview' => [
                 ['label' => 'Home', 'route' => 'staff.home', 'on' => ['staff.home'], 'roles' => null],
             ],
+            'Lines' => [
+                ['label' => 'Lines', 'route' => 'staff.lines', 'on' => ['staff.lines', 'staff.lines.show'], 'roles' => ['csr']],
+                ['label' => 'Activate a line', 'route' => 'staff.lines.new', 'on' => ['staff.lines.new'], 'roles' => ['admin']],
+            ],
             'SIMs' => [
                 ['label' => 'SIM lookup', 'route' => 'staff.sims.lookup', 'on' => ['staff.sims.lookup*'], 'roles' => null],
                 ['label' => 'SIM codes', 'route' => 'staff.sims.codes', 'on' => ['staff.sims.codes*'], 'roles' => ['csr']],
