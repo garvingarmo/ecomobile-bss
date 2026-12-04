@@ -65,7 +65,8 @@ customer names and addresses: it is never committed to git or kept outside the s
   cycle. CDRs remain the source for billed units (rounding, pooled MB).
 
 Snapshot of Dec 4 2026 (counts only): 3,775 lines, 1,971 active, 28 restricted, 1,776 deactivated. Live lines by code:
-G01POOL500 1,890; G02POOL750 67; G03POOL3000 12; G04POOL5000 6; G05POOL10000 6; M04SUSPEND 6; and two codes not in PWG's
-list: `G03POOL300` (8) and `G05POOL100` (3), to check with PWG. Plan 511 lines: 1,880 on G01POOL500. On 511, scaled to 30 days:
+G01POOL500 1,890; G02POOL750 67; G03POOL3000 12; G04POOL5000 6; G05POOL10000 6; M04SUSPEND 6; and `G03POOL300` (8) and
+`G05POOL100` (3), which are **`G03POOL3000` and `G05POOL10000`** (owner, Dec 4 2026): the snapshot cuts some codes
+short. An import of the snapshot maps a code that is the start of exactly one known code to that code, and lists it. Plan 511 lines: 1,880 on G01POOL500. On 511, scaled to 30 days:
 about 126 minutes and 385 texts a month on average, and almost no data (3 of 1,885 live lines used 1 MB or more this
 cycle): about 126 units a line against the 500-unit cap.
