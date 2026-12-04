@@ -65,6 +65,9 @@ return [
     |
     */
 
+    // Staff site: how long "Remember this computer" skips the two-factor code (days).
+    'trusted_device_days' => (int) env('TRUSTED_DEVICE_DAYS', 90), // owner, Dec 4 2026
+
     'timezone' => 'UTC',
 
     /*

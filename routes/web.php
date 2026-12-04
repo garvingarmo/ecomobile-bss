@@ -26,6 +26,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('staff.logout');
     Route::get('/password', [AuthController::class, 'showPassword'])->name('staff.password');
     Route::post('/password', [AuthController::class, 'savePassword'])->name('staff.password.save');
+    Route::post('/computers/forget', [AuthController::class, 'forgetDevices'])->name('staff.devices.forget');
 
     Route::get('/', [HomeController::class, 'home'])->name('staff.home');
     Route::get('/health', [HomeController::class, 'health'])->name('staff.health');

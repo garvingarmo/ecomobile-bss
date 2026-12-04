@@ -97,7 +97,10 @@ restriction to the provider's office, and their own accounts (never shared login
 ## 6. Security rules
 
 **Sign-in**
-- Password + two-factor (authenticator app) for every staff account (**in place**). EcoMobile's email is on
+- Password + two-factor (authenticator app) for every staff account (**in place**). **Remember this computer**
+  (owner, Dec 4 2026): after a correct code a computer can be trusted for **90 days** (setting `TRUSTED_DEVICE_DAYS`); the
+  password is still needed there, the code is not. Each remembered computer is kept (hashed) on the server and is
+  forgotten on password change, two-factor reset, account switched off, or with "Forget my computers". EcoMobile's email is on
   **Exchange Online (Microsoft 365)**: later option, sign-in with the Microsoft account (SSO through Microsoft Entra ID),
   so leaving the company closes BSS access too; outsourced staff without EcoMobile Microsoft accounts keep BSS
   password + two-factor *(owner: when)*.

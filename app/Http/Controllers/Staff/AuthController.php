@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Models\User;
+use App\Staff\TrustedDevices;
 use App\Staff\TwoFactor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class AuthController
 {
     private const PENDING_MINUTES = 10;
 
-    public function __construct(private readonly TwoFactor $twoFactor) {}
+    public function __construct(private readonly TwoFactor $twoFactor, private readonly TrustedDevices $devices) {}
 
     public function showLogin(): View|RedirectResponse
     {
@@ -48,6 +49,14 @@ class AuthController
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+
+        // A remembered computer skips the code (the password was still checked above).
+        if ($user->hasTwoFactor() && $this->devices->trusted($user, $request)) {
+            Log::info('Staff sign-in on a remembered computer', ['user' => $user->id, 'ip' => $request->ip()]);
+
+            return $this->signIn($request, $user);
+        }
+
         $request->session()->put(['staff.pending' => $user->id, 'staff.pending_until' => now()->addMinutes(self::PENDING_MINUTES)->timestamp]);
 
         return redirect()->route($user->hasTwoFactor() ? 'staff.2fa' : 'staff.2fa.setup');
@@ -87,7 +96,7 @@ class AuthController
 
         RateLimiter::clear($key);
 
-        return $this->signIn($request, $user);
+        return $this->signIn($request, $user, $request->boolean('remember'));
     }
 
     public function showSetup(Request $request): View|RedirectResponse
@@ -126,7 +135,7 @@ class AuthController
         $request->session()->forget('staff.setup_secret');
         Log::info('Staff two-factor set up', ['user' => $user->id]);
 
-        return $this->signIn($request, $user);
+        return $this->signIn($request, $user, $request->boolean('remember'));
     }
 
     public function showPassword(): View
@@ -144,8 +153,18 @@ class AuthController
 
         $user->forceFill(['password' => $request->input('password'), 'must_change_password' => false])->save();
         $request->session()->regenerate();
+        $forgotten = $this->devices->forgetAll($user);
 
-        return redirect()->route('staff.home')->with('ok', 'Password changed.');
+        return redirect()->route('staff.home')->with('ok', 'Password changed.'.($forgotten ? ' Your remembered computers were forgotten: the next sign-in asks for a code.' : ''))
+            ->withoutCookie(TrustedDevices::COOKIE);
+    }
+
+    public function forgetDevices(Request $request): RedirectResponse
+    {
+        $n = $this->devices->forgetAll($request->user());
+
+        return back()->with('ok', $n ? "{$n} remembered computer(s) forgotten." : 'No remembered computers.')
+            ->withoutCookie(TrustedDevices::COOKIE);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -172,14 +191,16 @@ class AuthController
         return $user && $user->active ? $user : null;
     }
 
-    private function signIn(Request $request, User $user): RedirectResponse
+    private function signIn(Request $request, User $user, bool $remember = false): RedirectResponse
     {
         $request->session()->forget(['staff.pending', 'staff.pending_until']);
         Auth::login($user);
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
-        Log::info('Staff signed in', ['user' => $user->id, 'ip' => $request->ip()]);
+        Log::info('Staff signed in', ['user' => $user->id, 'ip' => $request->ip(), 'remember' => $remember]);
 
-        return redirect()->intended(route('staff.home'));
+        $response = redirect()->intended(route('staff.home'));
+
+        return $remember ? $response->withCookie($this->devices->remember($user, $request)) : $response;
     }
 }

@@ -24,4 +24,10 @@
             <div class="actions"><button class="btn" type="submit">Save password</button></div>
         </form>
     </div>
+    @php($remembered = app(\App\Staff\TrustedDevices::class)->count(auth()->user()))
+    <div class="card">
+        <h2>Remembered computers</h2>
+        <p class="muted small" style="margin-top:0">{{ $remembered ? "{$remembered} computer(s) can sign in with your password only." : 'None: every sign-in asks for a code.' }} Changing your password forgets them all.</p>
+        @if ($remembered)<form method="post" action="{{ route('staff.devices.forget') }}">@csrf<button class="btn ghost" type="submit">Forget my computers</button></form>@endif
+    </div>
 @endsection

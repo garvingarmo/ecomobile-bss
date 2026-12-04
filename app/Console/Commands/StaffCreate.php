@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Staff\TrustedDevices;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -42,6 +43,9 @@ class StaffCreate extends Command
 
         if ($user !== null && ($this->option('disable') || $this->option('enable'))) {
             $user->forceFill(['active' => (bool) $this->option('enable')])->save();
+            if (! $user->active) {
+                app(TrustedDevices::class)->forgetAll($user);
+            }
             $this->info("{$email}: ".($user->active ? 'switched on' : 'switched off').'.');
 
             return self::SUCCESS;
@@ -49,6 +53,7 @@ class StaffCreate extends Command
 
         if ($user !== null && $this->option('reset-2fa')) {
             $user->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+            app(TrustedDevices::class)->forgetAll($user);
             $this->info("{$email}: two-factor will be set up again at the next sign-in.");
             if (! $this->option('reset-password')) {
                 return self::SUCCESS;
@@ -74,6 +79,7 @@ class StaffCreate extends Command
             $this->info("Created {$email} ({$role}).");
         } else {
             $user->forceFill(['password' => $password, 'must_change_password' => true])->save();
+            app(TrustedDevices::class)->forgetAll($user);
             $this->info("{$email}: new temporary password.");
         }
 
