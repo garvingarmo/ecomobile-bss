@@ -1,0 +1,58 @@
+{
+    "_about": "EcoMobile plans (what dealers and customers buy). Fields as on the Plans page (app/Plans/PlanForm.php); prices in dollars. Load: php artisan plans:load database/data/ecomobile-plans.json (dry run; --apply to save). After the first load, change plans on the Plans page.",
+    "plans": [
+        {
+            "_source": "Owner, Dec 4 2026: the $10 plan, linked to PWG plan 511 (1 GB high speed, 30 days).",
+            "status": "active",
+            "details": {
+                "code": "ECO-1GB",
+                "internal_name": "$10 1GB, PWG 511",
+                "name": "$10 Unlimited Talk & Text + 1GB",
+                "description": "Unlimited talk and text, 1 GB high-speed data, then 128 kbps. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 10,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 30000,
+                "high_speed_mb": 1024,
+                "after_high_speed": "128 kbps",
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": [
+                {
+                    "carrier": "pwg",
+                    "carrier_plan": "511",
+                    "esim_route": true
+                }
+            ]
+        }
+    ]
+}
