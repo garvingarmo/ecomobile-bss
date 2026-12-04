@@ -34,6 +34,9 @@ Existing lines stay on Telgoo5 (formerly VCare), reached by the portal directly;
 - The owner approves every production change. Deploys run from GitHub Actions; production waits for approval.
 - Table changes are Laravel migrations. Show `php artisan migrate --pretend` (the dry run) to the owner before
   running them on a shared environment.
+- **Every server command given to the owner starts with `cd /home/bssadmin/bss &&`** (owner, Dec 4 2026: a terminal
+  left in another site's folder made the commands fail). With `&&`, nothing runs if the folder can't be entered. Example:
+  `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan bss:health`
 - Work on a feature branch from `main`; merge to `main` when the owner agrees. Push with retries.
 - Commit messages end with:
   ```

@@ -29,9 +29,9 @@ No secrets in this file. Every server command is run by the owner.
 - Composer: `/home/bssadmin/bin/composer`, run as `php -d allow_url_fopen=1 …` (allow_url_fopen stays off for the sites).
 - Database `bssadmin_bss`, user `bssadmin_bss` (cPanel). `.env` is mode 600; its secrets were written with
   `tools/env-set.php` (never printed). Cron: `schedule:run` every minute as bssadmin.
-- Commands run as root from `/home/bssadmin/bss`:
-  `runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
-- Update: `runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
+- Commands run as root and always start with `cd /home/bssadmin/bss &&` (never rely on the current folder):
+  `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
+- Update: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
 - Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
 - **Staff site live: Dec 3 2026.** First admin account created with `staff:create`; sign-in with two-factor works.
   `SESSION_SECURE_COOKIE=true` in `.env`.
