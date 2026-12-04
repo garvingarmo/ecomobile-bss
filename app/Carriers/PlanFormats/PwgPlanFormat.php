@@ -4,7 +4,8 @@ namespace App\Carriers\PlanFormats;
 
 /**
  * PWG's plan set-up, as in PWG's online portal "Create plan" (owner's video, Dec 4 2026). Labels and options are PWG's.
- * No "Billing rate plan": PWG's cost is per line through its billing code since Nov 12 2023 (owner, Dec 4 2026).
+ * "Billing rate plan" is replaced by "Billing code": the code a new line on this plan is activated on (PWG's cost is per
+ * line through its billing code since Nov 12 2023; owner, Dec 4 2026).
  * Throttle threshold: MB (Plan 511: 1024 = 1 GB at high speed, the rest of the 30,000 MB throttled).
  */
 final class PwgPlanFormat implements PlanFormat
@@ -46,6 +47,7 @@ final class PwgPlanFormat implements PlanFormat
             'name' => ['General', 'Name', 'text', [], true],
             'description' => ['General', 'Description', 'text', [], true],
             'product_type' => ['General', 'Product Type', 'choice', ['service_plan' => 'Service Plan', 'top_up' => 'Top Up', 'master_2nd_priority' => 'Master 2nd Priority'], true],
+            'billing_code' => ['General', 'Billing code', 'billing_code', [], true, 'The billing code (wholesale rate) this plan\'s lines are activated on.'],
             'retail_price' => ['General', 'Retail Price', 'money', [], true, 'PWG\'s retail price. EcoMobile\'s own prices are set on EcoMobile plans.'],
             'tax_included' => ['General', 'Tax Included?', 'bool', [], false],
             'activation_rule' => ['General', 'Activation rule', 'choice', ['active_status' => 'Active Status', 'pending_activation' => 'Pending Activation'], true],
@@ -94,6 +96,7 @@ final class PwgPlanFormat implements PlanFormat
     public function explain(): array
     {
         return [
+            'billing_code_id' => 'Billing code (sent at activation)',
             'data_mb' => 'Data',
             'high_speed_mb' => 'the lowest throttle threshold (none: no throttle)',
             'talk_minutes' => 'Voice',

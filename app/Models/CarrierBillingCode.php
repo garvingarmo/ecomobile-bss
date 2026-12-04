@@ -11,16 +11,16 @@ class CarrierBillingCode extends Model
 {
     public const STATUSES = ['live', 'retired'];
 
-    protected $fillable = ['carrier_id', 'code', 'name', 'status', 'is_default', 'rules'];
-
-    protected function casts(): array
-    {
-        return ['is_default' => 'boolean'];
-    }
+    protected $fillable = ['carrier_id', 'code', 'name', 'status', 'rules'];
 
     public function carrier(): BelongsTo
     {
         return $this->belongsTo(Carrier::class);
+    }
+
+    public function plans(): HasMany
+    {
+        return $this->hasMany(CarrierPlan::class, 'billing_code_id');
     }
 
     public function costs(): HasMany
@@ -50,10 +50,4 @@ class CarrierBillingCode extends Model
             'set_by' => mb_substr($by, 0, 150), 'note' => $note]);
     }
 
-    /** Make this the carrier's default code (the only one). */
-    public function makeDefault(): void
-    {
-        self::where('carrier_id', $this->carrier_id)->where('id', '!=', $this->id)->update(['is_default' => false]);
-        $this->forceFill(['is_default' => true])->save();
-    }
 }

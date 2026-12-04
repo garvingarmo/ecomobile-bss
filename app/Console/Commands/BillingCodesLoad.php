@@ -58,14 +58,6 @@ class BillingCodesLoad extends Command
             }
         }
 
-        if (! empty($json['default'])) {
-            $default = strtoupper($json['default']);
-            $this->line("Default for new lines: {$default}");
-            if ($apply && ($d = CarrierBillingCode::where('carrier_id', $carrier->id)->where('code', $default)->first())) {
-                $d->makeDefault();
-            }
-        }
-
         $this->table(['Code', 'Name', 'Monthly', 'Change'], $rows);
         $this->line(count($rows).' code(s) read'.($bad ? ", {$bad} refused" : '').'.');
 

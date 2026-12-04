@@ -1,6 +1,5 @@
 {
     "_about": "PWG billing codes (cost plans) and wholesale monthly rates, from the owner's screenshot of PWG's portal, Dec 4 2026. Load: php artisan billing-codes:load pwg database/data/pwg-billing-codes.json (dry run; --apply to save). Rules for Options 1-4 from PWG's rate sheet (owner's screenshot, Dec 4 2026); Plans 1-5 (G codes) from PWG contract section D, Government Program Pooled Rate Plans.",
-    "default": null,
     "codes": [
         {
             "code": "M01CASUAL",

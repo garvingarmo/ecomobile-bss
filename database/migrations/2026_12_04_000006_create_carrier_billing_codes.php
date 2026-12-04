@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * A carrier's billing codes (PWG "cost plans", owner Dec 4 2026): the wholesale cost is tied to each line (MDN/SIM)
  * through its billing code, not to the plan. Each code has its own rules and a monthly rate (history kept).
- * New lines get the carrier's default code at activation.
+ * Each carrier plan names the billing code its lines are activated on (owner, Dec 4 2026).
  */
 return new class extends Migration
 {
@@ -19,7 +19,6 @@ return new class extends Migration
             $table->string('code', 40);                          // e.g. M05825POOL
             $table->string('name', 100);                         // the carrier's name, e.g. "MRC $8.25"
             $table->string('status', 10)->default('live');      // live, retired
-            $table->boolean('is_default')->default(false);       // given to new lines at activation (one per carrier)
             $table->text('rules')->nullable();                   // the code's rules, as the carrier states them
             $table->timestamps();
             $table->unique(['carrier_id', 'code']);
@@ -36,10 +35,18 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
             $table->index(['carrier_billing_code_id', 'effective_from'], 'billing_code_costs_code_from_idx');
         });
+
+        // The billing code a carrier plan's lines are activated on.
+        Schema::table('carrier_plans', function (Blueprint $table) {
+            $table->foreignId('billing_code_id')->nullable()->after('status')->constrained('carrier_billing_codes');
+        });
     }
 
     public function down(): void
     {
+        Schema::table('carrier_plans', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('billing_code_id');
+        });
         Schema::dropIfExists('carrier_billing_code_costs');
         Schema::dropIfExists('carrier_billing_codes');
     }

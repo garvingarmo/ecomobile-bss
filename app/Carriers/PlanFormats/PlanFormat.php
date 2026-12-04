@@ -9,7 +9,7 @@ namespace App\Carriers\PlanFormats;
  * in carrier_plans.raw = ['format' => id(), 'values' => [...]].
  *
  * Field definition: key => ['section', 'label', type, options, required, help]
- *   type: text | textarea | int | money | bool | choice | switch | throttles
+ *   type: text | textarea | int | money | bool | choice | switch | throttles | billing_code (the carrier's live codes)
  */
 interface PlanFormat
 {

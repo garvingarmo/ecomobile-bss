@@ -10,7 +10,7 @@
     </div>
     <div class="table-wrap" style="margin-bottom:22px">
         <table>
-            <thead><tr><th>Code</th><th>Name</th><th>Status</th><th>Data</th><th>Talk / text</th><th>Days</th><th>eSIM</th><th>Cost / month</th></tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th>Status</th><th>Data</th><th>Talk / text</th><th>Days</th><th>eSIM</th><th>{{ $perLine ? 'Billing code' : 'Cost / month' }}</th></tr></thead>
             <tbody>
             @forelse ($plans as $p)
                 @php($cost = $p->costOn())
@@ -22,7 +22,14 @@
                     <td>{{ $p->unlimited_talk ? '∞' : ($p->talk_minutes ?? '-') }} / {{ $p->unlimited_text ? '∞' : ($p->texts ?? '-') }}</td>
                     <td>{{ $p->validity_days ?? '-' }}</td>
                     <td>{{ $p->esim_allowed ? 'yes' : 'no' }}</td>
-                    <td>@if ($perLine)<a class="small" href="{{ route('staff.carriers.billing-codes', $carrier) }}">per line</a>@else{{ $cost !== null ? '$'.number_format($cost / 100, 2) : '–' }}@endif</td>
+                    <td>
+                        @if ($perLine)
+                            @php($bm = $p->billingCode?->costOn())
+                            <a class="small mono" href="{{ route('staff.carriers.billing-codes', $carrier) }}">{{ $p->billingCode?->code ?? 'no code' }}</a>{{ $bm !== null ? ' $'.number_format($bm / 100, 2) : '' }}
+                        @else
+                            {{ $cost !== null ? '$'.number_format($cost / 100, 2) : '–' }}
+                        @endif
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="8" class="muted">No plans yet.</td></tr>

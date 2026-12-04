@@ -16,7 +16,7 @@ class BillingCodeController
     {
         return view('staff.carriers.billing-codes', [
             'carrier' => $carrier,
-            'codes' => $carrier->billingCodes()->with('costs')->orderByRaw("case status when 'live' then 0 else 1 end")->orderBy('code')->get(),
+            'codes' => $carrier->billingCodes()->with(['costs', 'plans'])->orderByRaw("case status when 'live' then 0 else 1 end")->orderBy('code')->get(),
         ]);
     }
 
@@ -31,8 +31,8 @@ class BillingCodeController
             'rules' => ['nullable', 'string', 'max:5000'],
             'monthly' => [$code ? 'nullable' : 'required', 'numeric', 'min:0', 'max:100000'],
         ]);
-        if ($code?->is_default && $data['status'] === 'retired') {
-            return back()->withErrors(['status' => 'This is the default for new lines: choose another default first.']);
+        if ($code && $data['status'] === 'retired' && ($used = $code->plans()->where('status', '!=', 'retired')->pluck('code')->all())) {
+            return back()->withErrors(['status' => "{$code->code} is the billing code of plan(s) ".implode(', ', $used).': give them another code first.']);
         }
         $code ??= new CarrierBillingCode(['carrier_id' => $carrier->id]);
         $code->fill(['code' => $data['code'], 'name' => $data['name'], 'status' => $data['status'], 'rules' => $data['rules'] ?? null])->save();
@@ -54,17 +54,6 @@ class BillingCodeController
         $code->setCost((int) round($data['monthly'] * 100), date('Y-m-d', strtotime($data['effective_from'])), $this->by($request), $data['note'] ?? null);
 
         return back()->with('ok', "Rate of {$code->code} set from {$data['effective_from']}.");
-    }
-
-    public function makeDefault(Carrier $carrier, CarrierBillingCode $code): RedirectResponse
-    {
-        abort_if($code->carrier_id !== $carrier->id, 404);
-        if ($code->status !== 'live') {
-            return back()->withErrors(['default' => 'A retired code cannot be the default.']);
-        }
-        $code->makeDefault();
-
-        return back()->with('ok', "{$code->code} is now the default for new lines.");
     }
 
     private function by(Request $request): string

@@ -34,7 +34,8 @@ class CarrierPlanController
         $values = ($plan->raw['format'] ?? null) === $format?->id() ? ($plan->raw['values'] ?? []) : [];
 
         return view($format ? 'staff.carriers.plan-form-format' : 'staff.carriers.plan-form',
-            ['carrier' => $carrier, 'plan' => $plan, 'format' => $format, 'values' => $values]);
+            ['carrier' => $carrier, 'plan' => $plan, 'format' => $format, 'values' => $values,
+                'fields' => $format ? PlanFormats::fields($format, $carrier) : []]);
     }
 
     public function save(Request $request, Carrier $carrier, ?CarrierPlan $plan = null): RedirectResponse
@@ -70,7 +71,7 @@ class CarrierPlanController
     private function saveFormat(Request $request, Carrier $carrier, ?CarrierPlan $plan, \App\Carriers\PlanFormats\PlanFormat $format): RedirectResponse
     {
         $codeKey = $format->codeField();
-        $request->validate(array_merge(PlanFormats::rules($format), [
+        $request->validate(array_merge(PlanFormats::rules($format, $carrier), [
             "v.{$codeKey}" => ['required', 'string', 'max:60', Rule::unique('carrier_plans', 'code')->where('carrier_id', $carrier->id)->ignore($plan?->id)],
             'status' => ['required', Rule::in(CarrierPlan::STATUSES)],
             'area_limits' => ['nullable', 'string', 'max:255'],
@@ -80,6 +81,7 @@ class CarrierPlanController
 
         $plan ??= new CarrierPlan(['carrier_id' => $carrier->id]);
         $plan->fill($format->standard($values) + [
+            'billing_code_id' => PlanFormats::billingCodeId($format, $carrier, $values),
             'status' => $request->input('status'),
             'esim_allowed' => $request->boolean('esim_allowed'), 'byod_allowed' => $request->boolean('byod_allowed'),
             'pool_capable' => $request->boolean('pool_capable'),

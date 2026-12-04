@@ -11,7 +11,7 @@ class CarrierPlan extends Model
 {
     public const STATUSES = ['unconfirmed', 'live', 'retired'];
 
-    protected $fillable = ['carrier_id', 'code', 'name', 'status', 'data_mb', 'high_speed_mb', 'hotspot_mb', 'talk_minutes',
+    protected $fillable = ['carrier_id', 'code', 'name', 'status', 'billing_code_id', 'data_mb', 'high_speed_mb', 'hotspot_mb', 'talk_minutes',
         'texts', 'unlimited_talk', 'unlimited_text', 'unlimited_data', 'international', 'validity_days',
         'carrier_enforces_expiry', 'esim_allowed', 'byod_allowed', 'pool_capable', 'balances_at_renewal', 'area_limits',
         'raw', 'notes'];
@@ -28,6 +28,12 @@ class CarrierPlan extends Model
     public function carrier(): BelongsTo
     {
         return $this->belongsTo(Carrier::class);
+    }
+
+    /** The billing code this plan's lines are activated on (PWG). */
+    public function billingCode(): BelongsTo
+    {
+        return $this->belongsTo(CarrierBillingCode::class, 'billing_code_id');
     }
 
     public function costs(): HasMany

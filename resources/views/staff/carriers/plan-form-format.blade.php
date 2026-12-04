@@ -2,7 +2,6 @@
 @section('title', ($plan->exists ? $plan->code : 'New plan').' · '.$carrier->name)
 @section('content')
     @php
-        $fields = $format->fields();
         $sections = [];
         foreach ($fields as $k => $d) { $sections[$d[0]][$k] = $d; }
         $val = fn ($k) => old("v.$k", $values[$k] ?? null);
@@ -39,7 +38,10 @@
                             @continue($type === 'switch')
                             <div>
                                 <label>{{ $label }}@if ($required) <span class="muted">*</span>@endif</label>
-                                @if ($type === 'choice')
+                                @if ($type === 'billing_code')
+                                    <select name="v[{{ $k }}]"><option value=""></option>@foreach ($options as $ok => $ol)<option value="{{ $ok }}" @selected($val($k) === $ok)>{{ $ol }}</option>@endforeach</select>
+                                    @if (! $options)<div class="small err">No billing codes yet: <a href="{{ route('staff.carriers.billing-codes', $carrier) }}">add them first</a>.</div>@endif
+                                @elseif ($type === 'choice')
                                     <select name="v[{{ $k }}]"><option value=""></option>@foreach ($options as $ok => $ol)<option value="{{ $ok }}" @selected($val($k) === $ok)>{{ $ol }}</option>@endforeach</select>
                                 @elseif ($type === 'bool')
                                     <select name="v[{{ $k }}]"><option value="0" @selected(! $val($k))>No</option><option value="1" @selected((bool) $val($k))>Yes</option></select>
@@ -87,9 +89,11 @@
             <div class="table-wrap"><table>
                 <tbody>
                 @php
-                    $labels = ['data_mb' => 'Total data', 'high_speed_mb' => 'High-speed data', 'talk_minutes' => 'Talk', 'texts' => 'Texts',
+                    $labels = ['billing_code_id' => 'Billing code', 'data_mb' => 'Total data', 'high_speed_mb' => 'High-speed data', 'talk_minutes' => 'Talk', 'texts' => 'Texts',
                         'validity_days' => 'Days', 'hotspot_mb' => 'Hotspot', 'international' => 'International', 'balances_at_renewal' => 'Balances at renewal'];
+                    $bc = $plan->billingCode;
                     $show = fn ($k, $v) => match (true) {
+                        $k === 'billing_code_id' => $bc ? $bc->code.' ('.$bc->name.(($m = $bc->costOn()) !== null ? ', $'.number_format($m / 100, 2).' a month' : '').')' : 'not set',
                         $v === null => 'not set',
                         in_array($k, ['data_mb', 'high_speed_mb', 'hotspot_mb'], true) => number_format($v).' MB',
                         $k === 'talk_minutes' => number_format($v).' minutes',

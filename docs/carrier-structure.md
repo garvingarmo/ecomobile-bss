@@ -225,3 +225,19 @@ high-speed data, talk, texts, days, hotspot, international, rollover) that EcoMo
   PWG's API has no plan list or plan settings call: plans are entered from the portal.
 - **321, BlueConnects**: general form until their formats are added (a screenshot or export of one of their plans).
 
+## Wholesale optimization (owner, Dec 4 2026; not built yet)
+
+A carrier whose cost is per line (PWG billing codes) can be optimized: each week the BSS reviews every line and moves
+its billing code when, from the line's usage, another code would cost less.
+
+1. **Usage per line**: the BSS collects each line's usage for the cycle (PWG `QueryUsage` / balance calls, or PWG's
+   usage files / CDRs, which carry `BILLING_CODE`).
+2. **Cost model per code**: each billing code's rules as data (MRC, per-unit rates, included units, pooled or not,
+   overage, minimum ARPU). Pooled codes are worked out per pool: MRC x daily average subscriber count, and overage
+   when the pool's average use per subscriber is over the cap (contract section D).
+3. **Weekly review**: for every line, the cheapest code given its usage, then the whole pools checked again (moving a
+   heavy user into a pool raises that pool's average). Result: a list of proposed moves with the saving.
+4. **Moves**: staff approve the list (later automatic, under a setting), then the BSS sends `ChangeBillingCode` per line,
+   or PWG's bulk CSV, at least 5 days before PWG's billing cycle ends. Every move is logged with the reason and saving.
+5. **Report**: cost before / after per week, per code, per pool.
+

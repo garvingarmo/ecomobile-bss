@@ -44,7 +44,7 @@ class CarrierPlansLoad extends Command
         foreach ($json['plans'] as $i => $p) {
             $in = (array) ($p['values'] ?? []);
             $v = Validator::make(['v' => $in, 'status' => $p['status'] ?? null, 'monthly_cost' => $p['monthly_cost'] ?? null],
-                array_merge(PlanFormats::rules($format), [
+                array_merge(PlanFormats::rules($format, $carrier), [
                     'status' => ['nullable', Rule::in(CarrierPlan::STATUSES)],
                     'monthly_cost' => ['nullable', 'numeric', 'min:0', 'max:100000'],
                 ]));
@@ -67,7 +67,8 @@ class CarrierPlansLoad extends Command
             if ($apply && ($what !== 'unchanged' || $costNote !== '')) {
                 DB::transaction(function () use ($plan, $carrier, $format, $values, $std, $p, $cost, $costNow) {
                     $plan ??= new CarrierPlan(['carrier_id' => $carrier->id, 'status' => 'unconfirmed', 'esim_allowed' => true, 'byod_allowed' => true]);
-                    $plan->fill($std + ['raw' => ['format' => $format->id(), 'values' => $values]]);
+                    $plan->fill($std + ['raw' => ['format' => $format->id(), 'values' => $values],
+                        'billing_code_id' => PlanFormats::billingCodeId($format, $carrier, $values)]);
                     if (! empty($p['status'])) {
                         $plan->status = $p['status'];
                     }

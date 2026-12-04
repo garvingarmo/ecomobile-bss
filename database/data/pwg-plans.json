@@ -9,6 +9,7 @@
                 "name": "1GB-Talk Text Data (30 Day)",
                 "description": "1GB-Talk Text Data (30 Day)",
                 "product_type": "service_plan",
+                "billing_code": null,
                 "retail_price": "11.00",
                 "tax_included": true,
                 "activation_rule": "pending_activation",

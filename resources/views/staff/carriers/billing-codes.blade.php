@@ -2,32 +2,24 @@
 @section('title', $carrier->name.' billing codes')
 @section('content')
     @php($admin = auth()->user()->hasRole('admin'))
-    @php($default = $codes->firstWhere('is_default', true))
     <p class="small"><a href="{{ route('staff.carriers.show', $carrier) }}">← {{ $carrier->name }}</a></p>
     <h1>{{ $carrier->name }}: billing codes</h1>
-    <p class="lead">The wholesale rate is tied to each line through its billing code, not to the plan. New lines get the default code at activation.</p>
-    @if ($default)
-        <div class="msg ok">Default for new lines: <span class="mono">{{ $default->code }}</span> ({{ $default->name }}).</div>
-    @elseif ($codes->isNotEmpty())
-        <div class="msg warn">No default code yet: new lines can't be activated on {{ $carrier->name }} until one is chosen.</div>
-    @endif
+    <p class="lead">The wholesale rate is tied to each line through its billing code. Each {{ $carrier->name }} plan names the code its new lines are activated on.</p>
     @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
 
     <div class="table-wrap" style="margin-bottom:22px">
         <table>
-            <thead><tr><th>Code</th><th>Name</th><th>Per month</th><th>Status</th><th>Rules</th>@if ($admin)<th></th>@endif</tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th>Per month</th><th>Status</th><th>Plans activated on it</th><th>Rules</th></tr></thead>
             <tbody>
             @forelse ($codes as $c)
                 @php($now = $c->costOn())
                 <tr>
-                    <td class="mono">{{ $c->code }}@if ($c->is_default) <span class="badge ok">default</span>@endif</td>
+                    <td class="mono">{{ $c->code }}</td>
                     <td>{{ $c->name }}</td>
                     <td>{{ $now !== null ? '$'.number_format($now / 100, 2) : '–' }}</td>
                     <td><span class="badge {{ $c->status === 'live' ? 'ok' : 'bad' }}">{{ $c->status }}</span></td>
+                    <td class="mono small">{{ $c->plans->pluck('code')->implode(', ') ?: '–' }}</td>
                     <td class="small wrap">{{ $c->rules ?: '–' }}</td>
-                    @if ($admin)
-                        <td>@if (! $c->is_default && $c->status === 'live')<form method="post" action="{{ route('staff.carriers.billing-codes.default', [$carrier, $c]) }}">@csrf<button class="btn ghost" type="submit">Make default</button></form>@endif</td>
-                    @endif
                 </tr>
             @empty
                 <tr><td colspan="6" class="muted">No billing codes yet.</td></tr>

@@ -89,7 +89,6 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/carriers/{carrier:code}/billing-codes', [BillingCodeController::class, 'save'])->name('staff.carriers.billing-codes.create');
         Route::post('/carriers/{carrier:code}/billing-codes/{code}', [BillingCodeController::class, 'save'])->whereNumber('code')->name('staff.carriers.billing-codes.update');
         Route::post('/carriers/{carrier:code}/billing-codes/{code}/cost', [BillingCodeController::class, 'cost'])->whereNumber('code')->name('staff.carriers.billing-codes.cost');
-        Route::post('/carriers/{carrier:code}/billing-codes/{code}/default', [BillingCodeController::class, 'makeDefault'])->whereNumber('code')->name('staff.carriers.billing-codes.default');
         Route::post('/queue/{carrierRequest:uuid}', [QueueController::class, 'act'])->name('staff.queue.act');
 
         // Plans (docs/plan-structure.md)
