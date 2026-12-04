@@ -44,6 +44,14 @@ class CustomerTest extends StaffTestCase
         $this->get('/lines/new?q=305555')->assertSee('Activate a line')->assertSee($c->account_number);
     }
 
+    public function test_address_search_loads_only_with_a_key(): void
+    {
+        $this->staff('admin');
+        $this->get('/customers/new')->assertOk()->assertDontSee('eco-places.js');
+        config(['services.google_maps.key' => 'test-key-not-real']);
+        $this->get('/customers/new')->assertSee('js/eco-places.js', false)->assertSee('data-callback="bssPlaces"', false)->assertSee('Start typing the address');
+    }
+
     public function test_settings_decide_what_is_asked(): void
     {
         $this->staff('admin');

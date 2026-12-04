@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Address search on the customer form (Google Places, as in the dealer portal). Key restricted to the BSS site.
+    'google_maps' => [
+        'key' => env('GOOGLE_MAPS_API_KEY'),
+    ],
+
 ];

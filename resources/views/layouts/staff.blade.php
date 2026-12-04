@@ -52,5 +52,6 @@
     </main>
     <div class="foot">EcoMobile BSS · staff only · every look at SIM codes and full answers is recorded</div>
 </div>
+@stack('scripts')
 </body>
 </html>
