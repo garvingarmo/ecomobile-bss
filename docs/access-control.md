@@ -101,10 +101,9 @@ restriction to the provider's office, and their own accounts (never shared login
   (owner, Dec 4 2026): after a correct code a computer can be trusted for **90 days** (back-office setting Settings → Security; 0 switches it
   off); the
   password is still needed there, the code is not. Each remembered computer is kept (hashed) on the server and is
-  forgotten on password change, two-factor reset, account switched off, or with "Forget my computers". EcoMobile's email is on
-  **Exchange Online (Microsoft 365)**: later option, sign-in with the Microsoft account (SSO through Microsoft Entra ID),
-  so leaving the company closes BSS access too; outsourced staff without EcoMobile Microsoft accounts keep BSS
-  password + two-factor *(owner: when)*.
+  forgotten on password change, two-factor reset, account switched off, or with "Forget my computers". **Staff accounts need only a
+  valid email** (owner, Dec 4 2026): any domain, in-house or outsourced, the same password + two-factor for all. No
+  Microsoft sign-in (SSO) planned; when someone leaves, their BSS account is switched off by hand.
 - Passwords: at least 12 characters, mixed case and a number (**in place**); checked against known-leaked passwords
   (to add); temporary passwords must be changed at first sign-in (**in place**).
 - Wrong attempts slowed down per email and IP (**in place**); after 10 in a row the account locks for 15 minutes and
@@ -172,7 +171,7 @@ restriction to the provider's office, and their own accounts (never shared login
 |---|---|
 | **Now (next build)** | Permissions in code; roles, groups, users pages; audit log; idle / max session times; lockout; sign-out everywhere. Today's 3 roles become database roles. |
 | **With billing** | Money limits, four-eyes approvals, masking by role, export records. |
-| **Later** | SSO, IP allow-list, scopes per brand / region, partner (TSP) accounts, monthly access review email. |
+| **Later** | IP allow-list, scopes per brand / region, partner (TSP) accounts, monthly access review email. |
 
 ## 10. Answered by the owner (Dec 3 2026)
 
@@ -183,6 +182,6 @@ audit log kept as long as possible · TSPs: PIN files e-mailed, RTR through a pa
 ## 11. Open questions
 
 1. **Team names** (and which are outsourced), to create the groups.
-2. **Microsoft sign-in (SSO)** for in-house staff: now, or later?
+2. ~~Microsoft sign-in (SSO)~~: answered Dec 4 2026: no; staff accounts need only a valid email.
 3. **Unused accounts**: switch off automatically after 60 days?
 4. **Money limit amounts** for each care role.
