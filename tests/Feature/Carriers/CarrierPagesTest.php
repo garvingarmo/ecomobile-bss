@@ -62,26 +62,26 @@ class CarrierPagesTest extends StaffTestCase
     {
         $this->staff('admin');
 
-        $this->post('/carriers/pwg/plans', ['code' => '1910', 'name' => 'Unlimited 5GB', 'status' => 'unconfirmed',
+        $this->post('/carriers/321/plans', ['code' => '1910', 'name' => 'Unlimited 5GB', 'status' => 'unconfirmed',
             'data_mb' => 102400, 'high_speed_mb' => 5120, 'validity_days' => 30, 'unlimited_talk' => 1, 'esim_allowed' => 1])
-            ->assertRedirect('/carriers/pwg/plans');
+            ->assertRedirect('/carriers/321/plans');
         $plan = CarrierPlan::sole();
         $this->assertTrue($plan->unlimited_talk);
 
-        $this->post("/carriers/pwg/plans/{$plan->id}/cost", ['monthly' => '7.50', 'effective_from' => '2026-12-01'])->assertRedirect();
-        $this->post("/carriers/pwg/plans/{$plan->id}/cost", ['monthly' => '7.00', 'effective_from' => '2027-01-01'])->assertRedirect();
+        $this->post("/carriers/321/plans/{$plan->id}/cost", ['monthly' => '7.50', 'effective_from' => '2026-12-01'])->assertRedirect();
+        $this->post("/carriers/321/plans/{$plan->id}/cost", ['monthly' => '7.00', 'effective_from' => '2027-01-01'])->assertRedirect();
         $this->assertSame(750, $plan->costOn('2026-12-15'));
         $this->assertSame(700, $plan->costOn('2027-02-01'));
         $this->assertSame('2026-12-31', $plan->costs()->get()->last()->effective_to->toDateString());
 
-        $this->get('/carriers/pwg/plans')->assertSee('1910')->assertSee('$7.50');
+        $this->get('/carriers/321/plans')->assertSee('1910')->assertSee('$7.50');
 
-        $this->post('/carriers/pwg/features', ['code' => 'WFC', 'name' => 'Wi-Fi Calling', 'kind' => 'wifi_calling', 'status' => 'live', 'needs_e911' => 1, 'order_rule' => 'off, then on'])
+        $this->post('/carriers/321/features', ['code' => 'WFC', 'name' => 'Wi-Fi Calling', 'kind' => 'wifi_calling', 'status' => 'live', 'needs_e911' => 1, 'order_rule' => 'off, then on'])
             ->assertRedirect();
-        $this->get('/carriers/pwg/plans')->assertSee('Wi-Fi Calling')->assertSee('E911 address');
+        $this->get('/carriers/321/plans')->assertSee('Wi-Fi Calling')->assertSee('E911 address');
 
         // Codes are unique per carrier.
-        $this->post('/carriers/pwg/plans', ['code' => '1910', 'name' => 'dup', 'status' => 'live'])->assertSessionHasErrors('code');
+        $this->post('/carriers/321/plans', ['code' => '1910', 'name' => 'dup', 'status' => 'live'])->assertSessionHasErrors('code');
     }
 
     public function test_queue_page_and_staff_actions(): void

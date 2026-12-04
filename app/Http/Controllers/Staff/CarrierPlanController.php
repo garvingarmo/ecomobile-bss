@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Staff;
 
+use App\Carriers\PlanFormats\PlanFormats;
 use App\Models\Carrier;
 use App\Models\CarrierFeature;
 use App\Models\CarrierPlan;
@@ -27,12 +28,21 @@ class CarrierPlanController
     {
         abort_if($plan && $plan->carrier_id !== $carrier->id, 404);
 
-        return view('staff.carriers.plan-form', ['carrier' => $carrier, 'plan' => $plan ?? new CarrierPlan(['status' => 'unconfirmed', 'esim_allowed' => true, 'byod_allowed' => true])]);
+        $plan ??= new CarrierPlan(['status' => 'unconfirmed', 'esim_allowed' => true, 'byod_allowed' => true]);
+        $format = PlanFormats::for($carrier);
+        // Values saved in another format version (or by the general form) are shown as they are, with empty fields.
+        $values = ($plan->raw['format'] ?? null) === $format?->id() ? ($plan->raw['values'] ?? []) : [];
+
+        return view($format ? 'staff.carriers.plan-form-format' : 'staff.carriers.plan-form',
+            ['carrier' => $carrier, 'plan' => $plan, 'format' => $format, 'values' => $values]);
     }
 
     public function save(Request $request, Carrier $carrier, ?CarrierPlan $plan = null): RedirectResponse
     {
         abort_if($plan && $plan->carrier_id !== $carrier->id, 404);
+        if ($format = PlanFormats::for($carrier)) {
+            return $this->saveFormat($request, $carrier, $plan, $format);
+        }
         $num = ['nullable', 'integer', 'min:0', 'max:100000000'];
         $data = $request->validate([
             'code' => ['required', 'string', 'max:60', Rule::unique('carrier_plans')->where('carrier_id', $carrier->id)->ignore($plan?->id)],
@@ -54,6 +64,30 @@ class CarrierPlanController
         $plan->fill($data)->save();
 
         return redirect()->route('staff.carriers.plans', $carrier)->with('ok', "Plan {$plan->code} saved.");
+    }
+
+    /** A carrier with its own plan format: its values are kept as given, the standard columns are translated from them. */
+    private function saveFormat(Request $request, Carrier $carrier, ?CarrierPlan $plan, \App\Carriers\PlanFormats\PlanFormat $format): RedirectResponse
+    {
+        $codeKey = $format->codeField();
+        $request->validate(array_merge(PlanFormats::rules($format), [
+            "v.{$codeKey}" => ['required', 'string', 'max:60', Rule::unique('carrier_plans', 'code')->where('carrier_id', $carrier->id)->ignore($plan?->id)],
+            'status' => ['required', Rule::in(CarrierPlan::STATUSES)],
+            'area_limits' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+        ]));
+        $values = PlanFormats::values($format, $request);
+
+        $plan ??= new CarrierPlan(['carrier_id' => $carrier->id]);
+        $plan->fill($format->standard($values) + [
+            'status' => $request->input('status'),
+            'esim_allowed' => $request->boolean('esim_allowed'), 'byod_allowed' => $request->boolean('byod_allowed'),
+            'pool_capable' => $request->boolean('pool_capable'),
+            'area_limits' => $request->input('area_limits'), 'notes' => $request->input('notes'),
+            'raw' => ['format' => $format->id(), 'values' => $values],
+        ])->save();
+
+        return redirect()->route('staff.carriers.plans.edit', [$carrier, $plan])->with('ok', "Plan {$plan->code} saved.");
     }
 
     public function cost(Request $request, Carrier $carrier, CarrierPlan $plan): RedirectResponse
