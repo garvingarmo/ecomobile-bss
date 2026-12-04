@@ -61,6 +61,7 @@ final class PwgPlanFormat implements PlanFormat
         foreach (self::SWITCHES as $k => $label) {
             $f[$k] = ['Features', $label, 'switch', [], false];
         }
+        $f['international_distance'] = ['Features', 'International Distance', 'text', [], false, 'Countries PWG shows when International long distance is on, e.g. "All Countries".'];
         $f['web_shield'] = ['Features', 'Web shield', 'choice', ['none' => 'None', 'low' => 'Low', 'medium' => 'Medium', 'high' => 'High'], true];
 
         return $f;

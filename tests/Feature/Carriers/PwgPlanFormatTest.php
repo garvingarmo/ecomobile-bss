@@ -24,7 +24,7 @@ class PwgPlanFormatTest extends StaffTestCase
             'expiration' => 'fixed', 'expiration_days' => '30', 'rollover' => '0',
             'throttles' => [['speed' => '128kbps', 'threshold' => '1024'], ['speed' => '', 'threshold' => '']],
             'three_way_calling' => '1', 'voicemail' => '1', 'wifi_calling' => '1', 'block_tethering' => '1', 'visual_voicemail' => '1',
-            'call_forwarding' => '1', 'international_long_distance' => '1', 'web_shield' => 'none',
+            'call_forwarding' => '1', 'international_long_distance' => '1', 'international_distance' => 'All Countries', 'web_shield' => 'none',
         ], $over), 'status' => 'unconfirmed', 'esim_allowed' => '1', 'byod_allowed' => '1'];
     }
 
@@ -54,7 +54,7 @@ class PwgPlanFormatTest extends StaffTestCase
         $this->assertSame(['MRC 8.25 (2020)', '11.00', true, false], [$v['billing_rate_plan'], $v['retail_price'], $v['tax_included'], $v['video_compression']]);
 
         $this->get("/carriers/pwg/plans/{$plan->id}")->assertOk()->assertSee('How the BSS reads it')->assertSee('1,024 MB')
-            ->assertSee('the lowest throttle threshold')->assertSee('MRC 8.25 (2020)');
+            ->assertSee('the lowest throttle threshold')->assertSee('MRC 8.25 (2020)')->assertSee('All Countries');
         $this->get('/carriers/pwg/plans')->assertSee('511')->assertSee('30,000 MB');
     }
 
