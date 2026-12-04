@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -11,8 +12,21 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    private const TABLES = ['service_zips', 'tax_rules', 'plan_changes', 'plan_carrier_mappings', 'plan_line_discounts', 'plan_state_prices', 'plan_prices', 'plans'];
+
     public function up(): void
     {
+        // MySQL can't roll back CREATE TABLE: a failed first run (Dec 4 2026, publish_status too narrow) left some of
+        // these tables behind. Remove leftovers, but only empty ones; a table with rows stops the migration instead.
+        foreach (self::TABLES as $t) {
+            if (Schema::hasTable($t)) {
+                if (DB::table($t)->exists()) {
+                    throw new RuntimeException("Table {$t} already exists and has rows; not touching it.");
+                }
+                Schema::drop($t);
+            }
+        }
+
         Schema::create('plans', function (Blueprint $table) {
             $table->id();
             $table->string('code', 40)->unique();                 // internal code, capitals
@@ -120,7 +134,7 @@ return new class extends Migration
             $table->boolean('esim_route')->default(false);        // eSIM orders of this plan on this network go here
             $table->dateTime('effective_from');
             $table->dateTime('effective_to')->nullable();
-            $table->string('publish_status', 12)->default('not_published'); // not_published, published, failed, manual
+            $table->string('publish_status', 16)->default('not_published'); // not_published, published, failed, manual
             $table->string('notes', 255)->nullable();
             $table->timestamps();
             $table->index(['plan_id', 'carrier_id']);
@@ -166,7 +180,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['service_zips', 'tax_rules', 'plan_changes', 'plan_carrier_mappings', 'plan_line_discounts', 'plan_state_prices', 'plan_prices', 'plans'] as $t) {
+        foreach (self::TABLES as $t) {
             Schema::dropIfExists($t);
         }
     }

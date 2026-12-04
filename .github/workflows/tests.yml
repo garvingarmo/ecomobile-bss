@@ -26,3 +26,34 @@ jobs:
       - run: cp .env.example .env && php artisan key:generate
       - run: find app config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - run: php artisan test
+
+  # The tests use SQLite, which ignores column widths and other MySQL rules. This job runs every migration on the
+  # server's database (MySQL 8.4, strict mode) so a migration that MySQL refuses fails here, not on the server.
+  mysql-migrations:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: bss
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -pci" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: bss
+      DB_USERNAME: root
+      DB_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_mysql, intl
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan migrate --force
+      - run: php artisan migrate:rollback --force && php artisan migrate --force
