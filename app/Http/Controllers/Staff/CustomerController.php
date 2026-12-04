@@ -90,19 +90,23 @@ class CustomerController
 
     public function activate(Request $request, Customer $customer, LineService $lines): RedirectResponse
     {
-        $request->merge(['iccid' => preg_replace('/\D/', '', (string) $request->input('iccid')), 'zip' => preg_replace('/\D/', '', (string) $request->input('zip'))]);
+        $request->merge(['iccid' => preg_replace('/\D/', '', (string) $request->input('iccid')), 'zip' => preg_replace('/\D/', '', (string) $request->input('zip')),
+            'imei' => preg_replace('/\D/', '', (string) $request->input('imei')) ?: null]);
+        $imeiAsk = (string) \App\Support\Settings::get('activation.imei');
         $data = $request->validate([
             'carrier' => ['required', Rule::exists('carriers', 'code')],
             'plan' => ['required', Rule::exists('plans', 'id')],
             'iccid' => ['required', 'regex:/^\d{18,22}$/'],
             'zip' => ['required', 'regex:/^\d{5}$/'],
             'label' => ['nullable', 'string', 'max:100'],
-        ], ['iccid.regex' => 'Enter the SIM number (18 to 22 digits).', 'zip.regex' => 'Enter a 5-digit ZIP code.']);
+            'imei' => $imeiAsk === 'off' ? ['nullable'] : [$imeiAsk === 'required' ? 'required' : 'nullable', 'regex:/^\d{14,16}$/'],
+        ], ['iccid.regex' => 'Enter the SIM number (18 to 22 digits).', 'zip.regex' => 'Enter a 5-digit ZIP code.',
+            'imei.regex' => 'Enter the phone\'s IMEI (14 to 16 digits; dial *#06# on the phone).']);
 
         $before = Line::max('id') ?? 0;
         try {
             $line = $lines->activate($customer, Carrier::where('code', $data['carrier'])->sole(), Plan::findOrFail($data['plan']), $data['iccid'],
-                $data['zip'], $this->by($request), $data['label'] ?? null);
+                $data['zip'], $this->by($request), $data['label'] ?? null, $imeiAsk === 'off' ? null : ($data['imei'] ?? null));
         } catch (LineProblem $e) {
             $line = Line::where('customer_id', $customer->id)->where('id', '>', $before)->latest('id')->first();
             if ($line === null) {

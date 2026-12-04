@@ -21,6 +21,7 @@
             'Paid through' => $line->paid_through ? Fmt::dateTime($line->paid_through) : '–',
             'Hotlined' => $line->hotlined ? 'Yes' : 'No',
             'Suspended since' => $line->suspended_at ? Fmt::dateTime($line->suspended_at).' · grace '.$grace.' days' : '–',
+            'Phone IMEI' => $line->imei ?? '–',
             'Activated' => $line->activated_at ? Fmt::dateTime($line->activated_at) : '–',
         ]" />
     </x-section>

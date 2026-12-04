@@ -36,7 +36,7 @@ class LineService
     public function __construct(private readonly Suppliers $suppliers, private readonly SimInventory $inventory) {}
 
     /** A new line on a SIM with an EcoMobile plan (staff; test lines first). */
-    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null): Line
+    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null): Line
     {
         if ($customer->status !== 'active') {
             throw new LineProblem("Account {$customer->account_number} is {$customer->status}.");
@@ -46,9 +46,12 @@ class LineService
         if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'active', 'suspended'])->exists()) {
             throw new LineProblem("SIM {$iccid} already has a line in the BSS.");
         }
+        $simCheck = $this->simCheck($carrier, $iccid);   // nothing is stored or sent when it fails
 
-        $line = Line::create(['customer_id' => $customer->id, 'carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'zip' => $zip,
+        $line = Line::create(['customer_id' => $customer->id, 'carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'imei' => $imei, 'zip' => $zip,
             'status' => 'activating', 'label' => $label, 'created_by' => mb_substr($by, 0, 150)]);
+
+        $this->event($line, 'call', 'SIM check: '.$simCheck, ['iccid' => $iccid], $by);
 
         $reservation = null;
         if ($this->inventory->find($iccid) !== null) {
@@ -69,7 +72,7 @@ class LineService
         // The service ZIP's state; the account holder's own state when the ZIP is not in the service area list.
         $state = ServiceZip::where('zip', $zip)->value('state') ?? ($holder ? $customer->state : null);
         $result = $this->call($line, 'activate', 'Activate on plan '.$cp->code.($code ? ' with billing code '.$code->code : ''), $by,
-            fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $cp->code, label: 'line-'.$line->id,
+            fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $cp->code, imei: $imei, label: 'line-'.$line->id,
                 billingCode: $code?->code, state: $state, holder: $holder ?: null)));
 
         if ($result->ok()) {
@@ -91,6 +94,44 @@ class LineService
         }
 
         return $line->fresh();
+    }
+
+    /**
+     * Before any activation (owner, Dec 4 2026, as the dealer portal does): the SIM in BSS inventory, when it is there,
+     * must belong to the carrier and be free (and must be there when Settings → Activation says so); then the carrier
+     * itself must say it can be activated. Returns a short note for the line's history.
+     */
+    public function simCheck(Carrier $carrier, string $iccid): string
+    {
+        $sim = $this->inventory->find($iccid);
+        if ($sim !== null && $sim->supplier !== $carrier->code) {
+            throw new LineProblem("This SIM belongs to another carrier in inventory, not {$carrier->name}.");
+        }
+        if ($sim !== null && $sim->status !== \App\Inventory\SimStatus::InStock) {
+            throw new LineProblem("This SIM is not free in inventory (it is {$sim->status->value}).");
+        }
+        if ($sim === null && Settings::get('activation.sim_in_inventory')) {
+            throw new LineProblem('This SIM is not in BSS inventory.');
+        }
+
+        $this->ready($carrier, 'sim_status');
+        try {
+            $r = $this->suppliers->get($carrier->code)->querySim($iccid);
+        } catch (Throwable $e) {
+            throw new LineProblem('SIM check not sent: '.$e->getMessage(), 0, $e);
+        }
+        if ($r->unknown()) {
+            throw new LineProblem("{$carrier->name} did not answer the SIM check: try again in a moment.");
+        }
+        if (! $r->ok()) {
+            throw new LineProblem("{$carrier->name} refused the SIM: ".rtrim($r->errorMessage ?? $r->errorCode ?? 'no reason given', '.').'.');
+        }
+        $status = (string) ($r->data['status'] ?? '');
+        if (($r->data['activation_eligible'] ?? null) === false) {
+            throw new LineProblem("{$carrier->name} says this SIM cannot be activated".($status !== '' ? " (status {$status})" : '').'.');
+        }
+
+        return 'eligible'.($status !== '' ? " (status {$status})" : '').($sim ? ', free in inventory' : ', not in BSS inventory');
     }
 
     /** Plan expired unpaid (prepaid) or staff: move the line to the carrier's suspend plan. */

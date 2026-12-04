@@ -183,6 +183,50 @@ class LineFlowTest extends StaffTestCase
         $this->assertSame(['512', 'G02POOL750', 'G02POOL750'], [$line->fresh()->carrierPlan->code, $line->fresh()->billingCode->code, $line->fresh()->homeBillingCode->code]);
     }
 
+    public function test_the_sim_is_checked_before_anything_is_sent(): void
+    {
+        $svc = app(LineService::class);
+        $plan = Plan::where('code', 'ECO-1GB')->sole();
+        $try = function (string $iccid) use ($svc, $plan) {
+            try {
+                $svc->activate($this->customer(), $this->pwg, $plan, $iccid, '33101', 'test');
+                $this->fail('expected a refusal');
+            } catch (LineProblem $e) {
+                return $e->getMessage();
+            }
+        };
+        $this->assertSame('PWG refused the SIM: SIM not found.', $try('8901260000000000000'));        // fake: ends in 0000
+        $this->assertStringContainsString('did not answer the SIM check', $try('8901260000000009999'));  // fake: no answer
+
+        $batch = fn ($sup) => \App\Models\SimBatch::firstOrCreate(['reference' => $sup], ['supplier' => $sup, 'network' => 'tmo', 'type' => 'physical',
+            'rows_in_file' => 0, 'rows_added' => 0, 'rows_skipped' => 0, 'imported_by' => 'test'])->id;
+        \App\Models\Sim::create(['iccid' => '8901260000000001111', 'supplier' => '321', 'network' => 'tmo', 'type' => 'physical', 'status' => 'in_stock', 'sim_batch_id' => $batch('321')]);
+        $this->assertStringContainsString('belongs to another carrier', $try('8901260000000001111'));
+        \App\Models\Sim::create(['iccid' => '8901260000000002222', 'supplier' => 'pwg', 'network' => 'tmo', 'type' => 'physical', 'status' => 'used', 'sim_batch_id' => $batch('pwg')]);
+        $this->assertStringContainsString('not free in inventory (it is used)', $try('8901260000000002222'));
+        \App\Support\Settings::set('activation.sim_in_inventory', true, 'test', 'test');
+        $this->assertSame('This SIM is not in BSS inventory.', $try('8901260000000003333'));
+        $this->assertSame(0, Line::count());                                                              // nothing stored
+
+        \App\Support\Settings::set('activation.sim_in_inventory', false, 'test', 'test');
+        $line = $svc->activate($this->customer(), $this->pwg, $plan, '8901260000000003333', '33101', 'test', null, '356938035643809');
+        $this->assertSame(['active', '356938035643809'], [$line->status, $line->imei]);
+        $this->assertSame('SIM check: eligible (status available), not in BSS inventory', $line->events()->reorder('id')->value('summary'));
+    }
+
+    public function test_imei_on_the_activation_form_follows_the_setting(): void
+    {
+        $c = $this->customer();
+        $this->staff('admin');
+        $this->get("/customers/{$c->id}/activate")->assertSee('Phone IMEI (optional)');
+        $form = ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901260000000001236', 'zip' => '33101'];
+        $this->post("/customers/{$c->id}/lines", $form + ['imei' => '1234'])->assertSessionHasErrors('imei');
+        \App\Support\Settings::set('activation.imei', 'required', 'test', 'test');
+        $this->post("/customers/{$c->id}/lines", $form)->assertSessionHasErrors('imei');
+        $this->post("/customers/{$c->id}/lines", $form + ['imei' => '35-693803-564380-9'])->assertRedirect();
+        $this->assertSame('356938035643809', Line::sole()->imei);
+    }
+
     public function test_switched_off_function_and_missing_suspend_plan_are_refused(): void
     {
         $line = $this->line();

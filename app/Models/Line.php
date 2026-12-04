@@ -11,7 +11,7 @@ class Line extends Model
 {
     public const STATUSES = ['activating', 'active', 'suspended', 'deactivated', 'failed'];
 
-    protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid',
+    protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid', 'imei',
         'zip', 'status', 'hotlined', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
 
     protected function casts(): array

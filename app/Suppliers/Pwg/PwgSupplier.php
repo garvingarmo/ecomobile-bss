@@ -99,7 +99,7 @@ class PwgSupplier implements Supplier
     {
         $h = $request->holder ?? [];
         $raw = $this->client->change('Activate', array_filter([
-            'esn' => $request->iccid, 'planId' => $request->planCode,
+            'esn' => $request->iccid, 'imei' => $request->imei, 'planId' => $request->planCode,
             'firstName' => $h['first_name'] ?? null, 'lastName' => $h['last_name'] ?? null,
             'address1' => $h['address1'] ?? null, 'address2' => $h['address2'] ?? null, 'city' => $h['city'] ?? null,
             'state' => $request->state, 'zip' => $request->zip,
