@@ -212,3 +212,16 @@ Answered Dec 3 2026: paused / down carrier → store and queue everything; port-
 2. **PWG and BlueConnects plan lists**: from the onboarding profiles (please share), or does Telgoo5 ECO's plan list
    already hold their codes (`telgoo5_plans`)?
 3. **IoT suppliers**: names, so they can be listed (planned).
+
+## Carrier plan formats (owner, Dec 4 2026)
+
+Each carrier has its own plan settings. A carrier's **plan format** (`app/Carriers/PlanFormats/`) lists its fields in its
+own words and options; the staff site shows that carrier's own form, keeps the values as given
+(`carrier_plans.raw` = format id + values) and translates them into the standard carrier-plan columns (total data,
+high-speed data, talk, texts, days, hotspot, international, rollover) that EcoMobile plans and the checks use.
+
+- **PWG** (`pwg-1`): from PWG's online portal "Create plan". High-speed data = lowest throttle threshold (MB);
+  hotspot 0 when Block tethering is on; international = long distance or roaming; Rollover = balances carry over.
+  PWG's API has no plan list or plan settings call: plans are entered from the portal.
+- **321, BlueConnects**: general form until their formats are added (a screenshot or export of one of their plans).
+
