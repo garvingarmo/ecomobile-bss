@@ -20,6 +20,13 @@ class BillingCodeController
         ]);
     }
 
+    public function show(Carrier $carrier, CarrierBillingCode $code): View
+    {
+        abort_if($code->carrier_id !== $carrier->id, 404);
+
+        return view('staff.carriers.billing-code', ['carrier' => $carrier, 'code' => $code->load(['costs', 'plans'])]);
+    }
+
     public function save(Request $request, Carrier $carrier, ?CarrierBillingCode $code = null): RedirectResponse
     {
         abort_if($code && $code->carrier_id !== $carrier->id, 404);

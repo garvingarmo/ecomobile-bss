@@ -17,6 +17,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Fmt:: in Blade views (money, data, dates, allowances, status colours).
+        \Illuminate\Foundation\AliasLoader::getInstance()->alias('Fmt', \App\Support\Fmt::class);
+
         // Per channel (or per IP before the channel is known).
         RateLimiter::for('api', function (Request $request) {
             $channel = $request->attributes->get('channel');

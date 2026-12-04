@@ -49,7 +49,7 @@ class PagesTest extends StaffTestCase
         $this->staff('csr');
 
         $this->post('/sims/lookup', ['iccid' => '8901260000000001236', 'supplier' => 'pwg'])
-            ->assertOk()->assertSee('available')->assertSee('activation eligible')->assertDontSee('12345678');
+            ->assertOk()->assertSee('available')->assertSee('Activation eligible')->assertDontSee('12345678');
     }
 
     public function test_sim_codes_are_shown_and_the_look_is_recorded(): void

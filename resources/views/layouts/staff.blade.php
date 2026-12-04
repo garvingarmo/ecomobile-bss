@@ -11,38 +11,45 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/staff.css') }}?v={{ filemtime(public_path('css/staff.css')) }}">
 </head>
-<body>
+<body class="app">
 @php($u = auth()->user())
-<header class="top">
-    <div class="top-in">
-        <a class="top-logo" href="{{ route('staff.home') }}"><img src="{{ asset('img/brand/ecomobile-horizontal-white.svg') }}" alt="EcoMobile"></a>
-        <span class="top-tag">BSS</span>
-        <div class="top-user">
-            <span class="who">{{ $u->name }} · {{ $u->role }}</span>
-            <form method="post" action="{{ route('staff.logout') }}">@csrf<button type="submit">Sign out</button></form>
-        </div>
-    </div>
+{{-- Side menu (App\Staff\Menu). On phones it opens from the Menu button (no JavaScript: a checkbox). --}}
+<input type="checkbox" id="menu-open" class="menu-toggle" aria-hidden="true">
+<header class="mobilebar">
+    <a class="side-logo" href="{{ route('staff.home') }}"><img src="{{ asset('img/brand/ecomobile-horizontal-white.svg') }}" alt="EcoMobile"></a>
+    <span class="side-tag">BSS</span>
+    @unless ($u->must_change_password)<label for="menu-open" class="menu-btn">Menu</label>@endunless
 </header>
-@unless ($u->must_change_password)
-<nav class="nav" aria-label="Main">
-    <div class="nav-in">
-        <a href="{{ route('staff.home') }}" @class(['on' => request()->routeIs('staff.home')])>Home</a>
-        <a href="{{ route('staff.sims.lookup') }}" @class(['on' => request()->routeIs('staff.sims.lookup*')])>SIM lookup</a>
-        @if ($u->hasRole('csr'))<a href="{{ route('staff.sims.codes') }}" @class(['on' => request()->routeIs('staff.sims.codes*')])>SIM codes</a>@endif
-        @if ($u->hasRole('csr', 'inventory'))<a href="{{ route('staff.inventory') }}" @class(['on' => request()->routeIs('staff.inventory*')])>Inventory</a>@endif
-        @if ($u->hasRole('csr'))<a href="{{ route('staff.calls') }}" @class(['on' => request()->routeIs('staff.calls*')])>Call log</a>@endif
-        @if ($u->hasRole('csr'))<a href="{{ route('staff.plans') }}" @class(['on' => request()->routeIs('staff.plans*', 'staff.tax-rules*', 'staff.service-area*')])>Plans</a>@endif
-        @if ($u->hasRole('csr'))<a href="{{ route('staff.carriers') }}" @class(['on' => request()->routeIs('staff.carriers*')])>Carriers</a>@endif
-        @if ($u->hasRole('csr'))<a href="{{ route('staff.queue') }}" @class(['on' => request()->routeIs('staff.queue*')])>Queue</a>@endif
-        @if ($u->hasRole('admin'))<a href="{{ route('staff.settings', 'security') }}" @class(['on' => request()->routeIs('staff.settings*')])>Settings</a>@endif
-        <a href="{{ route('staff.health') }}" @class(['on' => request()->routeIs('staff.health')])>Health</a>
+<aside class="side" aria-label="Main menu">
+    <div class="side-top">
+        <a class="side-logo" href="{{ route('staff.home') }}"><img src="{{ asset('img/brand/ecomobile-horizontal-white.svg') }}" alt="EcoMobile"></a>
+        <span class="side-tag">BSS</span>
+        <label for="menu-open" class="menu-close" aria-label="Close menu">✕</label>
     </div>
-</nav>
-@endunless
-<main class="page">
-    @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
-    @yield('content')
-</main>
-<div class="foot">EcoMobile BSS · staff only · every look at SIM codes and full answers is recorded</div>
+    @unless ($u->must_change_password)
+        <nav class="side-nav">
+            @foreach (\App\Staff\Menu::for($u) as $group => $items)
+                <div class="side-group">
+                    <div class="side-group-name">{{ $group }}</div>
+                    @foreach ($items as $i)
+                        <a href="{{ route($i['route'], $i['params'] ?? []) }}" @class(['side-link', 'on' => request()->routeIs(...$i['on'])]) @if (request()->routeIs(...$i['on'])) aria-current="page" @endif>{{ $i['label'] }}</a>
+                    @endforeach
+                </div>
+            @endforeach
+        </nav>
+    @endunless
+    <div class="side-user">
+        <div class="side-who"><b>{{ $u->name }}</b><span>{{ $u->role }}</span></div>
+        <form method="post" action="{{ route('staff.logout') }}">@csrf<button type="submit">Sign out</button></form>
+    </div>
+</aside>
+<label for="menu-open" class="menu-shade" aria-hidden="true"></label>
+<div class="main">
+    <main class="page">
+        @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
+        @yield('content')
+    </main>
+    <div class="foot">EcoMobile BSS · staff only · every look at SIM codes and full answers is recorded</div>
+</div>
 </body>
 </html>

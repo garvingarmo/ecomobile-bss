@@ -107,7 +107,7 @@ class RememberComputerTest extends StaffTestCase
         $this->signInWithCode(true);
         $this->assertSame(2, TrustedDevice::count());
 
-        $this->actingAs($user)->get('/password')->assertSee('2 computer(s)');
+        $this->actingAs($user)->get('/password')->assertSee('2 computers can sign in');
         $this->post('/computers/forget')->assertRedirect();
         $this->assertSame(0, TrustedDevice::count());
 

@@ -72,3 +72,19 @@ Existing lines stay on Telgoo5 (formerly VCare), reached by the portal directly;
 - Money in integer cents; balances come from an append-only ledger, never edited in place.
 - Times stored in UTC.
 - Check PHP with `php -l`; run the tests before every push. Say what was not tested.
+
+## Staff site look (owner, Dec 4 2026: one consistent look, side menu, mobile friendly)
+
+- **Side menu**: `app/Staff/Menu.php`, grouped (Overview, SIMs, Catalog, Carriers, System). A new page is one line there
+  (label, route, roles). On phones it opens from the Menu button.
+- **Every page** uses the same parts (`resources/views/components`): `x-head` (back link or tabs, title + status, a
+  labelled details line, description, actions on the right), `x-section` (each block is a card; tables sit in a
+  `flush` section inside `.table-scroll`), `x-status` (one colour per meaning, `Fmt::tone`), `x-facts` (label / value
+  pairs lined up, 1 or 2 columns), `x-reason` (every change: a labelled Reason field), `x-tab`, `x-pager`.
+- Forms: `.form-grid` + `.field`; checkboxes in `.checks` (`.grid-checks` to line them up); the form ends in
+  `.form-foot` (Reason + one filled button). Filled button = the main action; `ghost` = secondary; `.sm` in table rows.
+- Words and numbers through `App\Support\Fmt` (in Blade: `Fmt::`): money, data (1 GB, 30,000 MB), dates, allowance in
+  plain words, status labels. No raw keys (snake_case) or symbols on screen.
+- Before pushing a page change: screenshot it at desktop and at 390 px wide; nothing may scroll sideways on a phone
+  (tables scroll inside their card).
+

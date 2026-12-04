@@ -1,10 +1,9 @@
 @extends('layouts.staff')
 @section('title', 'New password')
 @section('content')
-    <h1>Choose a new password</h1>
-    <p class="lead">{{ auth()->user()->must_change_password ? 'Your account has a temporary password. Choose your own to continue.' : 'Change your password.' }}</p>
-    <div class="card">
-        <form method="post" action="{{ route('staff.password.save') }}" class="stack">
+    <x-head title="My password" :lead="auth()->user()->must_change_password ? 'Your account has a temporary password. Choose your own to continue.' : 'Change your password.'" />
+    <x-section>
+        <form method="post" action="{{ route('staff.password.save') }}" class="stack" style="max-width:480px">
             @csrf
             <div>
                 <label for="current_password">Current (temporary) password</label>
@@ -21,13 +20,11 @@
                 <label for="password_confirmation">New password again</label>
                 <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" required>
             </div>
-            <div class="actions"><button class="btn" type="submit">Save password</button></div>
+            <div class="form-foot"><button class="btn" type="submit">Save password</button></div>
         </form>
-    </div>
+    </x-section>
     @php($remembered = app(\App\Staff\TrustedDevices::class)->count(auth()->user()))
-    <div class="card">
-        <h2>Remembered computers</h2>
-        <p class="muted small" style="margin-top:0">{{ $remembered ? "{$remembered} computer(s) can sign in with your password only." : 'None: every sign-in asks for a code.' }} Changing your password forgets them all.</p>
-        @if ($remembered)<form method="post" action="{{ route('staff.devices.forget') }}">@csrf<button class="btn ghost" type="submit">Forget my computers</button></form>@endif
-    </div>
+    <x-section title="Remembered computers" :lead="($remembered ? $remembered.' '.($remembered === 1 ? 'computer' : 'computers').' can sign in with your password only.' : 'None: every sign-in asks for a code.').' Changing your password forgets them all.'">
+        @if ($remembered)<form method="post" action="{{ route('staff.devices.forget') }}">@csrf<button class="btn ghost" type="submit">Forget my computers</button></form>@else<p class="empty" style="margin:0">Nothing to forget.</p>@endif
+    </x-section>
 @endsection

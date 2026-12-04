@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Staff;
+
+use App\Models\User;
+
+/**
+ * The staff side menu, in one place. Add a page: one line in its group (label, route, the routes that mark it as the
+ * current page, and the roles that see it; null = everyone). A group with no visible item is not shown.
+ */
+final class Menu
+{
+    /** @return array<string, list<array{label: string, route: string, params?: array, on: list<string>, roles: ?list<string>}>> */
+    public static function groups(): array
+    {
+        return [
+            'Overview' => [
+                ['label' => 'Home', 'route' => 'staff.home', 'on' => ['staff.home'], 'roles' => null],
+            ],
+            'SIMs' => [
+                ['label' => 'SIM lookup', 'route' => 'staff.sims.lookup', 'on' => ['staff.sims.lookup*'], 'roles' => null],
+                ['label' => 'SIM codes', 'route' => 'staff.sims.codes', 'on' => ['staff.sims.codes*'], 'roles' => ['csr']],
+                ['label' => 'Inventory', 'route' => 'staff.inventory', 'on' => ['staff.inventory*'], 'roles' => ['csr', 'inventory']],
+            ],
+            'Catalog' => [
+                ['label' => 'Plans', 'route' => 'staff.plans', 'on' => ['staff.plans*'], 'roles' => ['csr']],
+                ['label' => 'Tax rules', 'route' => 'staff.tax-rules', 'on' => ['staff.tax-rules*'], 'roles' => ['csr']],
+                ['label' => 'Service area', 'route' => 'staff.service-area', 'on' => ['staff.service-area*'], 'roles' => ['csr']],
+            ],
+            'Carriers' => [
+                ['label' => 'Carriers', 'route' => 'staff.carriers', 'on' => ['staff.carriers*'], 'roles' => ['csr']],
+                ['label' => 'Queue', 'route' => 'staff.queue', 'on' => ['staff.queue*'], 'roles' => ['csr']],
+                ['label' => 'Call log', 'route' => 'staff.calls', 'on' => ['staff.calls*'], 'roles' => ['csr']],
+            ],
+            'System' => [
+                ['label' => 'Settings', 'route' => 'staff.settings', 'params' => ['security'], 'on' => ['staff.settings*'], 'roles' => ['admin']],
+                ['label' => 'Health', 'route' => 'staff.health', 'on' => ['staff.health'], 'roles' => null],
+                ['label' => 'My password', 'route' => 'staff.password', 'on' => ['staff.password*'], 'roles' => null],
+            ],
+        ];
+    }
+
+    /** The groups and items this user may see. */
+    public static function for(User $user): array
+    {
+        $out = [];
+        foreach (self::groups() as $group => $items) {
+            $items = array_values(array_filter($items, fn ($i) => $i['roles'] === null || $user->hasRole(...$i['roles'])));
+            if ($items) {
+                $out[$group] = $items;
+            }
+        }
+
+        return $out;
+    }
+}

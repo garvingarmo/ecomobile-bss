@@ -68,6 +68,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/carriers/{carrier:code}', [CarrierController::class, 'show'])->name('staff.carriers.show');
         Route::get('/carriers/{carrier:code}/plans', [CarrierPlanController::class, 'index'])->name('staff.carriers.plans');
         Route::get('/carriers/{carrier:code}/billing-codes', [BillingCodeController::class, 'index'])->name('staff.carriers.billing-codes');
+        Route::get('/carriers/{carrier:code}/billing-codes/{code}', [BillingCodeController::class, 'show'])->whereNumber('code')->name('staff.carriers.billing-codes.show');
         Route::get('/queue', [QueueController::class, 'index'])->name('staff.queue');
         Route::get('/plans', [PlanController::class, 'index'])->name('staff.plans');
         Route::get('/plans/{plan:code}', [PlanController::class, 'show'])->where('plan', '(?!new$)[A-Za-z0-9-]+')->name('staff.plans.show');

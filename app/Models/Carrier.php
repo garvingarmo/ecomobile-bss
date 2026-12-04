@@ -20,6 +20,17 @@ class Carrier extends Model
         'port_in_cancel_days' => 30,  // owner, Dec 3 2026
     ];
 
+    /** How each setting is named on the staff site. */
+    public const SETTING_LABELS = [
+        'query_timeout' => ['Lookup timeout', 'seconds'],
+        'change_timeout' => ['Change timeout', 'seconds'],
+        'query_retries' => ['Lookup retries', 'times'],
+        'rate_per_second' => ['Requests per second', 'at most'],
+        'breaker_failures' => ['Failures before "down"', 'in a row'],
+        'breaker_retry_seconds' => ['Retry a down carrier after', 'seconds'],
+        'port_in_cancel_days' => ['Cancel an open port-in after', 'days'],
+    ];
+
     protected $fillable = ['code', 'name', 'kind', 'networks', 'handled_by', 'status', 'environment', 'settings',
         'contacts', 'notes', 'go_live_on'];
 
