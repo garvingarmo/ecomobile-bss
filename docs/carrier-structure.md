@@ -283,4 +283,8 @@ its billing code when, from the line's usage, another code would cost less.
   topped-up customer stays on it until the next Thursday). Keeping lines suspended longer than 5 days on M04SUSPEND costs
   $0.50 a line-month: an owner decision on win-back, using the grace settings. To confirm with PWG: hotlined lines count
   in the daily average subscriber count; a hotlined line can move to M04SUSPEND and back without affecting service.
+- **Moving back on top-up (decision 32).** Each line keeps its home code; a top-up first restores the home code
+  (`ChangeBillingCode`, confirmed), then buys the plan and removes the hotline. Refusal: urgent alert + retry. Daily
+  check: M04SUSPEND lines not suspended or with CDR usage → alert and move back. No BSS moves to M04SUSPEND while top-ups
+  still go through Telgoo5.
 
