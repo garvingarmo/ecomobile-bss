@@ -12,8 +12,8 @@
             return [$val, $unit];
         };
         // "More settings" opens when something in it differs from the defaults or has an error.
-        $moreOpen = $errors->hasAny(['grace_days', 'grace_status', 'after_grace_status', 'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'autopay_discount_card', 'autopay_discount_bank', 'tax_mode', 'tax_product_code'])
-            || $plan->grace_days !== null || $plan->grace_status || $plan->after_grace_status || $plan->fallback_plan_id || $plan->max_cycles_per_customer
+        $moreOpen = $errors->hasAny(['grace_days', 'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'autopay_discount_card', 'autopay_discount_bank', 'tax_mode', 'tax_product_code'])
+            || $plan->grace_days !== null || $plan->fallback_plan_id || $plan->max_cycles_per_customer
             || ($plan->advance_months_max ?? 1) > 1 || $plan->advance_discount_pct || $plan->autopay_discount_card_cents || $plan->autopay_discount_bank_cents || $plan->tax_mode || $plan->tax_product_code;
     @endphp
     <x-head :title="$plan->exists ? 'Edit '.$plan->name : 'New plan'" :back="$plan->exists ? route('staff.plans.show', $plan) : route('staff.plans')" :back-label="$plan->exists ? $plan->name : 'Plans'"
@@ -100,9 +100,7 @@
                 <div class="block-label">Lifecycle</div>
                 <div class="checks grid-checks" style="margin-bottom:14px">@foreach (['auto_renew_allowed' => 'Auto-renew allowed', 'autopay_allowed' => 'AutoPay allowed', 'notifications' => 'Send customer notifications'] as $k => $l)<label><input type="checkbox" name="{{ $k }}" value="1" @checked($chk($k))> {{ $l }}</label>@endforeach</div>
                 <div class="form-grid">
-                    <div class="field"><label>Grace days after expiry</label><input type="text" inputmode="numeric" name="grace_days" value="{{ $v('grace_days') }}" placeholder="Default"></div>
-                    <div class="field"><label>Line during grace</label><select name="grace_status"><option value="">Default</option><option value="active" @selected($v('grace_status') === 'active')>Stays active</option><option value="suspended" @selected($v('grace_status') === 'suspended')>Suspended</option></select></div>
-                    <div class="field"><label>Line after grace</label><select name="after_grace_status"><option value="">Default</option><option value="suspended" @selected($v('after_grace_status') === 'suspended')>Suspended</option><option value="deactivated" @selected($v('after_grace_status') === 'deactivated')>Deactivated</option></select></div>
+                    <div class="field"><label>Grace period after expiry (days)</label><input type="text" inputmode="numeric" name="grace_days" value="{{ $v('grace_days') }}" placeholder="Default ({{ \App\Support\Settings::get('plans.grace_days') }})"><div class="hint">Line suspended during it, then deactivated.</div></div>
                     <div class="field"><label>Fallback plan</label><select name="fallback_plan_id"><option value="">None</option>@foreach ($others as $o)<option value="{{ $o->id }}" @selected((int) $v('fallback_plan_id') === $o->id)>{{ $o->name }} ({{ $o->code }})</option>@endforeach</select><div class="hint">Where a line goes when it cannot renew on this plan.</div></div>
                     <div class="field"><label>Most periods per customer</label><input type="text" inputmode="numeric" name="max_cycles_per_customer" value="{{ $v('max_cycles_per_customer') }}" placeholder="No limit"><div class="hint">E.g. 2 for a visitor plan.</div></div>
                 </div>

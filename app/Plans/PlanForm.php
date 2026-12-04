@@ -41,8 +41,6 @@ final class PlanForm
             'channels' => ['nullable', 'array'], 'channels.*' => [Rule::in(array_keys(Plan::CHANNELS))],
             'seller_roles' => ['nullable', 'array'], 'seller_roles.*' => [Rule::in(User::ROLES)],
             'grace_days' => ['nullable', 'integer', 'min:0', 'max:60'],
-            'grace_status' => ['nullable', 'in:active,suspended'],
-            'after_grace_status' => ['nullable', 'in:suspended,deactivated'],
             'fallback_plan_id' => ['nullable', 'integer', 'exists:plans,id'],
             'max_cycles_per_customer' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'advance_months_max' => ['required', 'integer', 'min:1', 'max:12'],
@@ -58,7 +56,7 @@ final class PlanForm
     {
         $d = $request->only(['code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
             'group', 'display_order', 'max_lines', 'networks', 'talk_minutes', 'texts', 'data_mb', 'high_speed_mb',
-            'after_high_speed', 'hotspot_mb', 'cycle_type', 'cycle_days', 'grace_days', 'grace_status', 'after_grace_status',
+            'after_high_speed', 'hotspot_mb', 'cycle_type', 'cycle_days', 'grace_days',
             'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'tax_mode',
             'tax_product_code']);
         foreach (['unlimited_talk', 'unlimited_text', 'unlimited_data', 'international', 'roaming', 'in_activation_wizard',
@@ -80,7 +78,7 @@ final class PlanForm
         foreach (['display_order', 'max_lines', 'cycle_days', 'advance_months_max', 'advance_discount_pct'] as $n) {
             $d[$n] = (int) $d[$n];
         }
-        foreach (['badge', 'description', 'after_high_speed', 'grace_status', 'after_grace_status', 'tax_mode', 'tax_product_code'] as $n) {
+        foreach (['badge', 'description', 'after_high_speed', 'tax_mode', 'tax_product_code'] as $n) {
             $d[$n] = ($d[$n] ?? '') === '' ? null : $d[$n];
         }
         $d['states'] = $request->input('states_mode') === 'all' ? null : array_values(array_map('strtoupper', $request->input('states', [])));

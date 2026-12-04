@@ -60,7 +60,7 @@
             'Hotspot' => $plan->hotspot_mb !== null ? Fmt::data($plan->hotspot_mb) : 'Not limited',
             'International / roaming' => collect(['International' => $plan->international, 'Roaming' => $plan->roaming])->filter()->keys()->implode(', ') ?: 'No',
             'Auto-renew / AutoPay' => ($plan->auto_renew_allowed ? 'Auto-renew allowed' : 'No auto-renew').' · '.($plan->autopay_allowed ? 'AutoPay allowed' : 'No AutoPay'),
-            'Grace after expiry' => ($plan->grace_days ?? $S::get('plans.grace_days')).' days, '.($plan->grace_status ?? $S::get('plans.grace_status')).', then '.($plan->after_grace_status ?? $S::get('plans.after_grace_status')),
+            'When not renewed' => ($g = $plan->grace_days ?? $S::get('plans.grace_days')).' '.($g === 1 ? 'day' : 'days').' suspended, then deactivated; '.$S::get('plans.number_retention_days').' days to reactivate',
             'Discounts' => 'AutoPay '.Fmt::money($plan->autopay_discount_card_cents).' card, '.Fmt::money($plan->autopay_discount_bank_cents).' bank · up to '.$plan->advance_months_max.' '.($plan->advance_months_max === 1 ? 'month' : 'months').' ahead'.($plan->advance_discount_pct ? ', '.$plan->advance_discount_pct.' % off' : ''),
             'Tax' => ($plan->tax_mode ? ucfirst($plan->tax_mode) : 'Company setting').' · regulatory fee '.($plan->regulatory_fee ? 'yes' : 'no').($plan->tax_product_code ? ' · tax code '.$plan->tax_product_code : ''),
             'Lines per account' => $plan->max_lines,

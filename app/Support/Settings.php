@@ -40,8 +40,10 @@ class Settings
     {
         $def = SettingsRegistry::ALL[$key] ?? throw new InvalidArgumentException("Unknown setting {$key}.");
         $value = self::cast($def[2], $value);
-        if ($def[2] === 'int' && ($value < $def[4] || $value > $def[5])) {
-            throw new InvalidArgumentException("{$def[1]}: between {$def[4]} and {$def[5]}.");
+        if (in_array($def[2], ['int', 'money'], true) && ($value < $def[4] || $value > $def[5])) {
+            throw new InvalidArgumentException($def[2] === 'money'
+                ? "{$def[1]}: between \$".number_format($def[4] / 100, 2).' and $'.number_format($def[5] / 100, 2).'.'
+                : "{$def[1]}: between {$def[4]} and {$def[5]}.");
         }
         if ($def[2] === 'choice' && ! array_key_exists($value, $def[7] ?? [])) {
             throw new InvalidArgumentException("{$def[1]}: not one of the choices.");
@@ -65,7 +67,7 @@ class Settings
     private static function cast(string $type, mixed $value): mixed
     {
         return match ($type) {
-            'int' => (int) $value,
+            'int', 'money' => (int) $value,
             'bool' => (bool) $value,
             'choice' => (string) $value,
             default => $value,

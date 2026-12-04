@@ -14,7 +14,7 @@ final class SettingsRegistry
         'carriers' => 'Carriers',
     ];
 
-    /** key => [group, label, type (int|bool|choice), default, min, max, help, choices (for choice)] */
+    /** key => [group, label, type (int|bool|choice|money: cents, entered in dollars), default, min, max, help, choices (for choice)] */
     public const ALL = [
         'security.trusted_device_days' => ['security', 'Remember a computer for (days)', 'int', 90, 0, 365,
             'After a correct two-factor code, a computer can skip the code for this many days (the password is still needed). 0 switches "Remember this computer" off. Lowering it does not shorten computers already remembered: use "Forget" for that.'],
@@ -31,18 +31,14 @@ final class SettingsRegistry
         'plans.tax_display' => ['plans', 'Prices are shown', 'choice', 'added', null, null,
             'Whether prices are shown with tax added on top or with tax included (a plan can differ).',
             ['added' => 'Plus tax', 'included' => 'Tax included']],
-        'plans.grace_days' => ['plans', 'Grace days after expiry', 'int', 0, 0, 60,
-            'Days after a plan expires before the "after grace" status applies.'],
-        'plans.grace_status' => ['plans', 'Line during grace', 'choice', 'suspended', null, null,
-            'Whether the line keeps working during the grace days.', ['active' => 'Stays active', 'suspended' => 'Suspended (hotline)']],
-        'plans.after_grace_status' => ['plans', 'Line after grace', 'choice', 'suspended', null, null,
-            'What happens when the grace days are over.', ['suspended' => 'Suspended (hotline)', 'deactivated' => 'Deactivated']],
-        'plans.deactivate_after_days' => ['plans', 'Deactivate after suspended (days)', 'int', 30, 1, 365,
-            'A suspended line is deactivated after this many days.'],
-        'plans.number_retention_days' => ['plans', 'Keep the number after deactivation (days)', 'int', 30, 0, 365,
-            'How long a deactivated number can still be reactivated on the same line.'],
-        'plans.reactivation_fee_cents' => ['plans', 'Reactivation fee (cents)', 'int', 0, 0, 100000,
-            'Charged when a deactivated line is reactivated (e.g. 500 = $5.00).'],
+        // Lifecycle of a prepaid line (owner, Dec 4 2026): plan expires → grace period (line suspended: PWG plan 888,
+        // decision 33) → deactivated → reactivation window (same number, fee) → number released.
+        'plans.grace_days' => ['plans', 'Grace period after expiry (days)', 'int', 5, 0, 60,
+            'After the plan expires unpaid, the line is suspended (prepaid: always) for this many days, waiting for a top-up. Then it is deactivated. A plan can set its own.'],
+        'plans.number_retention_days' => ['plans', 'Reactivate within (days after deactivation)', 'int', 30, 0, 365,
+            'After deactivation, the customer can still reactivate the same number for this many days. Then the number is released.'],
+        'plans.reactivation_fee_cents' => ['plans', 'Reactivation fee ($)', 'money', 0, 0, 100000,
+            'Charged when a deactivated line is reactivated within the window. 0 = free.'],
         'plans.reminder_days' => ['plans', 'Renewal reminder (days before)', 'int', 3, 0, 30,
             'A reminder is sent this many days before expiry (0 = none).'],
 

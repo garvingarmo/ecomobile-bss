@@ -330,3 +330,10 @@ details.section[open] > summary { padding-bottom: 0; }
 table.compare tbody th { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); background: var(--field); width: 170px; }
 table.compare thead th { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
 table.compare thead th a { font-weight: 700; }
+/* lifecycle timeline (Settings → Plans and lifecycle) */
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; counter-reset: step; }
+.timeline li { position: relative; padding: 12px 12px 12px 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); counter-increment: step; }
+.timeline li::before { content: counter(step); position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; border-radius: 50%; background: var(--action); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.timeline b { display: block; font-size: 14px; color: var(--ink); }
+.timeline span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+@media (max-width: 900px) { .timeline { grid-template-columns: 1fr; } }

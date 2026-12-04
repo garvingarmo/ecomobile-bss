@@ -42,6 +42,13 @@ class SettingsController
             if ($def[2] === 'int' && ! preg_match('/^\d+$/', (string) $value)) {
                 throw ValidationException::withMessages([$field => "{$def[1]}: a whole number."]);
             }
+            if ($def[2] === 'money') {
+                $value = trim(ltrim((string) $value, '$ '));
+                if (! preg_match('/^\d+(\.\d{1,2})?$/', $value)) {
+                    throw ValidationException::withMessages([$field => "{$def[1]}: an amount in dollars, e.g. 5.00."]);
+                }
+                $value = (int) round(((float) $value) * 100);   // stored in cents
+            }
             try {
                 if (Settings::set($key, $value, $by, $request->input('reason'))) {
                     $changed[] = $def[1];
