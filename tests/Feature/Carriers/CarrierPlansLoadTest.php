@@ -31,7 +31,7 @@ class CarrierPlansLoadTest extends TestCase
         $this->assertSame(0, CarrierPlan::count());
 
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => $this->file, '--apply' => true])->assertSuccessful();
-        $this->assertSame(['511', '888'], CarrierPlan::orderBy('code')->pluck('code')->all());
+        $this->assertSame(['511', '888', '999'], CarrierPlan::orderBy('code')->pluck('code')->all());
         $p = CarrierPlan::where('code', '511')->sole();
         $this->assertSame(['511', 'live', 30000, 1024, 20000, 30, 0, null], [$p->code, $p->status, $p->data_mb, $p->high_speed_mb, $p->talk_minutes, $p->validity_days, $p->hotspot_mb, $p->costOn()]);
         $this->assertSame('All Countries', $p->raw['values']['international_distance']);
@@ -41,7 +41,7 @@ class CarrierPlansLoadTest extends TestCase
         // Loading again changes nothing and adds no second cost.
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => $this->file, '--apply' => true])
             ->expectsOutputToContain('unchanged')->assertSuccessful();
-        $this->assertSame([2, 0], [CarrierPlan::count(), $p->costs()->count()]);
+        $this->assertSame([3, 0], [CarrierPlan::count(), $p->costs()->count()]);
     }
 
     public function test_the_committed_file_puts_511_on_g01pool500(): void

@@ -18,6 +18,8 @@ class Carrier extends Model
         'breaker_failures' => 5,      // failures in a row before the carrier is marked down
         'breaker_retry_seconds' => 60,
         'port_in_cancel_days' => 30,  // owner, Dec 3 2026
+        // New lines (owner, Dec 4 2026): the carrier's plan a new line waits on until its first top-up (PWG: 999).
+        'activation_plan' => '',      // the carrier's plan code; empty = activate on the line's plan directly
         // Suspension (decision 33): the carrier's suspend plan (PWG: 888) and what goes with it.
         'suspend_plan' => '',         // the carrier's plan code; empty = lines on this carrier are not suspended by plan change
         'suspend_hotline' => 0,       // 1 = also send a hotline after the plan change (0: the suspend plan hotlines the line)
@@ -27,7 +29,7 @@ class Carrier extends Model
     ];
 
     /** Settings that are text, not whole numbers. */
-    public const TEXT_SETTINGS = ['suspend_plan', 'hotline_number'];
+    public const TEXT_SETTINGS = ['activation_plan', 'suspend_plan', 'hotline_number'];
 
     /** How each setting is named on the staff site. */
     public const SETTING_LABELS = [
@@ -38,6 +40,7 @@ class Carrier extends Model
         'breaker_failures' => ['Failures before "down"', 'in a row'],
         'breaker_retry_seconds' => ['Retry a down carrier after', 'seconds'],
         'port_in_cancel_days' => ['Cancel an open port-in after', 'days'],
+        'activation_plan' => ['Activation plan', 'the carrier\'s plan code new lines wait on until paid (PWG: 999); empty = off'],
         'suspend_plan' => ['Suspend plan', 'the carrier\'s plan code (PWG: 888); empty = off'],
         'suspend_hotline' => ['Also hotline on suspend', '1 = yes, 0 = the suspend plan does it'],
         'suspend_moves_code' => ['Move to suspend plan\'s code', '1 = yes (only once the carrier allows a same-week move back)'],

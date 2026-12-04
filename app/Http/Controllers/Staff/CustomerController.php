@@ -83,10 +83,11 @@ class CustomerController
 
             return back()->withInput($request->except('pin'))->withErrors(['iccid' => $problem ?? $line?->attention ?? 'The line was not activated.']);
         }
-        if ($line->status === 'active') {
+        if (in_array($line->status, ['active', 'pending_payment'], true)) {
             $customer->update(['status' => 'active']);
 
-            return redirect()->route('staff.lines.show', $line)->with('ok', "Line activated. Account {$customer->fresh()->account_number} created.");
+            return redirect()->route('staff.lines.show', $line)->with($line->attention ? 'warn' : 'ok', "Line activated. Account {$customer->fresh()->account_number} created."
+                .($line->status === 'pending_payment' ? ' The line waits for payment: '.($line->attention ?? 'press Top up when paid.') : ''));
         }
 
         return redirect()->route('staff.lines.show', $line)->with('warn', ($line->attention ?? 'The line is not active yet.').' The account stays pending until it is.');
@@ -131,12 +132,12 @@ class CustomerController
         if ($line === null) {
             return back()->withInput()->withErrors(['iccid' => $problem]);
         }
-        if ($line->status === 'active' && $customer->status === 'pending') {
+        if (in_array($line->status, ['active', 'pending_payment'], true) && $customer->status === 'pending') {
             $customer->update(['status' => 'active']);
         }
 
-        return redirect()->route('staff.lines.show', $line)->with($line->status === 'active' ? 'ok' : 'warn',
-            $line->status === 'active' ? 'Line activated.' : ($line->attention ?? 'The line is not active.'));
+        return redirect()->route('staff.lines.show', $line)->with($line->status === 'active' && ! $line->attention ? 'ok' : 'warn',
+            match ($line->status) { 'active' => 'Line activated.', 'pending_payment' => 'Line activated; it waits for payment'.($line->attention ? ': '.$line->attention : '.'), default => $line->attention ?? 'The line is not active.' });
     }
 
     /** @return array{carriers: mixed, plans: mixed} */
@@ -151,7 +152,8 @@ class CustomerController
         $digits = fn ($k) => preg_replace('/\D/', '', (string) $request->input($k));
         // The new-customer form has the holder's own ZIP as "zip" and the line's service ZIP as "line_zip".
         $in = ['carrier' => $request->input('carrier'), 'plan' => $request->input('plan'), 'iccid' => $digits('iccid'),
-            'zip' => $request->has('line_zip') ? ($digits('line_zip') ?: $digits('zip')) : $digits('zip'), 'label' => $request->input('label'), 'imei' => $digits('imei') ?: null];
+            'zip' => $request->has('line_zip') ? ($digits('line_zip') ?: $digits('zip')) : $digits('zip'), 'label' => $request->input('label'), 'imei' => $digits('imei') ?: null,
+            'paid' => $request->boolean('paid')];
         $imeiAsk = (string) Settings::get('activation.imei');
         $data = Validator::make($in, [
             'carrier' => ['required', Rule::exists('carriers', 'code')],
@@ -159,6 +161,7 @@ class CustomerController
             'iccid' => ['required', 'regex:/^\d{18,22}$/'],
             'zip' => ['required', 'regex:/^\d{5}$/'],
             'label' => ['nullable', 'string', 'max:100'],
+            'paid' => ['boolean'],
             'imei' => $imeiAsk === 'off' ? ['nullable'] : [$imeiAsk === 'required' ? 'required' : 'nullable', 'regex:/^\d{14,16}$/'],
         ], ['iccid.regex' => 'Enter the SIM number (18 to 22 digits).', 'zip.regex' => 'Enter a 5-digit service ZIP code.',
             'imei.regex' => 'Enter the phone\'s IMEI (14 to 16 digits; dial *#06# on the phone).'])->validate();
@@ -176,7 +179,7 @@ class CustomerController
         $before = Line::max('id') ?? 0;
         try {
             return $lines->activate($customer, Carrier::where('code', $d['carrier'])->sole(), Plan::findOrFail($d['plan']), $d['iccid'],
-                $d['zip'], $this->by($request), $d['label'] ?? null, $d['imei'] ?? null);
+                $d['zip'], $this->by($request), $d['label'] ?? null, $d['imei'] ?? null, (bool) ($d['paid'] ?? false));
         } catch (LineProblem $e) {
             $problem = $e->getMessage();
 

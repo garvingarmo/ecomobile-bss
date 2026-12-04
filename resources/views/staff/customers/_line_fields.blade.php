@@ -15,5 +15,6 @@
     @else
         <div class="field"><label for="zip">Service ZIP code</label><input id="zip" type="text" inputmode="numeric" name="zip" value="{{ old('zip', $customer->zip) }}" maxlength="5" required>@error('zip')<div class="err">{{ $message }}</div>@enderror</div>
     @endif
+    <div class="field wide checks"><label><input type="checkbox" name="paid" value="1" @checked(old('paid', '1') === '1')> Top-up paid: start the plan right after activation</label><div class="hint">Off: the line waits on the carrier's activation plan (hotlined) until Top up is pressed on its page.</div></div>
     <div class="field wide"><label for="label">Label (optional)</label><input id="label" type="text" name="label" value="{{ old('label') }}" maxlength="100" placeholder="e.g. Test line"><div class="hint">For staff only.</div></div>
 </div>

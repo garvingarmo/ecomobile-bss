@@ -35,15 +35,24 @@ class LineService
 {
     public function __construct(private readonly Suppliers $suppliers, private readonly SimInventory $inventory) {}
 
-    /** A new line on a SIM with an EcoMobile plan (staff; test lines first). */
-    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null): Line
+    /**
+     * A new line on a SIM with an EcoMobile plan (staff; test lines first).
+     *
+     * With a carrier activation plan (PWG 999, owner Dec 4 2026) the line is activated on it, restricted and hotlined,
+     * and waits for payment (status pending_payment); the top-up then moves it to its plan, which starts the plan period,
+     * and lifts the hotline: the same steps as a return from the suspend plan. $paid: the top-up is paid now, so it
+     * follows at once (owner: activations top up the line itself). Without an activation plan, the line is activated
+     * on its plan directly.
+     */
+    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null, bool $paid = true): Line
     {
         if ($customer->status === 'closed') {
             throw new LineProblem("Account {$customer->account_number} is closed.");
         }
         $cp = $this->carrierPlan($plan, $carrier);
+        $startPlan = $this->activationPlan($carrier) ?? $cp;
         $this->ready($carrier, 'activate');
-        if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'active', 'suspended'])->exists()) {
+        if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'pending_payment', 'active', 'suspended'])->exists()) {
             throw new LineProblem("SIM {$iccid} already has a line in the BSS.");
         }
         $simCheck = $this->simCheck($carrier, $iccid);   // nothing is stored or sent when it fails
@@ -71,19 +80,30 @@ class LineService
         ]) : null;
         // The service ZIP's state; the account holder's own state when the ZIP is not in the service area list.
         $state = ServiceZip::where('zip', $zip)->value('state') ?? ($holder ? $customer->state : null);
-        $result = $this->call($line, 'activate', 'Activate on plan '.$cp->code.($code ? ' with billing code '.$code->code : ''), $by,
-            fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $cp->code, imei: $imei, label: 'line-'.$line->id,
+        // The billing code is the plan's own from the start, so starting the plan later is a plan change only.
+        $result = $this->call($line, 'activate', 'Activate on plan '.$startPlan->code.($code ? ' with billing code '.$code->code : ''), $by,
+            fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $startPlan->code, imei: $imei, label: 'line-'.$line->id,
                 billingCode: $code?->code, state: $state, holder: $holder ?: null)));
 
         if ($result->ok()) {
             $msisdn = $result->data['msisdn'] ?? null;
-            $line->update(['status' => 'active', 'msisdn' => $msisdn, 'carrier_plan_id' => $cp->id, 'home_billing_code_id' => $code?->id,
-                'billing_code_id' => $code?->id, 'activated_at' => now(), 'paid_through' => $this->periodEnd($plan),
+            $waiting = $startPlan->id !== $cp->id;
+            $line->update(['status' => $waiting ? 'pending_payment' : 'active', 'msisdn' => $msisdn, 'carrier_plan_id' => $startPlan->id,
+                'home_billing_code_id' => $code?->id, 'billing_code_id' => $code?->id, 'activated_at' => now(), 'hotlined' => $waiting,
+                'paid_through' => $waiting ? null : $this->periodEnd($plan),
                 'attention' => $msisdn ? null : 'Activated, but the carrier did not send the number: check the call log and enter it.']);
             if ($reservation) {
                 $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
             }
-            $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : ''), ['plan' => $plan->code, 'carrier_plan' => $cp->code, 'billing_code' => $code?->code], $by);
+            $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : '').($waiting ? ' on the activation plan '.$startPlan->code.', waiting for payment' : ''),
+                ['plan' => $plan->code, 'carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
+            if ($waiting && $paid && $msisdn) {
+                try {
+                    $this->topUp($line->fresh(), $plan, $by);
+                } catch (LineProblem) {
+                    // The line keeps the reason in `attention` and waits; staff press Top up to carry on.
+                }
+            }
         } elseif ($result->unknown()) {
             $line->update(['attention' => 'No answer to the activation: check the SIM at the carrier before trying again.']);
         } else {
@@ -173,7 +193,7 @@ class LineService
     public function topUp(Line $line, Plan $plan, string $by): string
     {
         return match ($line->status) {
-            'suspended' => $this->restore($line, $plan, $by),
+            'suspended', 'pending_payment' => $this->restore($line, $plan, $by),
             'active' => $plan->id === $line->plan_id ? $this->renew($line, $by) : $this->changePlan($line, $plan, $by),
             default => throw new LineProblem("A {$line->status} line cannot be topped up."),
         };
@@ -183,6 +203,7 @@ class LineService
     {
         $cp = $this->carrierPlan($plan, $line->carrier);
         $same = $plan->id === $line->plan_id;
+        $first = $line->status === 'pending_payment';   // first payment after activation: the plan starts
         $codeId = $same ? ($line->home_billing_code_id ?? $cp->billing_code_id) : $cp->billing_code_id;
 
         // 1. Billing code back first, confirmed (decision 32). A refusal is urgent: the line stays suspended.
@@ -202,10 +223,11 @@ class LineService
 
         $line->update(['status' => 'active', 'hotlined' => false, 'plan_id' => $plan->id, 'home_billing_code_id' => $codeId,
             'paid_through' => $this->periodEnd($plan), 'suspended_at' => null, 'attention' => null]);
-        $this->event($line, 'restored', 'Back in service on '.$plan->name.($same ? '' : ' (new plan)'),
+        $what = ($first ? 'Paid: '.$plan->name.' started' : 'Back in service on '.$plan->name).($same ? '' : ' (new plan)');
+        $this->event($line, $first ? 'started' : 'restored', $what.' until '.$line->paid_through->format('M j, Y'),
             ['plan' => $plan->code, 'carrier_plan' => $cp->code, 'billing_code' => $line->billingCode?->code], $by);
 
-        return 'Back in service on '.$plan->name.'.';
+        return $what.'.';
     }
 
     private function renew(Line $line, string $by): string
@@ -347,6 +369,18 @@ class LineService
         }
 
         return $mapping->carrierPlan;
+    }
+
+    /** The carrier's plan for new lines waiting for payment (PWG 999), or null to activate on the plan directly. */
+    private function activationPlan(Carrier $carrier): ?CarrierPlan
+    {
+        $code = (string) $carrier->setting('activation_plan');
+        if ($code === '') {
+            return null;
+        }
+
+        return CarrierPlan::where('carrier_id', $carrier->id)->where('code', $code)->first()
+            ?? throw new LineProblem("{$carrier->name}'s activation plan {$code} is not in its carrier plans (Carriers → {$carrier->name} → Plans).");
     }
 
     private function suspendPlan(Carrier $carrier): CarrierPlan

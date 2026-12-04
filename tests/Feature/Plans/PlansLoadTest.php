@@ -56,10 +56,10 @@ class PlansLoadTest extends PlanTestCase
     public function test_a_plan_on_an_unknown_carrier_plan_is_refused_and_nothing_saved(): void
     {
         $json = json_decode(file_get_contents($this->file), true);
-        $json['plans'][0]['mappings'][0]['carrier_plan'] = '999';
+        $json['plans'][0]['mappings'][0]['carrier_plan'] = '4242';
         $path = tempnam(sys_get_temp_dir(), 'eco');
         file_put_contents($path, json_encode($json));
-        $this->artisan('plans:load', ['file' => $path, '--apply' => true])->expectsOutputToContain('Unknown carrier plan pwg 999')->assertFailed();
+        $this->artisan('plans:load', ['file' => $path, '--apply' => true])->expectsOutputToContain('Unknown carrier plan pwg 4242')->assertFailed();
         $this->assertSame(0, Plan::count());
     }
 }

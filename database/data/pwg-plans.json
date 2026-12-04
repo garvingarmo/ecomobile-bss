@@ -79,6 +79,48 @@
                 "international_distance": null,
                 "web_shield": "none"
             }
+        },
+        {
+            "_source": "Screenshot of PWG plan 999 STARTER PLAN, Dec 4 2026 (throttle 64 Kbps: PWG's page shows 64Mbps in error, owner Dec 4 2026; rate plan .35 MRC, as 888: billing code M04SUSPEND). The BSS's activation plan: a new line waits on it, hotlined, until its first top-up moves it to its plan (owner, Dec 4 2026). Activation itself sends the plan's own billing code.",
+            "status": "live",
+            "values": {
+                "plan_id": "999",
+                "name": "STARTER PLAN",
+                "description": "STARTER PLAN",
+                "product_type": "service_plan",
+                "billing_code": "M04SUSPEND",
+                "retail_price": "1.00",
+                "tax_included": true,
+                "activation_rule": "pending_activation",
+                "voice": 5,
+                "voice_type": "separate",
+                "sms": 5,
+                "sms_type": "separate",
+                "data": 5,
+                "data_type": "separate",
+                "expiration": "fixed",
+                "expiration_days": 90,
+                "rollover": false,
+                "rollover_days": null,
+                "throttles": [
+                    {
+                        "speed": "64kbps",
+                        "threshold": 1
+                    }
+                ],
+                "automatic_repurchase": false,
+                "three_way_calling": true,
+                "voicemail": true,
+                "wifi_calling": true,
+                "block_tethering": true,
+                "visual_voicemail": true,
+                "video_compression": false,
+                "call_forwarding": true,
+                "international_long_distance": false,
+                "international_roaming": false,
+                "international_distance": null,
+                "web_shield": "none"
+            }
         }
     ]
 }

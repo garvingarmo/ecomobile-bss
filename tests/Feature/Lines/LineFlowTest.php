@@ -106,6 +106,30 @@ class LineFlowTest extends StaffTestCase
         $this->get('/lines')->assertOk()->assertSee($line->number());
     }
 
+    public function test_with_the_activation_plan_a_new_line_waits_on_999_until_paid(): void
+    {
+        $this->assertSame('STARTER PLAN', CarrierPlan::where('code', '999')->value('name'));   // from pwg-plans.json
+        $this->pwg->update(['settings' => ['activation_plan' => '999'] + $this->pwg->settings]);
+        $svc = app(LineService::class);
+        $plan = Plan::where('code', 'ECO-1GB')->sole();
+
+        // Paid at activation: Activate on 999 with the plan's billing code, then 511, then the hotline off.
+        $line = $svc->activate($this->customer(), $this->pwg, $plan, '8901260000000001236', '33101', 'test');
+        $this->assertSame(['active', '511', 'G01POOL500', false], [$line->status, $line->carrierPlan->code, $line->billingCode->code, $line->hotlined]);
+        $this->assertEqualsWithDelta(30, now()->diffInDays($line->paid_through), 0.01);
+        $calls = $line->events()->where('event', 'call')->reorder('id')->pluck('summary')->all();
+        $this->assertSame(['SIM check: eligible (status available), not in BSS inventory', 'Activate on plan 999 with billing code G01POOL500',
+            'Change plan to 511', 'Remove hotline'], $calls);
+        $this->assertStringStartsWith('Paid: $10 Unlimited Talk & Text + 1GB started until', $line->events()->where('event', 'started')->value('summary'));
+
+        // Not paid yet: it waits on 999, hotlined; Top up starts the plan.
+        $other = $svc->activate($this->customer(), $this->pwg, $plan, '8901260000000004444', '33101', 'test', paid: false);
+        $this->assertSame(['pending_payment', '999', true, null], [$other->status, $other->carrierPlan->code, $other->hotlined, $other->paid_through]);
+        $this->artisan('lines:suspend-expired')->expectsOutputToContain('0 line(s) suspended');   // waiting lines are not suspended
+        $svc->topUp($other, $plan, 'test');
+        $this->assertSame(['active', '511', false], [$other->fresh()->status, $other->fresh()->carrierPlan->code, $other->fresh()->hotlined]);
+    }
+
     public function test_carrier_warnings_are_kept_in_the_history(): void
     {
         $line = app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test');

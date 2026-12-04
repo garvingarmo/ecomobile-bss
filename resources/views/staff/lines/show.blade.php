@@ -26,17 +26,19 @@
         ]" />
     </x-section>
 
-    @if ($admin && in_array($line->status, ['active', 'suspended'], true))
-        <x-section title="Top up" :lead="$line->status === 'suspended'
+    @if ($admin && in_array($line->status, ['pending_payment', 'active', 'suspended'], true))
+        <x-section title="Top up" :lead="$line->status === 'pending_payment'
+            ? 'Payment is taken in the portal. The line waits on the activation plan: the top-up moves it to the plan (the plan period starts today), then the hotline comes off.'
+            : ($line->status === 'suspended'
             ? 'Payment is taken in the portal. Returning: the billing code goes back first and must be confirmed, then the plan, then the hotline comes off. The same plan gets back the home code; another plan gets that plan\'s code.'
-            : 'Payment is taken in the portal. The same plan renews it; another plan changes the plan (and the billing code to that plan\'s code) from today.'">
+            : 'Payment is taken in the portal. The same plan renews it; another plan changes the plan (and the billing code to that plan\'s code) from today.')">
             <form method="post" action="{{ route('staff.lines.top-up', $line) }}" class="inline-form">
                 @csrf
                 <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $line->plan_id)>{{ $p->name }}{{ $p->id === $line->plan_id ? ' (same plan)' : '' }}</option>@endforeach</select>
-                <button class="btn" type="submit">{{ $line->status === 'suspended' ? 'Top up and restore' : 'Top up' }}</button>
+                <button class="btn" type="submit">{{ match ($line->status) { 'suspended' => 'Top up and restore', 'pending_payment' => 'Top up and start the plan', default => 'Top up' } }}</button>
             </form>
         </x-section>
-        @if ($line->status === 'active' || $line->attention)
+        @if ($line->status === 'active' || ($line->status === 'suspended' && $line->attention))
             <x-section title="Suspend" :lead="$suspendPlan === '' ? 'No suspend plan is set for '.$line->carrier->name.' (Carriers → '.$line->carrier->name.' → Settings).' : 'Moves the line to '.$line->carrier->name.' plan '.$suspendPlan.' (hotlined), as when the plan expires unpaid. The customer keeps '.$line->plan->name.'.'">
                 <form method="post" action="{{ route('staff.lines.suspend', $line) }}" onsubmit="return confirm('Suspend this line now?')">
                     @csrf
