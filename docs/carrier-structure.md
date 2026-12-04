@@ -259,4 +259,10 @@ its billing code when, from the line's usage, another code would cost less.
   the tier as well as the code.
 - **Option 3 minimum ARPU $8.00**, averaged over all Option 3 lines: putting every line on the $7.25 tier is billed as
   $8.00 a line anyway. The review must keep the Option 3 average at or above $8.00 or count the shortfall as cost.
+- **Talk-and-text-only customers** (owner, Dec 4 2026): many plan 511 customers use no data although their plan includes
+  it. They are the candidates for per-use codes (Option 1 `M01CASUAL`). Risk: Option 1 charges $0.010 per MB, so a line
+  that starts using data costs about $10.24 per GB that week, and a code changes only once a week. Rules for the review:
+  move a line to a per-use code only after N weeks with no data (setting, default 4); flag a per-use line from the daily
+  CDRs as soon as it uses data and move it back to its pool at the next Thursday change; show each move's saving and its
+  cost if the line used 1 GB.
 
