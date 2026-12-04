@@ -41,5 +41,10 @@ the owner Dec 4 2026. Staff-only document.
 
 ## Units for pooled billing codes
 MB/MOU service units = billed voice minutes (SECOND / 60) + billed data MB. SMS is unlimited on the pooled codes.
-To confirm with PWG: MB = 1,000,000 or 1,048,576 bytes for BYTE rows; whether incoming voice (VOICE_MT), call forward
-and voicemail deposits count as MOU.
+- Counted as MOU (owner, Dec 4 2026): outgoing (VOICE_MO), **incoming (VOICE_MT)**, **call forward (VOICE_CF)**.
+  Voicemail counts **only when it is checked** (the subscriber's call to voicemail); a voicemail deposit (VM_DP) does not.
+- To confirm with PWG: MB = 1,000,000 or 1,048,576 bytes for BYTE rows.
+
+## Access
+Telgoo5 receives PWG's CDRs today (owner, Dec 4 2026). The owner is asking PWG for the BSS's own FTP access. The FTP
+login goes only into the server's `.env` (tools/env-set.php), never into chat, code or git.
