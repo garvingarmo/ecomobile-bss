@@ -21,7 +21,7 @@ class CustomerController
 {
     public function index(Request $request): View
     {
-        $q = trim((string) $request->validate(['q' => ['nullable', 'string', 'max:60']])['q'] ?? '');
+        $q = trim((string) ($request->validate(['q' => ['nullable', 'string', 'max:60']])['q'] ?? ''));
 
         return view('staff.customers.index', ['q' => $q, 'customers' => self::search($q)->withCount('lines')->paginate(50)->withQueryString()]);
     }

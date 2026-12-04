@@ -25,7 +25,12 @@ class CustomerTest extends StaffTestCase
     public function test_admin_creates_an_account_with_a_generated_pin_then_activates_from_it(): void
     {
         $this->staff('admin');
+        $this->get('/customers')->assertOk()->assertSee('No customers yet.');    // no search
+        $this->get('/lines')->assertOk();
+        $this->get('/lines/new')->assertOk();
+        $this->get('/customers/new')->assertOk();
         $this->post('/customers', $this->holder)->assertRedirect();
+        $this->get('/customers')->assertOk()->assertSee('EM');
         $c = Customer::sole();
         $this->assertSame(['EM'.(1_000_000 + $c->id), '3055550142', 'maria@example.test', 'FL'], [$c->account_number, $c->phone, $c->email, $c->state]);
         $this->assertMatchesRegularExpression('/^\d{4}$/', $c->pin);
