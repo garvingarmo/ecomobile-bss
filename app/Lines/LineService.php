@@ -322,6 +322,7 @@ class LineService
         }
         $this->event($line, $result->ok() ? 'call' : 'step_failed', $what.($result->ok() ? '' : ': '.($result->unknown() ? 'no answer' : 'refused')), [
             'function' => $function, 'outcome' => $result->outcome->value, 'transaction_id' => $result->transactionId,
+            'warnings' => $result->warnings ? implode(', ', array_map(fn ($w) => is_scalar($w) ? (string) $w : json_encode($w), $result->warnings)) : null,
             'error_code' => $result->errorCode, 'error' => $result->errorMessage,
         ], $by);
 

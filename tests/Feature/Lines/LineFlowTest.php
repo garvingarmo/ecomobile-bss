@@ -106,6 +106,31 @@ class LineFlowTest extends StaffTestCase
         $this->get('/lines')->assertOk()->assertSee($line->number());
     }
 
+    public function test_carrier_warnings_are_kept_in_the_history(): void
+    {
+        $line = app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test');
+        $this->assertNull($line->events()->where('summary', 'like', 'Activate on%')->first()->detail['warnings'] ?? null);
+
+        $fake = new class('pwg') extends FakeSupplier
+        {
+            public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+            {
+                return new SupplierResult(Outcome::Warning, 'tx', ['msisdn' => $msisdn], ['GENS-0420 plan already active']);
+            }
+        };
+        $this->app->instance(Suppliers::class, new class($fake) extends Suppliers
+        {
+            public function __construct(private readonly Supplier $fake) {}
+
+            public function get(string $code): Supplier
+            {
+                return $this->fake;
+            }
+        });
+        app(LineService::class)->topUp($line, $line->plan, 'test');
+        $this->assertSame('GENS-0420 plan already active', $line->events()->where('summary', 'like', 'Buy plan%')->first()->detail['warnings']);
+    }
+
     public function test_an_expired_line_moves_to_888_and_keeps_its_plan(): void
     {
         $line = $this->line();
