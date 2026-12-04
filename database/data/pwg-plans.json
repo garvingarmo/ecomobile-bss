@@ -1,0 +1,39 @@
+{
+    "_about": "PWG plans, copied from PWG's online portal (owner's screenshots). Fields as in PWG's 'Create plan' (app/Carriers/PlanFormats/PwgPlanFormat.php). Load: php artisan carrier-plans:load pwg database/data/pwg-plans.json (dry run; --apply to save).",
+    "plans": [
+        {
+            "_source": "Screenshot of PWG plan 511, Dec 4 2026",
+            "status": "live",
+            "monthly_cost": "8.25",
+            "cost_note": "PWG rate plan MRC 8.25 (2020)",
+            "values": {
+                "plan_id": "511",
+                "name": "1GB-Talk Text Data (30 Day)",
+                "description": "1GB-Talk Text Data (30 Day)",
+                "product_type": "service_plan",
+                "billing_rate_plan": "MRC 8.25 (2020)",
+                "retail_price": "11.00",
+                "tax_included": true,
+                "activation_rule": "pending_activation",
+                "voice": 20000, "voice_type": "separate",
+                "sms": 20000, "sms_type": "separate",
+                "data": 30000, "data_type": "separate",
+                "expiration": "fixed", "expiration_days": 30,
+                "rollover": false, "rollover_days": null,
+                "throttles": [{"speed": "128kbps", "threshold": 1024}],
+                "automatic_repurchase": false,
+                "three_way_calling": true,
+                "voicemail": true,
+                "wifi_calling": true,
+                "block_tethering": true,
+                "visual_voicemail": true,
+                "video_compression": false,
+                "call_forwarding": true,
+                "international_long_distance": true,
+                "international_roaming": false,
+                "international_distance": "All Countries",
+                "web_shield": "none"
+            }
+        }
+    ]
+}

@@ -31,7 +31,7 @@ final class PlanFormats
                 'int' => [$req, 'integer', 'min:0', 'max:100000000'],
                 'money' => [$req, 'numeric', 'min:0', 'max:100000'],
                 'choice' => [$req, Rule::in(array_keys($options))],
-                'bool', 'switch' => ['nullable', 'in:0,1'],
+                'bool', 'switch' => ['nullable', 'boolean'],
                 'throttles' => ['nullable', 'array', 'max:10'],
             };
             if ($type === 'throttles') {
@@ -44,16 +44,16 @@ final class PlanFormats
     }
 
     /** The carrier's values from the form, typed; empty throttle rows dropped. */
-    public static function values(PlanFormat $format, Request $request): array
+    public static function values(PlanFormat $format, Request|array $input): array
     {
-        $in = (array) $request->input('v', []);
+        $in = $input instanceof Request ? (array) $input->input('v', []) : $input;
         $out = [];
         foreach ($format->fields() as $key => [, , $type]) {
             $val = $in[$key] ?? null;
             $out[$key] = match ($type) {
                 'int' => $val === null || $val === '' ? null : (int) $val,
                 'money' => $val === null || $val === '' ? null : number_format((float) $val, 2, '.', ''),   // "11.00", as shown
-                'bool', 'switch' => (bool) $val,
+                'bool', 'switch' => (bool) $val && $val !== '0',
                 'throttles' => array_values(array_map(fn ($t) => ['speed' => $t['speed'], 'threshold' => (int) $t['threshold']],
                     array_filter((array) $val, fn ($t) => is_array($t) && ($t['speed'] ?? '') !== '' && ($t['threshold'] ?? '') !== ''))),
                 default => $val === null ? null : trim((string) $val),

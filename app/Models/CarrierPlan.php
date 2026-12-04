@@ -41,8 +41,8 @@ class CarrierPlan extends Model
         $date ??= now()->toDateString();
 
         return $this->hasMany(CarrierPlanCost::class)
-            ->where('effective_from', '<=', $date)
-            ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $date))
+            ->whereDate('effective_from', '<=', $date)
+            ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $date))
             ->orderByDesc('effective_from')->orderByDesc('id')
             ->value('monthly_cents');
     }
