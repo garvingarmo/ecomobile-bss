@@ -150,6 +150,34 @@ Today the portal holds `ecomobile_plans` (→ `t5_plan_code` → `telgoo5_plans`
 (dealer cost). **Agreed (owner, Dec 3 2026)**: the BSS becomes the source of plans; the portal keeps catalogs and dealer cost and
 reads plans from the BSS API; Telgoo5 plan codes become the mapping rows for lines still handled by Telgoo5.
 
+## 11a. Ideas from another prepaid BSS (reviewed Dec 4 2026, demo account, read-only)
+
+A competing prepaid back office ("Maven") sets plans up in tabs: Basics · Carrier mapping · Pricing · Allowances · Tax ·
+Availability · Lifecycle, with Price history · State prices · Wholesale prices · History on the plan page, and the
+actions Retire · Clone · Publish to carrier. Compared with this scope:
+
+| Their idea | In our scope already | Adopt (proposed) |
+|---|---|---|
+| Internal name / code, name customers see, badge, description, display order, max lines | Yes | — |
+| Plan type (talk-text-data, data only, talk & text, other), service type (prepaid / postpaid) | Kind | Add **service type** |
+| **Groups** (regular, visitor, talk & text, verification), listed apart on websites, sent as `group` in the API | No | **Yes** |
+| "Billed by" a **billing partner** (the partner prices, taxes and bills; plan costs $0 here, only its customers) | No | *(owner)* |
+| Carrier mapping: carrier, plan code (SOC), **billing code**, our cost, notes; at least one before activation; **Publish to carrier** with status | Mapping, wholesale cost | Add **billing code** and **publish status** |
+| Price never edited: a new price row from now or a chosen date; history | Versions, price history | — |
+| **Activation fee**, **SIM / kit fee**; first-line price, each extra line | Family base + per line | Add the two **fees** |
+| **State prices**: same plan, another price in some states, with dates | No | **Yes** |
+| Allowances incl. **"after high-speed" speed** (e.g. 128 kbps), hotspot, international, **roaming** | Most | Add throttle speed and roaming |
+| Cycle: **number of days or calendar month** | Period | — |
+| Tax: included / added on top; tax lines per plan; global **tax rules** (rate or amount, federal / state, products, dates) | Tax service, tax flags | Manual tax rules as **override / fallback** to the tax service *(owner)* |
+| Sold in **states**; **sales channels** (CSR, dealer, API, website, app, IVR, self-care); **shown in activation wizard**; eSIM / physical / **BYOD only**; **roles that may sell it** | Channels, SIM types | Add states, wizard flag, BYOD-only, roles |
+| Lifecycle: auto-renew allowed, AutoPay allowed, grace days, status during grace (active / suspended), after grace (suspended / deactivated), notifications | Yes (settings) | Add the two **allowed** switches |
+| **Fallback plan**: where a line goes when it cannot renew on this plan | No | **Yes** |
+| **Most cycles per customer** (e.g. 2 for a visitor plan, counted per phone number) | No | **Yes** |
+| **Clone** a plan; **Retire** | Retire | Add clone |
+| **ZIP service area**: a ZIP must be on before activation there | No | **Yes** (service area list) |
+| Add-ons: data top-up / feature, price, validity (until plan expiry / N days), which plans | Add-ons | — |
+| Promo codes: on plan price or activation fee, uses limit, states, automatic, end date | Coupons | — |
+
 ## 12. Decisions (owner, Dec 3 2026)
 
 Plan and price changes: immediate or at the next renewal, chosen each time; an immediate change gives no credit back ·
