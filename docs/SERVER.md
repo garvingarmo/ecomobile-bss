@@ -33,6 +33,8 @@ No secrets in this file. Every server command is run by the owner.
   `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
 - Update: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
 - Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
+- **First EcoMobile plan live: Dec 4 2026.** `ECO-1GB` "$10 Unlimited Talk & Text + 1GB" ($10.00, 30 days) on PWG 511,
+  active (`plans:load database/data/ecomobile-plans.json`). The portal does not read BSS plans yet.
 - **PWG billing codes and plans live: Dec 4 2026.** Migration `create_carrier_billing_codes` ran; 10 PWG billing codes
   loaded (`billing-codes:load`), PWG plans 511 (G01POOL500) and 888 Suspend Plan (M04SUSPEND) loaded (`carrier-plans:load`).
 - **Plans live: Dec 4 2026.** Migration `create_plan_tables` ran (first run failed on a too-narrow column and was
