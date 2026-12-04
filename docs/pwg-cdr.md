@@ -59,10 +59,13 @@ customer names and addresses: it is never committed to git or kept outside the s
 - Values may end with an apostrophe (spreadsheet text marker, e.g. `G01POOL500'`): strip it.
 - Balances: voice in **seconds** (20,000 min = 1,200,000), SMS in events, data in **bytes**: 30,000 MB =
   31,457,280,000, so **1 MB = 1,048,576 bytes**.
-- The data balance did not go down on plan 511 lines (pooled data is not taken from the plan bucket): data usage must
-  come from CDRs, not from this report.
+- **Usage in the current plan cycle = the plan's starting bucket minus the balance** (owner, Dec 4 2026), for voice,
+  SMS and data. Starting buckets per plan: 511 and 512: 30,000 MB, 20,000 min, 20,000 SMS (see the plan file).
+  The snapshot covers only the current cycle of each line (cycles start on different days): scale by days into the
+  cycle. CDRs remain the source for billed units (rounding, pooled MB).
 
 Snapshot of Dec 4 2026 (counts only): 3,775 lines, 1,971 active, 28 restricted, 1,776 deactivated. Live lines by code:
 G01POOL500 1,890; G02POOL750 67; G03POOL3000 12; G04POOL5000 6; G05POOL10000 6; M04SUSPEND 6; and two codes not in PWG's
-list: `G03POOL300` (8) and `G05POOL100` (3), to check with PWG. Plan 511 lines: 1,880 on G01POOL500. Minutes and texts on
-511 average about 126 minutes and 385 texts a month, well under the 500-unit cap.
+list: `G03POOL300` (8) and `G05POOL100` (3), to check with PWG. Plan 511 lines: 1,880 on G01POOL500. On 511, scaled to 30 days:
+about 126 minutes and 385 texts a month on average, and almost no data (3 of 1,885 live lines used 1 MB or more this
+cycle): about 126 units a line against the 500-unit cap.
