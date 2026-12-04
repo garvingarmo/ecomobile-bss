@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Staff;
 
 use App\Lines\LineProblem;
 use App\Lines\LineService;
-use App\Models\Carrier;
 use App\Models\Line;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +18,7 @@ class LineController
     {
         $f = $request->validate(['status' => ['nullable', Rule::in(Line::STATUSES)], 'q' => ['nullable', 'string', 'max:30'],
             'attention' => ['nullable', 'boolean']]);
-        $lines = Line::with(['plan', 'carrier', 'carrierPlan', 'billingCode'])
+        $lines = Line::with(['customer', 'plan', 'carrier', 'carrierPlan', 'billingCode'])
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($f['attention'] ?? null, fn ($q) => $q->whereNotNull('attention'))
             ->when($f['q'] ?? null, fn ($q, $s) => $q->where(fn ($w) => $w->where('msisdn', 'like', '%'.preg_replace('/\D/', '', $s).'%')
@@ -29,39 +28,17 @@ class LineController
         return view('staff.lines.index', ['lines' => $lines, 'f' => $f]);
     }
 
-    public function create(): View
+    /** Activate a line: find the customer first (or create one). */
+    public function create(Request $request): View
     {
-        return view('staff.lines.new', ['carriers' => Carrier::whereIn('status', ['live', 'sandbox'])->orderBy('name')->get(), 'plans' => self::plans()]);
-    }
+        $q = trim((string) ($request->validate(['q' => ['nullable', 'string', 'max:60']])['q'] ?? ''));
 
-    public function store(Request $request, LineService $lines): RedirectResponse
-    {
-        $request->merge(['iccid' => preg_replace('/\D/', '', (string) $request->input('iccid'))]);
-        $data = $request->validate([
-            'carrier' => ['required', Rule::exists('carriers', 'code')],
-            'plan' => ['required', Rule::exists('plans', 'id')],
-            'iccid' => ['required', 'regex:/^\d{18,22}$/'],
-            'zip' => ['required', 'regex:/^\d{5}$/'],
-            'label' => ['nullable', 'string', 'max:100'],
-        ], ['iccid.regex' => 'Enter the SIM number (18 to 22 digits).', 'zip.regex' => 'Enter a 5-digit ZIP code.']);
-
-        try {
-            $line = $lines->activate(Carrier::where('code', $data['carrier'])->sole(), Plan::findOrFail($data['plan']), $data['iccid'],
-                $data['zip'], $this->by($request), $data['label'] ?? null);
-        } catch (LineProblem $e) {
-            $line = Line::where('iccid', $data['iccid'])->latest('id')->first();
-            if ($line === null || $line->created_at->lt(now()->subMinute())) {
-                return back()->withInput()->withErrors(['iccid' => $e->getMessage()]);
-            }
-        }
-
-        return redirect()->route('staff.lines.show', $line)->with($line->status === 'active' ? 'ok' : 'warn',
-            $line->status === 'active' ? 'Line activated.' : ($line->attention ?? 'The line is not active.'));
+        return view('staff.lines.new', ['q' => $q, 'customers' => $q === '' ? collect() : CustomerController::search($q)->limit(20)->get()]);
     }
 
     public function show(Line $line): View
     {
-        return view('staff.lines.show', ['line' => $line->load(['plan', 'carrier', 'carrierPlan', 'homeBillingCode', 'billingCode', 'events']),
+        return view('staff.lines.show', ['line' => $line->load(['customer', 'plan', 'carrier', 'carrierPlan', 'homeBillingCode', 'billingCode', 'events']),
             'plans' => self::plans($line->carrier_id)]);
     }
 
@@ -103,7 +80,7 @@ class LineController
     }
 
     /** Active plans with a carrier plan (on this carrier when given). */
-    private static function plans(?int $carrierId = null)
+    public static function plans(?int $carrierId = null)
     {
         return Plan::where('status', 'active')->orderBy('display_order')->orderBy('name')->get()
             ->filter(fn (Plan $p) => $p->activeMappings()->contains(fn ($m) => $carrierId === null || $m->carrier_id === $carrierId))->values();

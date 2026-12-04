@@ -367,3 +367,5 @@ details.fold > summary { cursor: pointer; padding: 14px 18px; font-weight: 700; 
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary::before { content: '▸ '; }
 details.fold[open] > summary::before { content: '▾ '; }
+
+.inline-form .btn { white-space: nowrap; }

@@ -5,6 +5,7 @@ use App\Http\Controllers\Staff\CallController;
 use App\Http\Controllers\Staff\CarrierController;
 use App\Http\Controllers\Staff\BillingCodeController;
 use App\Http\Controllers\Staff\CarrierPlanController;
+use App\Http\Controllers\Staff\CustomerController;
 use App\Http\Controllers\Staff\HomeController;
 use App\Http\Controllers\Staff\InventoryController;
 use App\Http\Controllers\Staff\LineController;
@@ -63,14 +64,22 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/calls/{call}/full', [CallController::class, 'full'])->whereNumber('call')->name('staff.calls.full');
     });
 
-    // BSS lines (test lines first, owner Dec 4 2026): view csr; activate, top up, suspend: admin.
+    // Customers and their lines (owner, Dec 4 2026): view and show a PIN (logged) csr; create, edit, activate, top up, suspend: admin.
     Route::middleware('staff.role:csr')->group(function () {
+        Route::get('/customers', [CustomerController::class, 'index'])->name('staff.customers');
+        Route::get('/customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('staff.customers.show');
+        Route::post('/customers/{customer}/pin', [CustomerController::class, 'pin'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.pin');
         Route::get('/lines', [LineController::class, 'index'])->name('staff.lines');
         Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
     });
     Route::middleware('staff.role:admin')->group(function () {
+        Route::get('/customers/new', [CustomerController::class, 'create'])->name('staff.customers.new');
+        Route::post('/customers', [CustomerController::class, 'store'])->middleware('throttle:30,1')->name('staff.customers.store');
+        Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->whereNumber('customer')->name('staff.customers.edit');
+        Route::post('/customers/{customer}', [CustomerController::class, 'update'])->whereNumber('customer')->name('staff.customers.update');
+        Route::get('/customers/{customer}/activate', [CustomerController::class, 'activateForm'])->whereNumber('customer')->name('staff.customers.activate');
+        Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
-        Route::post('/lines', [LineController::class, 'store'])->middleware('throttle:20,1')->name('staff.lines.store');
         Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
         Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
         Route::post('/lines/{line}/number', [LineController::class, 'number'])->whereNumber('line')->name('staff.lines.number');

@@ -97,8 +97,12 @@ class PwgSupplier implements Supplier
      */
     public function activate(ActivationRequest $request): SupplierResult
     {
+        $h = $request->holder ?? [];
         $raw = $this->client->change('Activate', array_filter([
-            'esn' => $request->iccid, 'planId' => $request->planCode, 'zip' => $request->zip, 'state' => $request->state,
+            'esn' => $request->iccid, 'planId' => $request->planCode,
+            'firstName' => $h['first_name'] ?? null, 'lastName' => $h['last_name'] ?? null,
+            'address1' => $h['address1'] ?? null, 'address2' => $h['address2'] ?? null, 'city' => $h['city'] ?? null,
+            'state' => $request->state, 'zip' => $request->zip,
             'BillingCode' => $request->billingCode,
         ], fn ($v) => $v !== null && $v !== ''));
 

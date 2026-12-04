@@ -7,7 +7,7 @@
         $grace = $line->plan->lifecycle()['grace_days']['value'];
     @endphp
     <x-head :title="$line->number()" :status="$line->status" :back="route('staff.lines')" back-label="Lines">
-        <x-slot:meta><span>SIM <b class="code">{{ $line->iccid }}</b></span><span>Carrier <b>{{ $line->carrier->name }}</b></span>@if ($line->label)<span>Label <b>{{ $line->label }}</b></span>@endif</x-slot:meta>
+        <x-slot:meta>@if ($line->customer)<span>Customer <a href="{{ route('staff.customers.show', $line->customer) }}"><b>{{ $line->customer->name() }}</b></a> <span class="code">{{ $line->customer->account_number }}</span></span>@endif<span>SIM <b class="code">{{ $line->iccid }}</b></span><span>Carrier <b>{{ $line->carrier->name }}</b></span>@if ($line->label)<span>Label <b>{{ $line->label }}</b></span>@endif</x-slot:meta>
     </x-head>
     @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
     @if ($line->attention)<div class="msg {{ str_starts_with($line->attention, 'Urgent') ? 'bad' : 'warn' }}">{{ $line->attention }}</div>@endif

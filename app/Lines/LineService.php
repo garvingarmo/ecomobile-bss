@@ -7,6 +7,7 @@ use App\Inventory\SimInventory;
 use App\Models\Carrier;
 use App\Models\CarrierFunction;
 use App\Models\CarrierPlan;
+use App\Models\Customer;
 use App\Models\Line;
 use App\Models\LineEvent;
 use App\Models\Plan;
@@ -15,6 +16,7 @@ use App\Suppliers\ActivationRequest;
 use App\Suppliers\Supplier;
 use App\Suppliers\SupplierResult;
 use App\Suppliers\Suppliers;
+use App\Support\Settings;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -34,15 +36,18 @@ class LineService
     public function __construct(private readonly Suppliers $suppliers, private readonly SimInventory $inventory) {}
 
     /** A new line on a SIM with an EcoMobile plan (staff; test lines first). */
-    public function activate(Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null): Line
+    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null): Line
     {
+        if ($customer->status !== 'active') {
+            throw new LineProblem("Account {$customer->account_number} is {$customer->status}.");
+        }
         $cp = $this->carrierPlan($plan, $carrier);
         $this->ready($carrier, 'activate');
         if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'active', 'suspended'])->exists()) {
             throw new LineProblem("SIM {$iccid} already has a line in the BSS.");
         }
 
-        $line = Line::create(['carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'zip' => $zip,
+        $line = Line::create(['customer_id' => $customer->id, 'carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'zip' => $zip,
             'status' => 'activating', 'label' => $label, 'created_by' => mb_substr($by, 0, 150)]);
 
         $reservation = null;
@@ -57,9 +62,15 @@ class LineService
         }
 
         $code = $cp->billingCode;
+        $holder = Settings::get('activation.send_holder_to_carrier') ? array_filter([
+            'first_name' => $customer->first_name, 'last_name' => $customer->last_name, 'address1' => $customer->address1,
+            'address2' => $customer->address2, 'city' => $customer->city,
+        ]) : null;
+        // The service ZIP's state; the account holder's own state when the ZIP is not in the service area list.
+        $state = ServiceZip::where('zip', $zip)->value('state') ?? ($holder ? $customer->state : null);
         $result = $this->call($line, 'activate', 'Activate on plan '.$cp->code.($code ? ' with billing code '.$code->code : ''), $by,
             fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $cp->code, label: 'line-'.$line->id,
-                billingCode: $code?->code, state: ServiceZip::where('zip', $zip)->value('state'))));
+                billingCode: $code?->code, state: $state, holder: $holder ?: null)));
 
         if ($result->ok()) {
             $msisdn = $result->data['msisdn'] ?? null;

@@ -13,5 +13,6 @@ final class ActivationRequest
         public readonly ?Address $e911 = null,
         public readonly ?string $billingCode = null,   // the carrier billing code the line starts on (PWG: decision 30)
         public readonly ?string $state = null,         // two-letter state of the ZIP, where the carrier asks for it
+        public readonly ?array $holder = null,         // account holder: first_name, last_name, address1, address2, city, state, zip
     ) {}
 }

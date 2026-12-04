@@ -1,21 +1,34 @@
 @extends('layouts.staff')
 @section('title', 'Activate a line')
 @section('content')
-    <x-head title="Activate a line" :back="route('staff.lines')" back-label="Lines"
-        lead="A new line on a SIM, activated straight at the carrier on the plan's carrier plan and billing code. The carrier's Activate function must be switched on." />
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    <x-head title="Activate a line" :back="route('staff.lines')" back-label="Lines" lead="Every line belongs to a customer account. Find the customer, or create a new one.">
+        <x-slot:actions><a class="btn" href="{{ route('staff.customers.new') }}">New customer</a></x-slot:actions>
+    </x-head>
 
     <x-section>
-        <form method="post" action="{{ route('staff.lines.store') }}">
-            @csrf
-            <div class="form-grid">
-                <div class="field"><label for="carrier">Carrier</label><select id="carrier" name="carrier" required>@foreach ($carriers as $c)<option value="{{ $c->code }}" @selected(old('carrier') === $c->code)>{{ $c->name }}</option>@endforeach</select></div>
-                <div class="field"><label for="plan">Plan</label><select id="plan" name="plan" required>@foreach ($plans as $p)<option value="{{ $p->id }}" @selected((int) old('plan') === $p->id)>{{ $p->name }} ({{ $p->code }})</option>@endforeach</select></div>
-                <div class="field"><label for="iccid">SIM number (ICCID)</label><input id="iccid" type="text" inputmode="numeric" name="iccid" value="{{ old('iccid') }}" maxlength="30" required autocomplete="off"></div>
-                <div class="field"><label for="zip">ZIP code</label><input id="zip" type="text" inputmode="numeric" name="zip" value="{{ old('zip') }}" maxlength="5" required></div>
-                <div class="field wide"><label for="label">Label</label><input id="label" type="text" name="label" value="{{ old('label', 'Test line') }}" maxlength="100"><div class="hint">For staff only, e.g. who holds the test phone.</div></div>
-            </div>
-            <div class="form-foot"><button class="btn" type="submit">Activate</button></div>
+        <form method="get" action="{{ route('staff.lines.new') }}" class="filters">
+            <input type="search" name="q" value="{{ $q }}" placeholder="Account, name, phone, email, line number or SIM" aria-label="Find a customer" autofocus>
+            <button class="btn ghost" type="submit">Find</button>
         </form>
     </x-section>
+
+    @if ($q !== '')
+        <x-section title="Customers found" flush>
+            @if ($customers->isEmpty())
+                <p class="empty">No customer matches. <a href="{{ route('staff.customers.new') }}">Create a new customer</a>.</p>
+            @else
+                <div class="table-scroll"><table>
+                    <thead><tr><th>Account</th><th>Name</th><th>Phone</th><th>Email</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach ($customers as $c)
+                        <tr>
+                            <td class="code">{{ $c->account_number }}</td><td>{{ $c->name() }}</td><td>{{ $c->phoneDisplay() ?? '–' }}</td><td>{{ $c->email ?? '–' }}</td>
+                            <td style="text-align:right"><a class="btn sm" href="{{ route('staff.customers.activate', $c) }}">Activate a line</a></td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table></div>
+            @endif
+        </x-section>
+    @endif
 @endsection

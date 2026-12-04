@@ -22,11 +22,12 @@
             <p class="empty">No lines{{ array_filter($f) ? ' match these filters' : ' yet' }}.</p>
         @else
             <div class="table-scroll"><table>
-                <thead><tr><th>Number</th><th>Status</th><th>Plan</th><th>At the carrier</th><th>Billing code</th><th>Paid through</th><th>Attention</th></tr></thead>
+                <thead><tr><th>Number</th><th>Customer</th><th>Status</th><th>Plan</th><th>At the carrier</th><th>Billing code</th><th>Paid through</th><th>Attention</th></tr></thead>
                 <tbody>
                 @foreach ($lines as $l)
                     <tr>
                         <td><a href="{{ route('staff.lines.show', $l) }}"><b>{{ $l->number() }}</b></a><span class="sub code">{{ $l->iccid }}</span>@if ($l->label)<span class="sub">{{ $l->label }}</span>@endif</td>
+                        <td>@if ($l->customer)<a href="{{ route('staff.customers.show', $l->customer) }}">{{ $l->customer->name() }}</a><span class="sub code">{{ $l->customer->account_number }}</span>@else – @endif</td>
                         <td><x-status :value="$l->status" /></td>
                         <td>{{ $l->plan->name }}</td>
                         <td><span class="code">{{ $l->carrierPlan?->code ?? '–' }}</span><span class="sub">{{ $l->carrier->name }}</span></td>

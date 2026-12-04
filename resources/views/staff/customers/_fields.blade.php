@@ -1,0 +1,29 @@
+@php
+    $F = \App\Customers\CustomerForm::class;
+    $mark = fn ($setting) => $F::ask($setting) === 'required' ? '' : ' (optional)';
+@endphp
+<div class="form-grid">
+    <div class="field"><label for="first_name">First name</label><input id="first_name" type="text" name="first_name" value="{{ old('first_name', $customer->first_name) }}" maxlength="60" required autocomplete="off">@error('first_name')<div class="err">{{ $message }}</div>@enderror</div>
+    <div class="field"><label for="last_name">Last name</label><input id="last_name" type="text" name="last_name" value="{{ old('last_name', $customer->last_name) }}" maxlength="60" required autocomplete="off">@error('last_name')<div class="err">{{ $message }}</div>@enderror</div>
+    @if ($F::ask('phone') !== 'off')
+        <div class="field"><label for="phone">Contact phone{{ $mark('phone') }}</label><input id="phone" type="text" inputmode="tel" name="phone" value="{{ old('phone', $customer->phone) }}" maxlength="14" @required($F::ask('phone') === 'required')>@error('phone')<div class="err">{{ $message }}</div>@enderror</div>
+    @endif
+    @if ($F::ask('email') !== 'off')
+        <div class="field"><label for="email">Email{{ $mark('email') }}</label><input id="email" type="email" name="email" value="{{ old('email', $customer->email) }}" maxlength="150" @required($F::ask('email') === 'required')>@error('email')<div class="err">{{ $message }}</div>@enderror</div>
+    @endif
+</div>
+@if ($F::ask('address') !== 'off')
+    <div class="block-label" style="margin-top:16px">Service address{{ $mark('address') }}</div>
+    <div class="form-grid">
+        <div class="field span2"><label for="address1">Street</label><input id="address1" type="text" name="address1" value="{{ old('address1', $customer->address1) }}" maxlength="100" @required($F::ask('address') === 'required')>@error('address1')<div class="err">{{ $message }}</div>@enderror</div>
+        <div class="field"><label for="address2">Apt, suite (optional)</label><input id="address2" type="text" name="address2" value="{{ old('address2', $customer->address2) }}" maxlength="100"></div>
+        <div class="field"><label for="city">City</label><input id="city" type="text" name="city" value="{{ old('city', $customer->city) }}" maxlength="60" @required($F::ask('address') === 'required')>@error('city')<div class="err">{{ $message }}</div>@enderror</div>
+        <div class="field"><label for="state">State</label><select id="state" name="state" @required($F::ask('address') === 'required')><option value=""></option>@foreach ($F::STATES as $st)<option value="{{ $st }}" @selected(old('state', $customer->state) === $st)>{{ $st }}</option>@endforeach</select>@error('state')<div class="err">{{ $message }}</div>@enderror</div>
+        <div class="field"><label for="zip">ZIP code</label><input id="zip" type="text" inputmode="numeric" name="zip" value="{{ old('zip', $customer->zip) }}" maxlength="5" @required($F::ask('address') === 'required')>@error('zip')<div class="err">{{ $message }}</div>@enderror</div>
+    </div>
+@endif
+@if (! $customer->exists && $F::customerChoosesPin())
+    <div class="form-grid" style="margin-top:16px">
+        <div class="field"><label for="pin">Account PIN ({{ (int) \App\Support\Settings::get('activation.pin_length') }} digits)</label><input id="pin" type="password" inputmode="numeric" name="pin" maxlength="8" required autocomplete="new-password"><div class="hint">Protects port-outs and support calls. Not one digit repeated or a run like 1234.</div>@error('pin')<div class="err">{{ $message }}</div>@enderror</div>
+    </div>
+@endif

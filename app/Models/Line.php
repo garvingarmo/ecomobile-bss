@@ -11,12 +11,17 @@ class Line extends Model
 {
     public const STATUSES = ['activating', 'active', 'suspended', 'deactivated', 'failed'];
 
-    protected $fillable = ['carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid',
+    protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid',
         'zip', 'status', 'hotlined', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
 
     protected function casts(): array
     {
         return ['hotlined' => 'boolean', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime'];
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function carrier(): BelongsTo

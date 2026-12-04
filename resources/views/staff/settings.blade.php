@@ -34,7 +34,7 @@
                     <div class="setting">
                         <div class="setting-text">
                             <label for="{{ $field }}">{{ $label }}</label>
-                            <div class="hint">{{ $help }} Default {{ match ($type) { 'choice' => $def[7][$default] ?? $default, 'money' => Fmt::money($default), default => $default } }}{{ $type === 'int' ? ", from {$min} to {$max}" : '' }}.</div>
+                            <div class="hint">{{ $help }} Default {{ match ($type) { 'choice' => $def[7][$default] ?? $default, 'money' => Fmt::money($default), 'bool' => ($default ? 'on' : 'off'), default => $default } }}{{ $type === 'int' ? ", from {$min} to {$max}" : '' }}.</div>
                         </div>
                         <div class="setting-input">
                             @if ($type === 'choice')

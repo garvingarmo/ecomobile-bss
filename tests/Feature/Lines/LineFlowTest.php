@@ -8,6 +8,7 @@ use App\Models\Carrier;
 use App\Models\CarrierBillingCode;
 use App\Models\CarrierFunction;
 use App\Models\CarrierPlan;
+use App\Models\Customer;
 use App\Models\Line;
 use App\Models\Plan;
 use App\Plans\PlanService;
@@ -38,7 +39,13 @@ class LineFlowTest extends StaffTestCase
 
     private function line(): Line
     {
-        return app(LineService::class)->activate($this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test', 'Test line');
+        return app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test', 'Test line');
+    }
+
+    private function customer(): Customer
+    {
+        return Customer::firstOrCreate(['first_name' => 'Test', 'last_name' => 'Holder'],
+            ['address1' => '1 Main St', 'city' => 'Miami', 'state' => 'FL', 'zip' => '33101', 'pin' => '4821', 'created_by' => 'test']);
     }
 
     private function code(string $code): int
@@ -85,10 +92,12 @@ class LineFlowTest extends StaffTestCase
     public function test_staff_activates_a_line_on_the_plans_carrier_plan_and_billing_code(): void
     {
         $this->staff('admin');
-        $this->post('/lines', ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901 2600 0000 0001 236',
+        $c = $this->customer();
+        $this->post("/customers/{$c->id}/lines", ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901 2600 0000 0001 236',
             'zip' => '33101', 'label' => 'Test line'])->assertRedirect();
 
         $line = Line::sole();
+        $this->assertSame($c->id, $line->customer_id);
         $this->assertSame(['active', '511', 'G01POOL500', 'G01POOL500', false], [$line->status, $line->carrierPlan->code,
             $line->billingCode->code, $line->homeBillingCode->code, $line->hotlined]);
         $this->assertNotNull($line->msisdn);
