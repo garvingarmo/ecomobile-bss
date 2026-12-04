@@ -35,7 +35,8 @@ class BillingCodesLoad extends Command
         foreach ($json['codes'] as $c) {
             $code = strtoupper(trim((string) ($c['code'] ?? '')));
             $cost = $c['monthly_cost'] ?? null;
-            if (! preg_match('/^[A-Z0-9_-]{1,40}$/', $code) || empty($c['name']) || ! is_numeric($cost) || $cost < 0) {
+            $badMode = collect(['talk', 'text', 'data'])->first(fn ($k) => isset($c[$k]) && ! array_key_exists($c[$k], CarrierBillingCode::MODES));
+            if (! preg_match('/^[A-Z0-9_-]{1,40}$/', $code) || empty($c['name']) || ! is_numeric($cost) || $cost < 0 || $badMode !== null) {
                 $bad++;
                 $this->error('Refused: '.json_encode($c));
 
@@ -71,13 +72,16 @@ class BillingCodesLoad extends Command
     {
         $micros = fn ($d) => $d === null || $d === '' ? null : (int) round(((float) $d) * 1_000_000);
 
+        $int = fn ($k) => isset($c[$k]) && $c[$k] !== '' ? (int) $c[$k] : null;
+        $mode = fn ($k) => isset($c[$k]) && array_key_exists($c[$k], CarrierBillingCode::MODES) ? $c[$k] : null;
+
         return [
             'pooled' => (bool) ($c['pooled'] ?? false),
-            'unit' => $c['unit'] ?? null,
-            'included_units' => isset($c['included_units']) ? (int) $c['included_units'] : null,
-            'unlimited_talk' => (bool) ($c['unlimited_talk'] ?? false),
-            'unlimited_text' => (bool) ($c['unlimited_text'] ?? false),
-            'overage_micros' => $micros($c['overage'] ?? null),
+            'talk_mode' => $mode('talk'), 'talk_included' => $int('talk_included'),
+            'text_mode' => $mode('text'), 'text_included' => $int('text_included'),
+            'data_mode' => $mode('data'), 'data_included' => $int('data_included'),
+            'shared_units' => $int('shared_units'),
+            'shared_overage_micros' => $micros($c['shared_overage'] ?? null),
             'rate_minute_micros' => $micros($c['rate_minute'] ?? null),
             'rate_text_micros' => $micros($c['rate_text'] ?? null),
             'rate_mb_micros' => $micros($c['rate_mb'] ?? null),

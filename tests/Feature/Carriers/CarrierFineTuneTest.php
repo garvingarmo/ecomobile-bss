@@ -22,28 +22,41 @@ class CarrierFineTuneTest extends StaffTestCase
     public function test_billing_code_rules_are_data_and_estimate_a_line(): void
     {
         $g01 = CarrierBillingCode::where('code', 'G01POOL500')->sole();
-        $this->assertSame([true, 'units', 500, 5000], [$g01->pooled, $g01->unit, $g01->included_units, $g01->overage_micros]);
+        $this->assertSame([true, 'shared', 'unlimited', 'shared', 500, 5000], [$g01->pooled, $g01->talk_mode, $g01->text_mode, $g01->data_mode, $g01->shared_units, $g01->shared_overage_micros]);
         $this->assertSame(300, $g01->estimate(126, 385, 0)['cents']);
         $this->assertSame(325, $g01->estimate(500, 0, 50)['cents']);                    // 50 units over × $0.005 = $0.25
+        $this->assertSame('Pooled · voice + data 500 units, then $0.005 · text unlimited', $g01->summary());
 
         $m01 = CarrierBillingCode::where('code', 'M01CASUAL')->sole();
         $this->assertSame(319, $m01->estimate(126, 385, 0)['cents']);                    // $0.90 + 126 × $0.009 + 385 × $0.003
+        $m05 = CarrierBillingCode::where('code', 'M05825POOL')->sole();
+        $this->assertSame(['unlimited', 'unlimited', 'included', 2048, 10000], [$m05->talk_mode, $m05->text_mode, $m05->data_mode, $m05->data_included, $m05->rate_mb_micros]);
+        $this->assertSame(925, $m05->estimate(3000, 3000, 2148)['cents']);               // $8.25 + 100 MB over × $0.01
         $m03 = CarrierBillingCode::where('code', 'M03POOLVDU')->sole();
-        $this->assertSame([800, 4, 2650], [$m03->min_arpu_cents, count($m03->tiers), $m03->tiers[3]['mrc_cents']]);
+        $this->assertSame([800, null, 650], [$m03->min_arpu_cents, $m03->tiers, $m03->shared_units]);   // one code per tier
 
         $this->staff('csr');
         $this->get("/carriers/pwg/billing-codes/{$g01->id}?minutes=500&texts=0&mb=50")->assertOk()
-            ->assertSee('Pooled: lines on this code share the allowance')->assertSee('500 units per line, pooled')->assertSee('$3.25 a month');
-        $this->get("/carriers/pwg/billing-codes/{$m03->id}")->assertSee('Tiers (EcoMobile chooses)')->assertSee('$26.50')->assertSee('$8.00 average');
+            ->assertSee('Pooled: lines on this code share the allowance')->assertSee('500 units (minutes + MB), then $0.005 a unit')
+            ->assertSee('Shared allowance')->assertSee('$3.25 a month');
+        $this->get("/carriers/pwg/billing-codes/{$m05->id}")->assertSee('2 GB, then $0.01 an MB')->assertSee('Included amount');
     }
 
-    public function test_admin_edits_rule_fields(): void
+    public function test_admin_edits_rules_per_service(): void
     {
         $code = CarrierBillingCode::where('code', 'M04SUSPEND')->sole();
         $this->staff('admin');
-        $this->post("/carriers/pwg/billing-codes/{$code->id}", ['code' => 'M04SUSPEND', 'name' => 'Option 4', 'status' => 'live', 'unit' => '',
-            'rate_minute' => '0.02', 'rate_text' => '0.005', 'rate_mb' => '0.03', 'rules' => 'standby'])->assertRedirect();
-        $this->assertSame([20000, 5000, 30000, false], [$code->fresh()->rate_minute_micros, $code->fresh()->rate_text_micros, $code->fresh()->rate_mb_micros, $code->fresh()->pooled]);
+        $base = ['code' => 'M04SUSPEND', 'name' => 'Option 4', 'status' => 'live', 'rules' => 'standby'];
+        $this->post("/carriers/pwg/billing-codes/{$code->id}", $base + ['talk_mode' => 'per_use', 'text_mode' => 'included', 'text_included' => '100',
+            'data_mode' => 'none', 'rate_minute' => '0.02', 'rate_text' => '0.005'])->assertRedirect()->assertSessionHasNoErrors();
+        $c = $code->fresh();
+        $this->assertSame(['per_use', 'included', 100, 'none', 20000, 5000, false], [$c->talk_mode, $c->text_mode, $c->text_included, $c->data_mode, $c->rate_minute_micros, $c->rate_text_micros, $c->pooled]);
+        $this->assertSame(120, $c->estimate(10, 200, 5)['cents']);                     // $0.50 + 10 × $0.02 + 100 over × $0.005
+
+        $this->post("/carriers/pwg/billing-codes/{$code->id}", $base + ['talk_mode' => 'shared', 'text_mode' => 'unlimited', 'data_mode' => 'shared'])
+            ->assertSessionHasErrors('shared_units');
+        $this->post("/carriers/pwg/billing-codes/{$code->id}", $base + ['talk_mode' => 'included', 'text_mode' => 'unlimited', 'data_mode' => 'none'])
+            ->assertSessionHasErrors('talk_included');
     }
 
     public function test_contacts_functions_by_area_and_last_call(): void

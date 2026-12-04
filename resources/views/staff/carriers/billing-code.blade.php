@@ -11,25 +11,29 @@
 
     @php
         $C = \App\Models\CarrierBillingCode::class;
-        $perUse = $code->rate_minute_micros !== null || $code->rate_text_micros !== null || $code->rate_mb_micros !== null;
     @endphp
     <x-section title="Rules" :lead="'As data, for cost estimates and the weekly review. '.$carrier->name.'\'s own wording is below.'">
+        <div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table>
+            <thead><tr><th>Service</th><th>How it is charged</th><th>Detail</th></tr></thead>
+            <tbody>
+            @foreach ($C::SERVICES as $k => $s)
+                <tr><td><b>{{ $s['label'] }}</b></td><td>{{ $code->{$k.'_mode'} ? $C::MODES[$code->{$k.'_mode'}] : 'Not set' }}</td><td class="wrap">{{ $code->describe($k) }}</td></tr>
+            @endforeach
+            @if ($code->sharedServices())
+                <tr><td><b>Shared allowance</b></td><td>{{ $code->sharedLabel() }}</td><td class="wrap">{{ $code->describeShared() }}</td></tr>
+            @endif
+            </tbody>
+        </table></div>
         <x-facts cols="2" :items="array_filter([
-            'Kind' => $perUse ? 'Pay per use' : ($code->pooled ? 'Pooled: lines on this code share the allowance' : 'Per line'),
+            'Lines' => $code->pooled ? 'Pooled: lines on this code share the allowance' : 'Per line: each line has its own allowance',
             'Monthly rate' => Fmt::money($code->costOn()).' per line',
-            'Counts' => $code->unit ? $C::UNITS[$code->unit] : null,
-            'Included' => $code->included_units !== null ? number_format($code->included_units).($code->unit === 'mb' ? ' MB' : ' units').($code->pooled ? ' per line, pooled' : ' per line') : null,
-            'Overage' => $code->overage_micros !== null ? $C::rate($code->overage_micros).' per '.($code->unit === 'mb' ? 'MB' : 'unit') : null,
-            'Per minute' => $code->unlimited_talk ? 'Unlimited' : ($code->rate_minute_micros !== null ? $C::rate($code->rate_minute_micros) : null),
-            'Per text' => $code->unlimited_text ? 'Unlimited' : ($code->rate_text_micros !== null ? $C::rate($code->rate_text_micros) : null),
-            'Per MB' => $code->rate_mb_micros !== null ? $C::rate($code->rate_mb_micros) : null,
-            'Minimum ARPU' => $code->min_arpu_cents !== null ? Fmt::money($code->min_arpu_cents).' average across lines on this code' : null,
-        ], fn ($v) => $v !== null)" />
+            'Minimum ARPU' => $code->min_arpu_cents !== null ? Fmt::money($code->min_arpu_cents).' average across lines' : null,
+        ], fn ($v) => $v !== null)" style="margin-top:16px" />
         @if ($code->tiers)
             <div class="block-label" style="margin-top:16px">Tiers (EcoMobile chooses)</div>
             <div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table>
-                <thead><tr><th class="num">Units</th><th class="num">Per month</th><th class="num">Overage</th></tr></thead>
-                <tbody>@foreach ($code->tiers as $t)<tr><td class="num">{{ number_format($t['units']) }}{{ $code->unit === 'mb' ? ' MB' : '' }}</td><td class="num">{{ Fmt::money($t['mrc_cents']) }}</td><td class="num">{{ $C::rate($t['overage_micros'] ?? null) }}</td></tr>@endforeach</tbody>
+                <thead><tr><th class="num">{{ $code->tiersOn() === 'shared' ? 'Shared units' : 'Data' }}</th><th class="num">Per month</th><th class="num">Overage</th></tr></thead>
+                <tbody>@foreach ($code->tiers as $t)<tr><td class="num">{{ $code->tiersOn() === 'shared' ? number_format($t['units']) : Fmt::data($t['units']) }}</td><td class="num">{{ Fmt::money($t['mrc_cents']) }}</td><td class="num">{{ $C::rate($t['overage_micros'] ?? null) }}</td></tr>@endforeach</tbody>
             </table></div>
         @endif
         @if ($code->rules)<p class="hint" style="margin-top:14px;white-space:pre-line">{{ $carrier->name }}: {{ $code->rules }}</p>@endif
@@ -86,14 +90,27 @@
                     <div class="field"><label>Code</label><input type="text" name="code" value="{{ old('code', $code->code) }}" maxlength="40"></div>
                     <div class="field"><label>Name</label><input type="text" name="name" value="{{ old('name', $code->name) }}" maxlength="100"></div>
                     <div class="field"><label>Status</label><select name="status">@foreach ($C::STATUSES as $s)<option value="{{ $s }}" @selected($code->status === $s)>{{ ucfirst($s) }}</option>@endforeach</select></div>
-                    <div class="field"><label>Counts</label><select name="unit"><option value="">Nothing (pay per use)</option>@foreach ($C::UNITS as $k => $l)<option value="{{ $k }}" @selected($code->unit === $k)>{{ $l }}</option>@endforeach</select></div>
-                    <div class="field"><label>Included per line</label><input type="text" inputmode="numeric" name="included_units" value="{{ old('included_units', $code->included_units) }}"></div>
-                    <div class="field"><label>Overage ($ per unit)</label><input type="text" inputmode="decimal" name="overage" value="{{ old('overage', $r($code->overage_micros)) }}"></div>
-                    <div class="field"><label>Per minute ($)</label><input type="text" inputmode="decimal" name="rate_minute" value="{{ old('rate_minute', $r($code->rate_minute_micros)) }}"></div>
-                    <div class="field"><label>Per text ($)</label><input type="text" inputmode="decimal" name="rate_text" value="{{ old('rate_text', $r($code->rate_text_micros)) }}"></div>
-                    <div class="field"><label>Per MB ($)</label><input type="text" inputmode="decimal" name="rate_mb" value="{{ old('rate_mb', $r($code->rate_mb_micros)) }}"></div>
+                </div>
+                <div class="block-label" style="margin-top:16px">Voice, text and data</div>
+                <p class="hint" style="margin:0 0 10px">Included amount: what a line gets before the rate applies. Pay per use: the rate from the first minute, text or MB. Shared allowance: counted together with the other shared services (e.g. MB + minutes as units).</p>
+                <div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table>
+                    <thead><tr><th>Service</th><th>How it is charged</th><th>Included</th><th>Rate ($ each)</th></tr></thead>
+                    <tbody>
+                    @foreach ($C::SERVICES as $k => $sv)
+                        <tr>
+                            <td><b>{{ $sv['label'] }}</b></td>
+                            <td><select name="{{ $k }}_mode" aria-label="{{ $sv['label'] }}: how it is charged"><option value="">Not set</option>@foreach ($C::MODES as $m => $l)<option value="{{ $m }}" @selected(old($k.'_mode', $code->{$k.'_mode'}) === $m)>{{ $l }}</option>@endforeach</select></td>
+                            <td><input type="text" inputmode="numeric" name="{{ $k }}_included" value="{{ old($k.'_included', $code->{$k.'_included'}) }}" placeholder="{{ $sv['many'] }}" aria-label="{{ $sv['label'] }} included ({{ $sv['many'] }})" style="min-width:90px"></td>
+                            <td><input type="text" inputmode="decimal" name="rate_{{ ['talk' => 'minute', 'text' => 'text', 'data' => 'mb'][$k] }}" value="{{ old('rate_'.['talk' => 'minute', 'text' => 'text', 'data' => 'mb'][$k], $r($code->{$sv['rate']})) }}" placeholder="per {{ $sv['one'] }}" aria-label="{{ $sv['label'] }} rate per {{ $sv['one'] }}" style="min-width:90px"></td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table></div>
+                <div class="form-grid" style="margin-top:16px">
+                    <div class="field"><label>Shared allowance (units per line)</label><input type="text" inputmode="numeric" name="shared_units" value="{{ old('shared_units', $code->shared_units) }}"><span class="hint">For services set to Shared allowance</span></div>
+                    <div class="field"><label>Shared overage ($ per unit)</label><input type="text" inputmode="decimal" name="shared_overage" value="{{ old('shared_overage', $r($code->shared_overage_micros)) }}"></div>
                     <div class="field"><label>Minimum ARPU ($)</label><input type="text" inputmode="decimal" name="min_arpu" value="{{ old('min_arpu', $code->min_arpu_cents === null ? '' : number_format($code->min_arpu_cents / 100, 2, '.', '')) }}"></div>
-                    <div class="field wide checks">@foreach (['pooled' => 'Pooled', 'unlimited_talk' => 'Unlimited talk', 'unlimited_text' => 'Unlimited text'] as $k => $l)<label><input type="checkbox" name="{{ $k }}" value="1" @checked($code->$k)> {{ $l }}</label>@endforeach</div>
+                    <div class="field wide checks"><label><input type="checkbox" name="pooled" value="1" @checked(old('pooled', $code->pooled))> Pooled: the lines on this code share their allowances</label></div>
                     <div class="field wide"><label>Rules in {{ $carrier->name }}'s words</label><textarea name="rules" rows="3">{{ old('rules', $code->rules) }}</textarea></div>
                 </div>
                 <div class="form-foot"><button class="btn" type="submit">Save</button></div>

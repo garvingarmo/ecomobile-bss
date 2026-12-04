@@ -41,17 +41,27 @@ class BillingCodeController
             'status' => ['required', Rule::in(CarrierBillingCode::STATUSES)],
             'rules' => ['nullable', 'string', 'max:5000'],
             'monthly' => [$code ? 'nullable' : 'required', 'numeric', 'min:0', 'max:100000'],
-            'unit' => ['nullable', Rule::in(array_keys(CarrierBillingCode::UNITS))],
-            'included_units' => ['nullable', 'integer', 'min:0', 'max:100000000'],
-            'overage' => ['nullable', 'numeric', 'min:0', 'max:100'], 'rate_minute' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'talk_mode' => ['nullable', Rule::in(array_keys(CarrierBillingCode::MODES))],
+            'text_mode' => ['nullable', Rule::in(array_keys(CarrierBillingCode::MODES))],
+            'data_mode' => ['nullable', Rule::in(array_keys(CarrierBillingCode::MODES))],
+            'talk_included' => ['nullable', 'required_if:talk_mode,included', 'integer', 'min:0', 'max:100000000'],
+            'text_included' => ['nullable', 'required_if:text_mode,included', 'integer', 'min:0', 'max:100000000'],
+            'data_included' => ['nullable', 'required_if:data_mode,included', 'integer', 'min:0', 'max:100000000'],
+            'shared_units' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'shared_overage' => ['nullable', 'numeric', 'min:0', 'max:100'], 'rate_minute' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'rate_text' => ['nullable', 'numeric', 'min:0', 'max:100'], 'rate_mb' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'min_arpu' => ['nullable', 'numeric', 'min:0', 'max:1000'],
         ]);
         $micros = fn ($k) => $request->filled($k) ? (int) round(((float) $request->input($k)) * 1_000_000) : null;
-        $ruleFields = $request->has('unit') ? [
-            'pooled' => $request->boolean('pooled'), 'unit' => $data['unit'] ?? null, 'included_units' => $data['included_units'] ?? null,
-            'unlimited_talk' => $request->boolean('unlimited_talk'), 'unlimited_text' => $request->boolean('unlimited_text'),
-            'overage_micros' => $micros('overage'), 'rate_minute_micros' => $micros('rate_minute'), 'rate_text_micros' => $micros('rate_text'),
+        if (in_array('shared', [$data['talk_mode'] ?? null, $data['text_mode'] ?? null, $data['data_mode'] ?? null], true) && ! isset($data['shared_units'])) {
+            return back()->withInput()->withErrors(['shared_units' => 'Enter the shared allowance: a service is set to use it.']);
+        }
+        $ruleFields = $request->has('talk_mode') ? [
+            'pooled' => $request->boolean('pooled'),
+            'talk_mode' => $data['talk_mode'] ?? null, 'talk_included' => $data['talk_included'] ?? null,
+            'text_mode' => $data['text_mode'] ?? null, 'text_included' => $data['text_included'] ?? null,
+            'data_mode' => $data['data_mode'] ?? null, 'data_included' => $data['data_included'] ?? null,
+            'shared_units' => $data['shared_units'] ?? null, 'shared_overage_micros' => $micros('shared_overage'), 'rate_minute_micros' => $micros('rate_minute'), 'rate_text_micros' => $micros('rate_text'),
             'rate_mb_micros' => $micros('rate_mb'), 'min_arpu_cents' => $request->filled('min_arpu') ? (int) round(((float) $data['min_arpu']) * 100) : null,
         ] : [];
         if ($code && $data['status'] === 'retired' && ($used = $code->plans()->where('status', '!=', 'retired')->pluck('code')->all())) {
