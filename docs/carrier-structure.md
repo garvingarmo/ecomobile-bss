@@ -287,4 +287,9 @@ its billing code when, from the line's usage, another code would cost less.
   (`ChangeBillingCode`, confirmed), then buys the plan and removes the hotline. Refusal: urgent alert + retry. Daily
   check: M04SUSPEND lines not suspended or with CDR usage → alert and move back. No BSS moves to M04SUSPEND while top-ups
   still go through Telgoo5.
+- **Code change with a plan change** (owner, Dec 4 2026: a code change that comes with a plan change may not be limited
+  to once a week; a code-only change is). PWG's API document (Oct 2023) sends `BillingCode` only on Activate, Reconnect,
+  Port-in and ChangeBillingCode, not on Purchase Plan or Change Plan. To ask PWG: can Purchase Plan / Change Plan carry
+  `BillingCode` now, and is a code change made together with a plan change exempt from the once-a-week limit? If yes,
+  the top-up restores the plan and the home code in one call (the safest flow for decision 32).
 
