@@ -10,6 +10,8 @@
             <input id="code" type="text" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required autofocus>
             @error('code')<div class="err">{{ $message }}</div>@enderror
         </div>
+            <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" name="remember" value="1" checked> Remember this computer for {{ \App\Staff\TrustedDevices::days() }} days</label>
+            <div class="hint" style="margin-top:-8px">Only on your own computer: the password is still needed, the code is not.</div>
         <button class="btn" type="submit">Sign in</button>
     </form>
     <p class="small muted" style="margin-top:18px"><a href="{{ route('staff.login') }}">Start again</a></p>
