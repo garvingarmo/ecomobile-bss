@@ -34,7 +34,7 @@ return new class extends Migration
             $table->string('set_by', 150);
             $table->string('note', 255)->nullable();
             $table->timestamp('created_at')->useCurrent();
-            $table->index(['carrier_billing_code_id', 'effective_from']);
+            $table->index(['carrier_billing_code_id', 'effective_from'], 'billing_code_costs_code_from_idx');
         });
     }
 
