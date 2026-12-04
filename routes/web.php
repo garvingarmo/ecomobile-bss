@@ -6,8 +6,11 @@ use App\Http\Controllers\Staff\CarrierController;
 use App\Http\Controllers\Staff\CarrierPlanController;
 use App\Http\Controllers\Staff\HomeController;
 use App\Http\Controllers\Staff\InventoryController;
+use App\Http\Controllers\Staff\PlanController;
 use App\Http\Controllers\Staff\QueueController;
+use App\Http\Controllers\Staff\ServiceAreaController;
 use App\Http\Controllers\Staff\SettingsController;
+use App\Http\Controllers\Staff\TaxRuleController;
 use App\Http\Controllers\Staff\SimController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +67,10 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/carriers/{carrier:code}', [CarrierController::class, 'show'])->name('staff.carriers.show');
         Route::get('/carriers/{carrier:code}/plans', [CarrierPlanController::class, 'index'])->name('staff.carriers.plans');
         Route::get('/queue', [QueueController::class, 'index'])->name('staff.queue');
+        Route::get('/plans', [PlanController::class, 'index'])->name('staff.plans');
+        Route::get('/plans/{plan:code}', [PlanController::class, 'show'])->where('plan', '(?!new$)[A-Za-z0-9-]+')->name('staff.plans.show');
+        Route::get('/tax-rules', [TaxRuleController::class, 'index'])->name('staff.tax-rules');
+        Route::get('/service-area', [ServiceAreaController::class, 'index'])->name('staff.service-area');
         Route::get('/queue/{carrierRequest:uuid}', [QueueController::class, 'show'])->name('staff.queue.show');
     });
     Route::middleware('staff.role:admin')->group(function () {
@@ -78,6 +85,23 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/carriers/{carrier:code}/features', [CarrierPlanController::class, 'feature'])->name('staff.carriers.features.create');
         Route::post('/carriers/{carrier:code}/features/{feature}', [CarrierPlanController::class, 'feature'])->whereNumber('feature')->name('staff.carriers.features.update');
         Route::post('/queue/{carrierRequest:uuid}', [QueueController::class, 'act'])->name('staff.queue.act');
+
+        // Plans (docs/plan-structure.md)
+        Route::get('/plans/new', [PlanController::class, 'form'])->name('staff.plans.new');
+        Route::post('/plans', [PlanController::class, 'store'])->name('staff.plans.store');
+        Route::get('/plans/{plan:code}/edit', [PlanController::class, 'form'])->name('staff.plans.edit');
+        Route::post('/plans/{plan:code}', [PlanController::class, 'update'])->name('staff.plans.update');
+        Route::post('/plans/{plan:code}/price', [PlanController::class, 'price'])->name('staff.plans.price');
+        Route::post('/plans/{plan:code}/state-price', [PlanController::class, 'statePrice'])->name('staff.plans.state-price');
+        Route::post('/plans/{plan:code}/discounts', [PlanController::class, 'discounts'])->name('staff.plans.discounts');
+        Route::post('/plans/{plan:code}/mappings', [PlanController::class, 'mapping'])->name('staff.plans.mapping');
+        Route::post('/plans/{plan:code}/mappings/{mapping}/end', [PlanController::class, 'endMapping'])->whereNumber('mapping')->name('staff.plans.mapping.end');
+        Route::post('/plans/{plan:code}/status', [PlanController::class, 'status'])->name('staff.plans.status');
+        Route::post('/plans/{plan:code}/clone', [PlanController::class, 'clone'])->name('staff.plans.clone');
+        Route::post('/tax-rules', [TaxRuleController::class, 'save'])->name('staff.tax-rules.create');
+        Route::post('/tax-rules/{rule}', [TaxRuleController::class, 'save'])->whereNumber('rule')->name('staff.tax-rules.update');
+        Route::post('/tax-rules/{rule}/toggle', [TaxRuleController::class, 'toggle'])->whereNumber('rule')->name('staff.tax-rules.toggle');
+        Route::post('/service-area/{zip}/toggle', [ServiceAreaController::class, 'toggle'])->where('zip', '\d{5}')->name('staff.service-area.toggle');
 
         // Back-office settings (admin): one page per group.
         Route::get('/settings/{group}', [SettingsController::class, 'show'])->name('staff.settings');

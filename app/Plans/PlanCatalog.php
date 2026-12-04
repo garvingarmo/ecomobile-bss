@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Plans;
+
+use App\Models\Carrier;
+use App\Models\Plan;
+use App\Models\ServiceZip;
+use App\Support\Settings;
+use Illuminate\Support\Collection;
+
+/**
+ * What a channel may sell (the BSS is the source of plans; the portal reads them here). Owner's rules (Dec 3 2026):
+ * physical SIM → only plans mapped to the SIM's carrier; eSIM → plans with an eSIM route on the network.
+ * Answers use neutral words: never a carrier name.
+ */
+class PlanCatalog
+{
+    public function __construct(private readonly PlanPricing $pricing) {}
+
+    /**
+     * @param  array{channel?: string, state?: string, zip?: string, network?: string, sim?: string, carrier?: string, group?: string}  $f
+     * @return array{plans?: list<array>, error?: string}
+     */
+    public function available(array $f): array
+    {
+        $state = isset($f['state']) ? strtoupper($f['state']) : null;
+        if (! empty($f['zip'])) {
+            $zip = ServiceZip::find($f['zip']);
+            if ($zip === null || ! $zip->active) {
+                return ['error' => 'outside_service_area'];
+            }
+            $state = $zip->state;
+        }
+
+        $carrierId = ! empty($f['carrier']) ? Carrier::where('code', $f['carrier'])->value('id') : null;
+        if (! empty($f['carrier']) && $carrierId === null) {
+            return ['error' => 'unknown_sim_source'];
+        }
+
+        $plans = Plan::where('status', 'active')->orderBy('display_order')->orderBy('name')->get()
+            ->filter(function (Plan $p) use ($f, $state, $carrierId) {
+                if (! empty($f['channel']) && ! in_array($f['channel'], $p->channels ?? [], true)) {
+                    return false;
+                }
+                if (! empty($f['group']) && $p->group !== $f['group']) {
+                    return false;
+                }
+                if (! empty($f['network']) && ! in_array($f['network'], $p->networks ?? [], true)) {
+                    return false;
+                }
+                if ($state !== null && ! $p->soldIn($state)) {
+                    return false;
+                }
+                $sim = $f['sim'] ?? null;
+                if ($sim === 'esim' && ! $p->esim_allowed) {
+                    return false;
+                }
+                if ($sim === 'physical' && (! $p->physical_allowed || $p->byod_only)) {
+                    return false;
+                }
+
+                $mappings = $p->activeMappings();
+                if ($mappings->isEmpty()) {
+                    return false;
+                }
+                if ($carrierId !== null && ! $mappings->contains('carrier_id', $carrierId)) {
+                    return false;   // physical SIM: only its carrier's plans
+                }
+                if ($sim === 'esim' && ! $mappings->contains('esim_route', true)) {
+                    return false;   // eSIM: the plan decides the carrier
+                }
+
+                return $this->pricing->current($p, $state) !== null;
+            });
+
+        return ['plans' => $plans->map(fn (Plan $p) => $this->present($p, $state))->values()->all()];
+    }
+
+    public function present(Plan $p, ?string $state = null): array
+    {
+        $price = $this->pricing->current($p, $state);
+
+        return [
+            'code' => $p->code,
+            'name' => $p->name,
+            'badge' => $p->badge,
+            'description' => $p->description,
+            'group' => $p->group,
+            'plan_type' => $p->plan_type,
+            'account_type' => $p->account_type,
+            'max_lines' => $p->max_lines,
+            'display_order' => $p->display_order,
+            'in_activation_wizard' => $p->in_activation_wizard,
+            'sim' => ['esim' => $p->esim_allowed, 'physical' => $p->physical_allowed, 'byod_only' => $p->byod_only],
+            'allowances' => [
+                'talk' => $p->unlimited_talk ? 'unlimited' : $p->talk_minutes,
+                'text' => $p->unlimited_text ? 'unlimited' : $p->texts,
+                'data_mb' => $p->unlimited_data ? 'unlimited' : $p->data_mb,
+                'high_speed_mb' => $p->high_speed_mb,
+                'after_high_speed' => $p->after_high_speed,
+                'hotspot_mb' => $p->hotspot_mb,
+                'international' => $p->international,
+                'roaming' => $p->roaming,
+            ],
+            'cycle' => $p->cycle_type === 'month' ? 'calendar_month' : $p->cycle_days.'_days',
+            'price_cents' => $price ? array_diff_key($price, ['source' => 1]) : null,
+            'tax' => $p->tax_mode ?? Settings::get('plans.tax_display'),
+            'autopay_allowed' => $p->autopay_allowed,
+            'autopay_discount_cents' => ['card' => $p->autopay_discount_card_cents, 'bank' => $p->autopay_discount_bank_cents],
+            'advance' => ['months_max' => $p->advance_months_max, 'discount_pct' => $p->advance_discount_pct],
+            'line_discounts_cents' => $p->lineDiscounts->pluck('discount_cents', 'line_count'),
+        ];
+    }
+}

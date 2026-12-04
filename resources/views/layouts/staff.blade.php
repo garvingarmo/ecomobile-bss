@@ -31,6 +31,7 @@
         @if ($u->hasRole('csr'))<a href="{{ route('staff.sims.codes') }}" @class(['on' => request()->routeIs('staff.sims.codes*')])>SIM codes</a>@endif
         @if ($u->hasRole('csr', 'inventory'))<a href="{{ route('staff.inventory') }}" @class(['on' => request()->routeIs('staff.inventory*')])>Inventory</a>@endif
         @if ($u->hasRole('csr'))<a href="{{ route('staff.calls') }}" @class(['on' => request()->routeIs('staff.calls*')])>Call log</a>@endif
+        @if ($u->hasRole('csr'))<a href="{{ route('staff.plans') }}" @class(['on' => request()->routeIs('staff.plans*', 'staff.tax-rules*', 'staff.service-area*')])>Plans</a>@endif
         @if ($u->hasRole('csr'))<a href="{{ route('staff.carriers') }}" @class(['on' => request()->routeIs('staff.carriers*')])>Carriers</a>@endif
         @if ($u->hasRole('csr'))<a href="{{ route('staff.queue') }}" @class(['on' => request()->routeIs('staff.queue*')])>Queue</a>@endif
         @if ($u->hasRole('admin'))<a href="{{ route('staff.settings', 'security') }}" @class(['on' => request()->routeIs('staff.settings*')])>Settings</a>@endif

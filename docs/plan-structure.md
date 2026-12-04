@@ -161,14 +161,14 @@ actions Retire · Clone · Publish to carrier. Compared with this scope:
 | Internal name / code, name customers see, badge, description, display order, max lines | Yes | — |
 | Plan type (talk-text-data, data only, talk & text, other), service type (prepaid / postpaid) | Kind | Add **service type** |
 | **Groups** (regular, visitor, talk & text, verification), listed apart on websites, sent as `group` in the API | No | **Yes** |
-| "Billed by" a **billing partner** (the partner prices, taxes and bills; plan costs $0 here, only its customers) | No | *(owner)* |
+| "Billed by" a **billing partner** (the partner prices, taxes and bills; plan costs $0 here, only its customers) | No | **No** (owner, Dec 4 2026: no billing partners) |
 | Carrier mapping: carrier, plan code (SOC), **billing code**, our cost, notes; at least one before activation; **Publish to carrier** with status | Mapping, wholesale cost | Add **billing code** and **publish status** |
 | Price never edited: a new price row from now or a chosen date; history | Versions, price history | — |
 | **Activation fee**, **SIM / kit fee**; first-line price, each extra line | Family base + per line | Add the two **fees** |
 | **State prices**: same plan, another price in some states, with dates | No | **Yes** |
 | Allowances incl. **"after high-speed" speed** (e.g. 128 kbps), hotspot, international, **roaming** | Most | Add throttle speed and roaming |
 | Cycle: **number of days or calendar month** | Period | — |
-| Tax: included / added on top; tax lines per plan; global **tax rules** (rate or amount, federal / state, products, dates) | Tax service, tax flags | Manual tax rules as **override / fallback** to the tax service *(owner)* |
+| Tax: included / added on top; tax lines per plan; global **tax rules** (rate or amount, federal / state, products, dates) | Tax service, tax flags | **Yes, as a fallback** (owner, Dec 4 2026): manual tax rules are used when the tax service cannot answer |
 | Sold in **states**; **sales channels** (CSR, dealer, API, website, app, IVR, self-care); **shown in activation wizard**; eSIM / physical / **BYOD only**; **roles that may sell it** | Channels, SIM types | Add states, wizard flag, BYOD-only, roles |
 | Lifecycle: auto-renew allowed, AutoPay allowed, grace days, status during grace (active / suspended), after grace (suspended / deactivated), notifications | Yes (settings) | Add the two **allowed** switches |
 | **Fallback plan**: where a line goes when it cannot renew on this plan | No | **Yes** |

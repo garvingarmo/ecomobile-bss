@@ -43,6 +43,9 @@ class Settings
         if ($def[2] === 'int' && ($value < $def[4] || $value > $def[5])) {
             throw new InvalidArgumentException("{$def[1]}: between {$def[4]} and {$def[5]}.");
         }
+        if ($def[2] === 'choice' && ! array_key_exists($value, $def[7] ?? [])) {
+            throw new InvalidArgumentException("{$def[1]}: not one of the choices.");
+        }
 
         $old = self::get($key);
         if ($old === $value) {
@@ -64,6 +67,7 @@ class Settings
         return match ($type) {
             'int' => (int) $value,
             'bool' => (bool) $value,
+            'choice' => (string) $value,
             default => $value,
         };
     }
