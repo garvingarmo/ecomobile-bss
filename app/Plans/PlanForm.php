@@ -41,6 +41,9 @@ final class PlanForm
             'channels' => ['nullable', 'array'], 'channels.*' => [Rule::in(array_keys(Plan::CHANNELS))],
             'seller_roles' => ['nullable', 'array'], 'seller_roles.*' => [Rule::in(User::ROLES)],
             'grace_days' => ['nullable', 'integer', 'min:0', 'max:60'],
+            'number_retention_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'reactivation_fee' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'reminder_days' => ['nullable', 'integer', 'min:0', 'max:30'],
             'fallback_plan_id' => ['nullable', 'integer', 'exists:plans,id'],
             'max_cycles_per_customer' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'advance_months_max' => ['required', 'integer', 'min:1', 'max:12'],
@@ -56,7 +59,7 @@ final class PlanForm
     {
         $d = $request->only(['code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
             'group', 'display_order', 'max_lines', 'networks', 'talk_minutes', 'texts', 'data_mb', 'high_speed_mb',
-            'after_high_speed', 'hotspot_mb', 'cycle_type', 'cycle_days', 'grace_days',
+            'after_high_speed', 'hotspot_mb', 'cycle_type', 'cycle_days', 'grace_days', 'number_retention_days', 'reminder_days',
             'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'tax_mode',
             'tax_product_code']);
         foreach (['unlimited_talk', 'unlimited_text', 'unlimited_data', 'international', 'roaming', 'in_activation_wizard',
@@ -72,7 +75,8 @@ final class PlanForm
         if ($request->has('data_amount') && ($d['data_mb'] ?? null) === null && ($d['high_speed_mb'] ?? null) !== null) {
             $d['data_mb'] = $d['high_speed_mb'];   // empty total = same as high speed
         }
-        foreach (['talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'hotspot_mb', 'grace_days', 'fallback_plan_id', 'max_cycles_per_customer'] as $n) {
+        $d['reactivation_fee_cents'] = $request->has('reactivation_fee') ? self::centsOrNull($request->input('reactivation_fee')) : ($request->input('reactivation_fee_cents'));
+        foreach (['talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'hotspot_mb', 'grace_days', 'number_retention_days', 'reactivation_fee_cents', 'reminder_days', 'fallback_plan_id', 'max_cycles_per_customer'] as $n) {
             $d[$n] = ($d[$n] ?? '') === '' || $d[$n] === null ? null : (int) $d[$n];
         }
         foreach (['display_order', 'max_lines', 'cycle_days', 'advance_months_max', 'advance_discount_pct'] as $n) {

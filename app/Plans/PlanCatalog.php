@@ -109,6 +109,8 @@ class PlanCatalog
             'autopay_allowed' => $p->autopay_allowed,
             'autopay_discount_cents' => ['card' => $p->autopay_discount_card_cents, 'bank' => $p->autopay_discount_bank_cents],
             'advance' => ['months_max' => $p->advance_months_max, 'discount_pct' => $p->advance_discount_pct],
+            'when_not_renewed' => collect($p->lifecycle())->map(fn ($x) => $x['value'])
+                ->only(['grace_days', 'number_retention_days', 'reactivation_fee_cents', 'reminder_days'])->all(),
             'line_discounts_cents' => $p->lineDiscounts->pluck('discount_cents', 'line_count'),
         ];
     }

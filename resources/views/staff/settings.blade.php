@@ -6,18 +6,9 @@
     </x-head>
 
     @if ($group === 'plans')
-        @php
-            $G = $values['plans.grace_days'];
-            $R = $values['plans.number_retention_days'];
-        @endphp
-        <x-section title="A prepaid line that is not renewed" lead="From these settings. A plan can set its own grace period.">
-            <ol class="timeline">
-                <li><b>Plan expires</b><span>not renewed</span></li>
-                <li><b>{{ $G }} {{ $G === 1 ? 'day' : 'days' }} grace</b><span>line suspended, a top-up brings it back</span></li>
-                <li><b>Deactivated</b><span>after the grace period</span></li>
-                <li><b>{{ $R }} {{ $R === 1 ? 'day' : 'days' }} to reactivate</b><span>same number, fee {{ Fmt::money($values['plans.reactivation_fee_cents']) }}</span></li>
-                <li><b>Number released</b><span>can no longer be reactivated</span></li>
-            </ol>
+        @php($life = collect(['grace_days', 'number_retention_days', 'reactivation_fee_cents', 'reminder_days'])->mapWithKeys(fn ($k) => [$k => ['value' => (int) $values['plans.'.$k], 'own' => false]])->all())
+        <x-section title="A prepaid line that is not renewed" lead="Company defaults for every plan. A plan can set its own under Edit details → More settings.">
+            @include('staff.plans._timeline', ['life' => $life])
         </x-section>
     @endif
 

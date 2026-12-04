@@ -60,13 +60,17 @@
             'Hotspot' => $plan->hotspot_mb !== null ? Fmt::data($plan->hotspot_mb) : 'Not limited',
             'International / roaming' => collect(['International' => $plan->international, 'Roaming' => $plan->roaming])->filter()->keys()->implode(', ') ?: 'No',
             'Auto-renew / AutoPay' => ($plan->auto_renew_allowed ? 'Auto-renew allowed' : 'No auto-renew').' · '.($plan->autopay_allowed ? 'AutoPay allowed' : 'No AutoPay'),
-            'When not renewed' => ($g = $plan->grace_days ?? $S::get('plans.grace_days')).' '.($g === 1 ? 'day' : 'days').' suspended, then deactivated; '.$S::get('plans.number_retention_days').' days to reactivate',
             'Discounts' => 'AutoPay '.Fmt::money($plan->autopay_discount_card_cents).' card, '.Fmt::money($plan->autopay_discount_bank_cents).' bank · up to '.$plan->advance_months_max.' '.($plan->advance_months_max === 1 ? 'month' : 'months').' ahead'.($plan->advance_discount_pct ? ', '.$plan->advance_discount_pct.' % off' : ''),
             'Tax' => ($plan->tax_mode ? ucfirst($plan->tax_mode) : 'Company setting').' · regulatory fee '.($plan->regulatory_fee ? 'yes' : 'no').($plan->tax_product_code ? ' · tax code '.$plan->tax_product_code : ''),
             'Lines per account' => $plan->max_lines,
             'Customer notifications' => $plan->notifications ? 'On' : 'Off',
             'Fallback plan' => $plan->fallback?->name ?? 'None',
         ]" />
+    </x-section>
+
+    @php($life = $plan->lifecycle())
+    <x-section title="When it is not renewed" :lead="collect($life)->contains('own', true) ? 'This plan has its own values (marked), the rest are the company defaults.' : 'Company defaults (Settings → Plans and lifecycle). This plan can set its own under Edit details → More settings.'">
+        @include('staff.plans._timeline', ['life' => $life, 'showOwn' => true])
     </x-section>
 
     <x-section title="Carriers" lead="The carrier plan each order of this plan goes to. A new carrier plan for the same carrier replaces the current one." flush>
