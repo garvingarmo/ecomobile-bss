@@ -1,0 +1,60 @@
+{
+    "_about": "PWG billing codes (cost plans) and wholesale monthly rates, from the owner's screenshot of PWG's portal, Dec 4 2026. Load: php artisan billing-codes:load pwg database/data/pwg-billing-codes.json (dry run; --apply to save). Rules for Options 1-4 from PWG's rate sheet (owner's screenshot, Dec 4 2026); Plans 1-5 (G codes): rate sheet to come.",
+    "default": null,
+    "codes": [
+        {
+            "code": "M01CASUAL",
+            "name": "Option 1",
+            "monthly_cost": "0.90",
+            "rules": "PWG rate sheet (30-day cycle): MRC $0.90. Voice $0.009 per minute, text $0.003, data $0.010 (per MB). Not pooled. No overage. ARPU $8.00."
+        },
+        {
+            "code": "M02UVTXNOP",
+            "name": "Option 2",
+            "monthly_cost": "8.50",
+            "rules": "PWG rate sheet (30-day cycle): MRC $8.50, unlimited voice and text. Data: 1 GB $8.75, 2 GB $16.50, 3 GB $23.00. Not pooled. Overage $0.0095."
+        },
+        {
+            "code": "M03POOLVDU",
+            "name": "Option 3",
+            "monthly_cost": "7.25",
+            "rules": "PWG rate sheet (30-day cycle): pooled voice/data units, unlimited text. 650 units $7.25 (overage $0.012); 1,000 units $10.00 ($0.011); 1,650 units $15.00 ($0.010); 2,950 units $26.50 ($0.009). Minimum ARPU $8.00 across all Option 3 subscribers combined."
+        },
+        {
+            "code": "M04SUSPEND",
+            "name": "Option 4",
+            "monthly_cost": "0.50",
+            "rules": "PWG rate sheet (30-day cycle): MRC $0.50. Voice $0.0175 per minute, text $0.005, data $0.03 (per MB). Not pooled. No overage."
+        },
+        {
+            "code": "G01POOL500",
+            "name": "Plan 1",
+            "monthly_cost": "3.00"
+        },
+        {
+            "code": "G02POOL750",
+            "name": "Plan 2",
+            "monthly_cost": "3.50"
+        },
+        {
+            "code": "G03POOL3000",
+            "name": "Plan 3",
+            "monthly_cost": "10.00"
+        },
+        {
+            "code": "G04POOL5000",
+            "name": "Plan 4",
+            "monthly_cost": "15.50"
+        },
+        {
+            "code": "G05POOL10000",
+            "name": "Plan 5",
+            "monthly_cost": "25.00"
+        },
+        {
+            "code": "M05825POOL",
+            "name": "MRC $8.25",
+            "monthly_cost": "8.25"
+        }
+    ]
+}

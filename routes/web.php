@@ -3,6 +3,7 @@
 use App\Http\Controllers\Staff\AuthController;
 use App\Http\Controllers\Staff\CallController;
 use App\Http\Controllers\Staff\CarrierController;
+use App\Http\Controllers\Staff\BillingCodeController;
 use App\Http\Controllers\Staff\CarrierPlanController;
 use App\Http\Controllers\Staff\HomeController;
 use App\Http\Controllers\Staff\InventoryController;
@@ -66,6 +67,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/carriers', [CarrierController::class, 'index'])->name('staff.carriers');
         Route::get('/carriers/{carrier:code}', [CarrierController::class, 'show'])->name('staff.carriers.show');
         Route::get('/carriers/{carrier:code}/plans', [CarrierPlanController::class, 'index'])->name('staff.carriers.plans');
+        Route::get('/carriers/{carrier:code}/billing-codes', [BillingCodeController::class, 'index'])->name('staff.carriers.billing-codes');
         Route::get('/queue', [QueueController::class, 'index'])->name('staff.queue');
         Route::get('/plans', [PlanController::class, 'index'])->name('staff.plans');
         Route::get('/plans/{plan:code}', [PlanController::class, 'show'])->where('plan', '(?!new$)[A-Za-z0-9-]+')->name('staff.plans.show');
@@ -84,6 +86,10 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/carriers/{carrier:code}/plans/{plan}/cost', [CarrierPlanController::class, 'cost'])->whereNumber('plan')->name('staff.carriers.plans.cost');
         Route::post('/carriers/{carrier:code}/features', [CarrierPlanController::class, 'feature'])->name('staff.carriers.features.create');
         Route::post('/carriers/{carrier:code}/features/{feature}', [CarrierPlanController::class, 'feature'])->whereNumber('feature')->name('staff.carriers.features.update');
+        Route::post('/carriers/{carrier:code}/billing-codes', [BillingCodeController::class, 'save'])->name('staff.carriers.billing-codes.create');
+        Route::post('/carriers/{carrier:code}/billing-codes/{code}', [BillingCodeController::class, 'save'])->whereNumber('code')->name('staff.carriers.billing-codes.update');
+        Route::post('/carriers/{carrier:code}/billing-codes/{code}/cost', [BillingCodeController::class, 'cost'])->whereNumber('code')->name('staff.carriers.billing-codes.cost');
+        Route::post('/carriers/{carrier:code}/billing-codes/{code}/default', [BillingCodeController::class, 'makeDefault'])->whereNumber('code')->name('staff.carriers.billing-codes.default');
         Route::post('/queue/{carrierRequest:uuid}', [QueueController::class, 'act'])->name('staff.queue.act');
 
         // Plans (docs/plan-structure.md)

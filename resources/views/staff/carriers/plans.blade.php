@@ -2,6 +2,7 @@
 @section('title', $carrier->name.' plans')
 @section('content')
     @php($admin = auth()->user()->hasRole('admin'))
+    @php($perLine = \App\Carriers\PlanFormats\PlanFormats::for($carrier)?->costPerLine() ?? false)
     <p class="small"><a href="{{ route('staff.carriers.show', $carrier) }}">← {{ $carrier->name }}</a></p>
     <div class="actions" style="justify-content:space-between;align-items:flex-end;margin-bottom:16px">
         <div><h1>{{ $carrier->name }}: plans</h1><p class="lead" style="margin:0">The carrier's own plans and wholesale costs. New plans start unconfirmed.</p></div>
@@ -21,7 +22,7 @@
                     <td>{{ $p->unlimited_talk ? '∞' : ($p->talk_minutes ?? '-') }} / {{ $p->unlimited_text ? '∞' : ($p->texts ?? '-') }}</td>
                     <td>{{ $p->validity_days ?? '-' }}</td>
                     <td>{{ $p->esim_allowed ? 'yes' : 'no' }}</td>
-                    <td>{{ $cost !== null ? '$'.number_format($cost / 100, 2) : '–' }}</td>
+                    <td>@if ($perLine)<a class="small" href="{{ route('staff.carriers.billing-codes', $carrier) }}">per line</a>@else{{ $cost !== null ? '$'.number_format($cost / 100, 2) : '–' }}@endif</td>
                 </tr>
             @empty
                 <tr><td colspan="8" class="muted">No plans yet.</td></tr>

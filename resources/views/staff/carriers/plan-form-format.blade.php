@@ -106,5 +106,9 @@
         </div>
     @endif
 
-    @include('staff.carriers._cost')
+    @if ($format->costPerLine())
+        <div class="card"><h2>Wholesale cost</h2><p class="small">{{ $carrier->name }}'s cost is per line, through the line's billing code, not per plan: see <a href="{{ route('staff.carriers.billing-codes', $carrier) }}">billing codes</a>.</p></div>
+    @else
+        @include('staff.carriers._cost')
+    @endif
 @endsection

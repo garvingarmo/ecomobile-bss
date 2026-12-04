@@ -18,7 +18,7 @@ class PwgPlanFormatTest extends StaffTestCase
     {
         return ['v' => array_replace([
             'plan_id' => '511', 'name' => '1GB-Talk Text Data (30 Day)', 'description' => '1GB-Talk Text Data (30 Day)',
-            'product_type' => 'service_plan', 'billing_rate_plan' => 'MRC 8.25 (2020)', 'retail_price' => '11.00', 'tax_included' => '1',
+            'product_type' => 'service_plan', 'retail_price' => '11.00', 'tax_included' => '1',
             'activation_rule' => 'pending_activation',
             'voice' => '20000', 'voice_type' => 'separate', 'sms' => '20000', 'sms_type' => 'separate', 'data' => '30000', 'data_type' => 'separate',
             'expiration' => 'fixed', 'expiration_days' => '30', 'rollover' => '0',
@@ -32,7 +32,7 @@ class PwgPlanFormatTest extends StaffTestCase
     {
         $this->staff('admin');
         $this->get('/carriers/pwg/plans/new')->assertOk()
-            ->assertSee('Billing rate plan')->assertSee('Master 2nd Priority')->assertSee('Pending Activation')
+            ->assertDontSee('Billing rate plan')->assertSee('Master 2nd Priority')->assertSee('Pending Activation')
             ->assertSee('Ratio Bucket')->assertSee('Calendar')->assertSee('128 Kbps')->assertSee('5 Mbps')
             ->assertSee('Video compression')->assertSee('International roaming')->assertSee('Web shield');
     }
@@ -51,10 +51,11 @@ class PwgPlanFormatTest extends StaffTestCase
         $this->assertSame('pwg-1', $plan->raw['format']);
         $v = $plan->raw['values'];
         $this->assertSame([['speed' => '128kbps', 'threshold' => 1024]], $v['throttles']);   // the empty row is dropped
-        $this->assertSame(['MRC 8.25 (2020)', '11.00', true, false], [$v['billing_rate_plan'], $v['retail_price'], $v['tax_included'], $v['video_compression']]);
+        $this->assertSame(['11.00', true, false], [$v['retail_price'], $v['tax_included'], $v['video_compression']]);
+        $this->assertArrayNotHasKey('billing_rate_plan', $v);
 
         $this->get("/carriers/pwg/plans/{$plan->id}")->assertOk()->assertSee('How the BSS reads it')->assertSee('1,024 MB')
-            ->assertSee('the lowest throttle threshold')->assertSee('MRC 8.25 (2020)')->assertSee('All Countries');
+            ->assertSee('the lowest throttle threshold')->assertSee('All Countries')->assertDontSee('Billing rate plan')->assertSee('per line, through the line\'s billing code', false);
         $this->get('/carriers/pwg/plans')->assertSee('511')->assertSee('30,000 MB');
     }
 

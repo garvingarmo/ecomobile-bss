@@ -74,6 +74,7 @@ porting and the wholesale line.
 | 27 | **Activations while a carrier is paused or down are refused for now** (owner, Dec 4 2026): activate and port-in are refused at once with a reason, nothing is stored. Back-office setting Settings → Carriers (Refuse / Queue). Other requests (suspend, restore, changes) still wait in the queue. |
 | 28 | **The PWG login may use every API call PWG provides** (owner, Dec 4 2026), as long as calls come from the registered server IP. Activate, plan purchase, hotline, disconnect and the rest can be built and switched on per function. |
 | 29 | **Staff accounts unused for 60 days are switched off automatically** (owner, Dec 4 2026): checked daily; an account never used counts from its creation; the last active admin is never switched off. Days in Settings → Security (0 = off). |
+| 30 | **PWG wholesale cost is per line, through its billing code** (owner, Dec 4 2026; PWG letter effective Nov 12 2023). PWG plans carry no cost and no "Billing rate plan". Each billing code has its own rules and monthly rate (history kept): Carriers → PWG → Billing codes. New lines get the default code at activation (`BillingCode` on Activate, Reconnect, Port-in); `ChangeBillingCode` moves a line later, at least 5 days before the end of PWG's billing cycle. |
 
 ## Hosting facts
 

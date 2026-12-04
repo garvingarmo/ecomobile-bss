@@ -74,4 +74,15 @@ class Carrier extends Model
     {
         return $this->hasMany(CarrierFeature::class);
     }
+
+    public function billingCodes(): HasMany
+    {
+        return $this->hasMany(CarrierBillingCode::class);
+    }
+
+    /** The billing code new lines get at activation, or null when the carrier has none set. */
+    public function defaultBillingCode(): ?CarrierBillingCode
+    {
+        return $this->billingCodes()->where('is_default', true)->where('status', 'live')->first();
+    }
 }

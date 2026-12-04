@@ -19,6 +19,9 @@ interface PlanFormat
     /** @return array<string, array{0: string, 1: string, 2: string, 3: array<string, string>, 4: bool, 5?: string}> */
     public function fields(): array;
 
+    /** True when the carrier's wholesale cost is per line (billing code), not per plan. */
+    public function costPerLine(): bool;
+
     /** The carrier's key holding the plan code, and the one holding its name. */
     public function codeField(): string;
 

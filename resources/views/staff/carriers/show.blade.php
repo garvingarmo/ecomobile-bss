@@ -4,7 +4,7 @@
     @php($admin = auth()->user()->hasRole('admin'))
     <p class="small"><a href="{{ route('staff.carriers') }}">← Carriers</a></p>
     <h1>{{ $carrier->name }} <span class="badge">{{ $carrier->status }}</span> <span class="badge {{ $carrier->circuit === 'closed' ? 'ok' : 'bad' }}">{{ $carrier->circuit === 'closed' ? 'API reachable' : 'API down' }}</span></h1>
-    <p class="lead">{{ strtoupper(implode(', ', $carrier->networks ?? [])) }} · {{ $carrier->kind }} · activated by {{ $carrier->handled_by === 'bss' ? 'the BSS' : 'Telgoo5' }} · <a href="{{ route('staff.carriers.plans', $carrier) }}">Plans and features</a> · <a href="{{ route('staff.queue', ['carrier' => $carrier->code]) }}">Queue</a></p>
+    <p class="lead">{{ strtoupper(implode(', ', $carrier->networks ?? [])) }} · {{ $carrier->kind }} · activated by {{ $carrier->handled_by === 'bss' ? 'the BSS' : 'Telgoo5' }} · <a href="{{ route('staff.carriers.plans', $carrier) }}">Plans and features</a> · <a href="{{ route('staff.carriers.billing-codes', $carrier) }}">Billing codes</a> · <a href="{{ route('staff.queue', ['carrier' => $carrier->code]) }}">Queue</a></p>
 
     <div class="grid">
         <div class="stat"><div class="n">{{ ($queue['waiting']->n ?? 0) + ($queue['sending']->n ?? 0) }}</div><div class="l">requests waiting{{ isset($queue['waiting']) ? ' · oldest '.\Illuminate\Support\Carbon::parse($queue['waiting']->oldest)->diffForHumans() : '' }}</div></div>
