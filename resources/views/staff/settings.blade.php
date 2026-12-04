@@ -6,7 +6,7 @@
     </x-head>
 
     @if ($group === 'plans')
-        @php($life = collect(['grace_days', 'number_retention_days', 'reactivation_fee_cents', 'reminder_days'])->mapWithKeys(fn ($k) => [$k => ['value' => (int) $values['plans.'.$k], 'own' => false]])->all())
+        @php($life = collect(['grace_days', 'number_retention_days', 'reactivation_fee_cents'])->mapWithKeys(fn ($k) => [$k => ['value' => (int) $values['plans.'.$k], 'own' => false]])->all())
         <x-section title="A prepaid line that is not renewed" lead="Company defaults for every plan. A plan can set its own under Edit details → More settings.">
             @include('staff.plans._timeline', ['life' => $life])
         </x-section>

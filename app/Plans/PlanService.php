@@ -23,7 +23,7 @@ class PlanService
         'group', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'esim_allowed', 'physical_allowed',
-        'byod_only', 'seller_roles', 'auto_renew_allowed', 'autopay_allowed', 'grace_days', 'number_retention_days', 'reactivation_fee_cents', 'reminder_days', 'grace_status',
+        'byod_only', 'seller_roles', 'auto_renew_allowed', 'autopay_allowed', 'grace_days', 'number_retention_days', 'reactivation_fee_cents', 'grace_status',
         'after_grace_status', 'fallback_plan_id', 'notifications', 'max_cycles_per_customer', 'advance_months_max',
         'advance_discount_pct', 'autopay_discount_card_cents', 'autopay_discount_bank_cents', 'tax_mode',
         'tax_product_code', 'regulatory_fee'];

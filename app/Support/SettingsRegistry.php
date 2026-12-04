@@ -39,8 +39,6 @@ final class SettingsRegistry
             'After deactivation, the customer can still reactivate the same number for this many days. Then the number is released.'],
         'plans.reactivation_fee_cents' => ['plans', 'Reactivation fee ($)', 'money', 0, 0, 100000,
             'Charged when a deactivated line is reactivated within the window. 0 = free.'],
-        'plans.reminder_days' => ['plans', 'Renewal reminder (days before)', 'int', 3, 0, 30,
-            'A reminder is sent this many days before expiry (0 = none).'],
 
         // Carriers (owner, Dec 4 2026).
         'carriers.activations_when_down' => ['carriers', 'Activations when a carrier is paused or down', 'choice', 'refuse', null, null,

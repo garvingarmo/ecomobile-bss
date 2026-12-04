@@ -20,12 +20,12 @@ class LifecycleSettingsTest extends StaffTestCase
     public function test_the_page_follows_the_lifecycle_and_the_fee_is_in_dollars(): void
     {
         $this->staff('admin');
-        $this->assertSame(['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents', 'plans.reminder_days'],
+        $this->assertSame(['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents'],
             array_keys(SettingsRegistry::group('plans')));
 
         $this->get('/settings/plans')->assertOk()->assertSee('A prepaid line that is not renewed')
             ->assertSee('5 days grace')->assertSee('30 days to reactivate')->assertSee('Number released')
-            ->assertDontSee('Line during grace')->assertDontSee('Deactivate after suspended');
+            ->assertDontSee('Line during grace')->assertDontSee('Deactivate after suspended')->assertDontSee('Renewal reminder');
 
         $this->post('/settings/plans', $this->form(['plans__reactivation_fee_cents' => '$5.00', 'plans__grace_days' => '3']))->assertRedirect();
         $this->assertSame([500, 3], [Settings::get('plans.reactivation_fee_cents'), Settings::get('plans.grace_days')]);

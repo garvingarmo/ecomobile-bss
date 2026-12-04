@@ -12,8 +12,8 @@
             return [$val, $unit];
         };
         // "More settings" opens when something in it differs from the defaults or has an error.
-        $moreOpen = $errors->hasAny(['grace_days', 'number_retention_days', 'reactivation_fee', 'reminder_days', 'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'autopay_discount_card', 'autopay_discount_bank', 'tax_mode', 'tax_product_code'])
-            || $plan->grace_days !== null || $plan->number_retention_days !== null || $plan->reactivation_fee_cents !== null || $plan->reminder_days !== null || $plan->fallback_plan_id || $plan->max_cycles_per_customer
+        $moreOpen = $errors->hasAny(['grace_days', 'number_retention_days', 'reactivation_fee', 'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'autopay_discount_card', 'autopay_discount_bank', 'tax_mode', 'tax_product_code'])
+            || $plan->grace_days !== null || $plan->number_retention_days !== null || $plan->reactivation_fee_cents !== null || $plan->fallback_plan_id || $plan->max_cycles_per_customer
             || ($plan->advance_months_max ?? 1) > 1 || $plan->advance_discount_pct || $plan->autopay_discount_card_cents || $plan->autopay_discount_bank_cents || $plan->tax_mode || $plan->tax_product_code;
     @endphp
     <x-head :title="$plan->exists ? 'Edit '.$plan->name : 'New plan'" :back="$plan->exists ? route('staff.plans.show', $plan) : route('staff.plans')" :back-label="$plan->exists ? $plan->name : 'Plans'"
@@ -103,7 +103,6 @@
                     <div class="field"><label>Grace period after expiry (days)</label><input type="text" inputmode="numeric" name="grace_days" value="{{ $v('grace_days') }}" placeholder="Default ({{ \App\Support\Settings::get('plans.grace_days') }})"><div class="hint">Line suspended during it, then deactivated.</div></div>
                     <div class="field"><label>Reactivate within (days after deactivation)</label><input type="text" inputmode="numeric" name="number_retention_days" value="{{ $v('number_retention_days') }}" placeholder="Default ({{ \App\Support\Settings::get('plans.number_retention_days') }})"></div>
                     <div class="field"><label>Reactivation fee ($)</label><input type="text" inputmode="decimal" name="reactivation_fee" value="{{ old('reactivation_fee', $plan->reactivation_fee_cents === null ? '' : number_format($plan->reactivation_fee_cents / 100, 2, '.', '')) }}" placeholder="Default ({{ Fmt::money(\App\Support\Settings::get('plans.reactivation_fee_cents')) }})"></div>
-                    <div class="field"><label>Renewal reminder (days before)</label><input type="text" inputmode="numeric" name="reminder_days" value="{{ $v('reminder_days') }}" placeholder="Default ({{ \App\Support\Settings::get('plans.reminder_days') }})"></div>
                     <div class="field"><label>Fallback plan</label><select name="fallback_plan_id"><option value="">None</option>@foreach ($others as $o)<option value="{{ $o->id }}" @selected((int) $v('fallback_plan_id') === $o->id)>{{ $o->name }} ({{ $o->code }})</option>@endforeach</select><div class="hint">Where a line goes when it cannot renew on this plan.</div></div>
                     <div class="field"><label>Most periods per customer</label><input type="text" inputmode="numeric" name="max_cycles_per_customer" value="{{ $v('max_cycles_per_customer') }}" placeholder="No limit"><div class="hint">E.g. 2 for a visitor plan.</div></div>
                 </div>
