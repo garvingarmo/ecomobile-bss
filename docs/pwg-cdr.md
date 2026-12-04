@@ -48,3 +48,21 @@ MB/MOU service units = billed voice minutes (SECOND / 60) + billed data MB. SMS 
 ## Access
 Telgoo5 receives PWG's CDRs today (owner, Dec 4 2026). The owner is asking PWG for the BSS's own FTP access. The FTP
 login goes only into the server's `.env` (tools/env-set.php), never into chat, code or git.
+
+## PWG MDN snapshot report (owner, Dec 4 2026)
+PWG's portal export of every line (`mdn_snapshot_report_<YYYYMMDDHHMISS>.csv`, header row, 33 columns). It holds
+customer names and addresses: it is never committed to git or kept outside the server.
+
+- Columns used by the optimization: `Telephone No 1` (MDN), `Line Status` (ACTIVE, RESTRICTED, DEACTIVATED),
+  `Plan Code`, `ESN/SIM`, `Current Plan Start Date`, `Current Plan Expiry Date`, `Voice Balance`, `SMS Balance`,
+  `Data Balance`, `Last Usage Date(VOICE/DATA/TEXT)`, **`PWG Cost Plan`** (the line's billing code).
+- Values may end with an apostrophe (spreadsheet text marker, e.g. `G01POOL500'`): strip it.
+- Balances: voice in **seconds** (20,000 min = 1,200,000), SMS in events, data in **bytes**: 30,000 MB =
+  31,457,280,000, so **1 MB = 1,048,576 bytes**.
+- The data balance did not go down on plan 511 lines (pooled data is not taken from the plan bucket): data usage must
+  come from CDRs, not from this report.
+
+Snapshot of Dec 4 2026 (counts only): 3,775 lines, 1,971 active, 28 restricted, 1,776 deactivated. Live lines by code:
+G01POOL500 1,890; G02POOL750 67; G03POOL3000 12; G04POOL5000 6; G05POOL10000 6; M04SUSPEND 6; and two codes not in PWG's
+list: `G03POOL300` (8) and `G05POOL100` (3), to check with PWG. Plan 511 lines: 1,880 on G01POOL500. Minutes and texts on
+511 average about 126 minutes and 385 texts a month, well under the 500-unit cap.
