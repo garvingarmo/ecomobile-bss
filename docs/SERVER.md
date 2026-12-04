@@ -33,6 +33,8 @@ No secrets in this file. Every server command is run by the owner.
   `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
 - Update: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
 - Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
+- **Plans live: Dec 4 2026.** Migration `create_plan_tables` ran (first run failed on a too-narrow column and was
+  fixed in `a99114a`); Plans, Tax rules and Service area pages work. No plans, tax rules or ZIPs loaded yet.
 - **Staff site live: Dec 3 2026.** First admin account created with `staff:create`; sign-in with two-factor works.
   `SESSION_SECURE_COOKIE=true` in `.env`.
 - **First live PWG call from the BSS: Dec 3 2026**, `QuerySIM` on a SIM in hand → success (status available, activation
