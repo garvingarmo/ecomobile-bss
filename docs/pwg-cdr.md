@@ -64,6 +64,16 @@ customer names and addresses: it is never committed to git or kept outside the s
   The snapshot covers only the current cycle of each line (cycles start on different days): scale by days into the
   cycle. CDRs remain the source for billed units (rounding, pooled MB).
 
+**Reading the plan code in reconciliation** (owner, Dec 4 2026):
+- **888** (Suspend Plan): a **non-paying** customer (no revenue). In the BSS: a line `suspended` for non-payment.
+- **999** (STARTER PLAN): a line that was **activated but never paid**. In the BSS: `pending_payment`. A 999 line that
+  stays unpaid is a candidate to give up on (as the portal's give-up: no top-up came).
+- Any other plan: a paying line on that plan. A customer's own suspension (lost / stolen) keeps the line's plan
+  (hotline only, decision 41), so it is not visible in the plan code.
+- The reconciliation lists every line whose PWG plan does not match the BSS (e.g. 888 in PWG but active in the BSS, or a
+  BSS line waiting for payment that PWG shows on its plan), and every 888 / 999 line that is not in the BSS
+  (today's Telgoo5 lines).
+
 Snapshot of Dec 4 2026 (counts only): 3,775 lines, 1,971 active, 28 restricted, 1,776 deactivated. Live lines by code:
 G01POOL500 1,890; G02POOL750 67; G03POOL3000 12; G04POOL5000 6; G05POOL10000 6; M04SUSPEND 6; and `G03POOL300` (8) and
 `G05POOL100` (3), which are **`G03POOL3000` and `G05POOL10000`** (owner, Dec 4 2026): the snapshot cuts some codes
