@@ -42,6 +42,43 @@
                 "international_distance": "All Countries",
                 "web_shield": "none"
             }
+        },
+        {
+            "_source": "Screenshot of PWG plan 888, Dec 4 2026. PWG's old 'Rate Plan' shows .35 MRC (no longer used). Billing code M04SUSPEND to be confirmed by the owner: status unconfirmed until then. Used by the BSS as the suspend plan (decision 33).",
+            "status": "unconfirmed",
+            "values": {
+                "plan_id": "888",
+                "name": "Suspend Plan",
+                "description": "Suspend Plan",
+                "product_type": "service_plan",
+                "billing_code": "M04SUSPEND",
+                "retail_price": "1.00",
+                "tax_included": false,
+                "activation_rule": "active_status",
+                "voice": 1,
+                "voice_type": "separate",
+                "sms": 0,
+                "sms_type": "separate",
+                "data": 0,
+                "data_type": "separate",
+                "expiration": "fixed",
+                "expiration_days": 30,
+                "rollover": false,
+                "rollover_days": null,
+                "throttles": [],
+                "automatic_repurchase": true,
+                "three_way_calling": false,
+                "voicemail": false,
+                "wifi_calling": false,
+                "block_tethering": false,
+                "visual_voicemail": false,
+                "video_compression": false,
+                "call_forwarding": false,
+                "international_long_distance": false,
+                "international_roaming": false,
+                "international_distance": null,
+                "web_shield": "none"
+            }
         }
     ]
 }

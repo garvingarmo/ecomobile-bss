@@ -40,6 +40,7 @@ class CarrierPlansLoad extends Command
         $apply = (bool) $this->option('apply');
         $this->line($apply ? 'Saving.' : 'DRY RUN: nothing is changed. Add --apply to save.');
         $rows = [];
+        $todo = [];
         $bad = 0;
         foreach ($json['plans'] as $i => $p) {
             $in = (array) ($p['values'] ?? []);
@@ -64,8 +65,8 @@ class CarrierPlansLoad extends Command
             $costNote = $cost === null ? '' : ($costNow === $cost ? '' : ' cost $'.number_format($cost / 100, 2).($costNow !== null ? ' (was $'.number_format($costNow / 100, 2).')' : ''));
             $rows[] = [$std['code'], $std['name'], $what.$costNote, number_format($std['data_mb']).' MB', $std['high_speed_mb'] !== null ? number_format($std['high_speed_mb']).' MB' : '-', $std['validity_days']];
 
-            if ($apply && ($what !== 'unchanged' || $costNote !== '')) {
-                DB::transaction(function () use ($plan, $carrier, $format, $values, $std, $p, $cost, $costNow) {
+            if ($what !== 'unchanged' || $costNote !== '') {
+                $todo[] = function () use ($plan, $carrier, $format, $values, $std, $p, $cost, $costNow) {
                     $plan ??= new CarrierPlan(['carrier_id' => $carrier->id, 'status' => 'unconfirmed', 'esim_allowed' => true, 'byod_allowed' => true]);
                     $plan->fill($std + ['raw' => ['format' => $format->id(), 'values' => $values],
                         'billing_code_id' => PlanFormats::billingCodeId($format, $carrier, $values)]);
@@ -80,8 +81,19 @@ class CarrierPlansLoad extends Command
                         CarrierPlanCost::create(['carrier_plan_id' => $plan->id, 'monthly_cents' => $cost, 'effective_from' => $today,
                             'set_by' => 'carrier-plans:load', 'note' => $p['cost_note'] ?? null]);
                     }
-                });
+                };
             }
+        }
+
+        // Nothing is saved unless every plan in the file is valid.
+        if ($apply && $bad === 0) {
+            DB::transaction(function () use ($todo) {
+                foreach ($todo as $save) {
+                    $save();
+                }
+            });
+        } elseif ($apply) {
+            $this->error('Nothing saved: fix the refused plan(s) first.');
         }
 
         $this->table(['Code', 'Name', 'Change', 'Data', 'High speed', 'Days'], $rows);
