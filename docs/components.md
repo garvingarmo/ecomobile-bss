@@ -30,7 +30,7 @@ dealer made a sale; the BSS never charges a dealer.
 
 | Module | What it does | Phase |
 |---|---|---|
-| **Settings** | System settings in the database, changed on a staff page with history: brand, time zone, grace periods, renewal times, reminder days, default eSIM aggregator per network, feature switches. No setting needs a deploy. | 1 |
+| **Settings** | **Built (Dec 4 2026): Settings → Security.** System settings in the database, changed on a staff page with history (who, when, why): brand, time zone, grace periods, renewal times, reminder days, default eSIM aggregator per network, feature switches. No setting needs a deploy. | 1 |
 | **Staff users, roles, groups and audit** | Staff sign-in with two-factor (live), permissions per action, roles, groups (teams), money limits, four-eyes approvals, audit and access logs. Scope: `docs/access-control.md`. | 1 |
 | **BSS API** | The API the portal, My Account and self-activation call. One signed key per channel, rate limits, request IDs, versioned (`/api/v1`). Returns plain results, never aggregator field names. | 1 |
 | **Integrations registry** | One place listing every outside service (aggregators, IoT suppliers, payment gateways, SMS, email, tax): on / off, test / live, health, last error. Keys stay in Secret Manager; the page shows only that a key is set. | 1 |
