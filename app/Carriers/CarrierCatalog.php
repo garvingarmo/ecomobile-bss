@@ -24,7 +24,7 @@ final class CarrierCatalog
                     'line_details' => ['GetServiceInfo', true], 'usage' => ['GetServiceInfoOnlyOcs, QueryUsage'],
                     'activate' => ['Activate'], 'esim_profile' => ['GetESIMProfile'], 'renew_plan' => ['Purchase a Plan, Cancel Purchase'], 'billing_code' => ['ChangeBillingCode'],
                     'change_plan' => ['ChangePlan'], 'features' => ['AddWFC'], 'adjust_balance' => ['AdjustBalance'],
-                    'suspend' => ['WirelessHotline'], 'restore' => ['RemoveHotline'], 'deactivate' => ['Disconnect'],
+                    'suspend' => ['Hotline'], 'restore' => ['RemoveHotline'], 'deactivate' => ['Disconnect'],
                     'reactivate' => ['Reconnect'], 'change_sim' => ['SwapESN'], 'change_imei' => ['DeviceSwapNotification'],
                     'change_number' => ['SwapMDN'], 'e911' => ['Update E911 Address, Add WFC'],
                     'port_in' => ['ValidatePort, ActivatePortIn, QueryPortInStatus, ModifyPortIn, CancelPortIn, PortinWithChangeMSISDN'],

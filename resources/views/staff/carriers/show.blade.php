@@ -59,34 +59,66 @@
         @endif
     </x-section>
 
-    <x-section title="Functions" lead="What the carrier offers and what EcoMobile uses. Built: live = proven with the carrier, written = built, not yet tested with it. Only switched-on functions accept requests." flush>
-        @foreach ($F::AREAS as $area => $keys)
-            <div class="area-head">{{ $area }}</div>
-            <div class="table-scroll"><table>
-                <thead><tr><th style="width:24%">Function</th><th>Carrier's call</th><th>Built</th><th>Status</th><th>Last call</th>@if ($admin)<th></th>@endif</tr></thead>
-                <tbody>
-                @foreach ($keys as $key)
-                    @php
-                        $f = $functions[$key] ?? null;
-                        $built = $F::built($carrier->code, $key);
-                        $last = $lastCalls[$key] ?? null;
-                    @endphp
-                    <tr>
-                        <td class="wrap"><b>{{ $F::label($key) }}</b><span class="sub">{{ $F::USED_FOR[$key] }}</span></td>
-                        <td class="wrap">{{ $f?->carrier_call ?: ($f?->offered === false ? 'Not offered' : '–') }}@if ($f?->notes)<span class="sub">{{ $f->notes }}</span>@endif</td>
-                        <td>{!! $built ? Fmt::badge($built === 'live' ? 'ok' : 'info', $built) : Fmt::badge('neutral', 'not built') !!}</td>
-                        <td><x-status :value="$f?->enabled ? 'on' : 'off'" /></td>
-                        <td>@if ($last)<a href="{{ route('staff.calls.show', $last) }}">{!! Fmt::badge($last->outcome) !!}</a><span class="sub">{{ $last->created_at->diffForHumans() }}</span>@else – @endif</td>
-                        @if ($admin)
-                            <td><form method="post" action="{{ route('staff.carriers.function', [$carrier, $key]) }}" class="inline-form">@csrf
-                                <input type="hidden" name="enabled" value="{{ $f?->enabled ? 0 : 1 }}">
-                                <button class="btn ghost sm" type="submit" @disabled(! $f?->enabled && ! $built)>{{ $f?->enabled ? 'Switch off' : 'Switch on' }}</button></form></td>
-                        @endif
-                    </tr>
+    @php
+        $builtKeys = collect($F::AREAS)->map(fn ($keys) => array_values(array_filter($keys, fn ($k) => $F::built($carrier->code, $k) !== null)))->filter();
+        $notBuilt = collect($F::AREAS)->map(fn ($keys) => array_values(array_filter($keys, fn ($k) => $F::built($carrier->code, $k) === null)))->filter();
+    @endphp
+    <x-section title="Functions" :lead="'What EcoMobile can use at '.$carrier->name.'. Only functions that are on accept requests. Not tested = built, waiting for its first test with the carrier.'" flush>
+        @if ($builtKeys->isEmpty())
+            <p class="empty">Nothing built for {{ $carrier->name }} yet.</p>
+        @else
+            <div class="table-scroll"><table class="fn-table">
+                <colgroup><col class="c-fn"><col class="c-call"><col class="c-state"><col class="c-last">@if ($admin)<col class="c-act">@endif</colgroup>
+                <thead><tr><th>Function</th><th>{{ $carrier->name }} call</th><th>State</th><th>Last call</th>@if ($admin)<th></th>@endif</tr></thead>
+                @foreach ($builtKeys as $area => $keys)
+                    <tbody>
+                    <tr class="group-row"><th colspan="{{ $admin ? 5 : 4 }}">{{ $area }}</th></tr>
+                    @foreach ($keys as $key)
+                        @php
+                            $f = $functions[$key] ?? null;
+                            $built = $F::built($carrier->code, $key);
+                            $last = $lastCalls[$key] ?? null;
+                            $on = (bool) $f?->enabled;
+                        @endphp
+                        <tr>
+                            <td class="wrap"><b>{{ $F::label($key) }}</b><span class="sub">{{ $F::USED_FOR[$key] }}</span></td>
+                            <td class="wrap"><span class="code">{{ $F::sends($carrier->code, $key) ?? ($f?->carrier_call ?: '–') }}</span>@if ($f?->notes)<span class="sub">{{ $f->notes }}</span>@endif</td>
+                            <td>{!! Fmt::badge($on ? 'ok' : 'neutral', $on ? 'On' : 'Off') !!}<span class="sub">{{ $built === 'live' ? 'live' : 'not tested' }}</span></td>
+                            <td>@if ($last)<a href="{{ route('staff.calls.show', $last) }}">{!! Fmt::badge($last->outcome) !!}</a><span class="sub">{{ $last->created_at->diffForHumans() }}</span>@else<span class="muted">none yet</span>@endif</td>
+                            @if ($admin)
+                                <td class="act"><form method="post" action="{{ route('staff.carriers.function', [$carrier, $key]) }}">@csrf
+                                    <input type="hidden" name="enabled" value="{{ $on ? 0 : 1 }}">
+                                    <button class="btn {{ $on ? 'ghost' : '' }} sm" type="submit">{{ $on ? 'Switch off' : 'Switch on' }}</button></form></td>
+                            @endif
+                        </tr>
+                    @endforeach
+                    </tbody>
                 @endforeach
-                </tbody>
             </table></div>
-        @endforeach
+        @endif
+        @if ($notBuilt->isNotEmpty())
+            <details class="fold">
+                <summary>Not built yet ({{ $notBuilt->flatten()->count() }})</summary>
+                <div class="table-scroll"><table class="fn-table">
+                    <colgroup><col class="c-fn"><col class="c-call"><col></colgroup>
+                    @foreach ($notBuilt as $area => $keys)
+                        <tbody>
+                        <tr class="group-row"><th colspan="3">{{ $area }}</th></tr>
+                        @foreach ($keys as $key)
+                            @php
+                                $f = $functions[$key] ?? null;
+                            @endphp
+                            <tr>
+                                <td class="wrap"><b>{{ $F::label($key) }}</b></td>
+                                <td class="wrap"><span class="code">{{ $f?->carrier_call ?: ($f?->offered === false ? 'not offered' : '–') }}</span></td>
+                                <td class="wrap muted">{{ $F::USED_FOR[$key] }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    @endforeach
+                </table></div>
+            </details>
+        @endif
     </x-section>
 
     <x-section title="Recent calls" flush>

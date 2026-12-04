@@ -92,6 +92,17 @@ final class Functions
             'restore' => 'written', 'deactivate' => 'written', 'adjust_balance' => 'written'],
     ];
 
+    /** The request the BSS sends for a built function, where it differs from the API document's wording. */
+    public const SENDS = [
+        'pwg' => ['sim_status' => 'QuerySIM', 'line_details' => 'GetServiceInfo', 'activate' => 'Activate', 'renew_plan' => 'Purchase',
+            'change_plan' => 'ChangePlan', 'billing_code' => 'ChangeBillingCode', 'suspend' => 'Hotline', 'restore' => 'RemoveHotline'],
+    ];
+
+    public static function sends(string $carrier, string $key): ?string
+    {
+        return self::SENDS[$carrier][$key] ?? null;
+    }
+
     public static function built(string $carrier, string $key): ?string
     {
         return self::BUILT[$carrier][$key] ?? null;

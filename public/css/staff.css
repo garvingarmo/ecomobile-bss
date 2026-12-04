@@ -350,3 +350,20 @@ details.edit-block[open] > summary.edit-summary::before { content: '▾'; }
 a.tag { text-decoration: none; }
 a.tag:hover { background: #d4edf7; }
 .table-scroll { overflow-x: auto; max-width: 100%; }
+
+/* Carrier functions: one table, the area as a heading row, columns lined up */
+.fn-table { table-layout: fixed; min-width: 720px; }
+.fn-table col.c-fn { width: 38%; }
+.fn-table col.c-call { width: 22%; }
+.fn-table col.c-state { width: 12%; }
+.fn-table col.c-last { width: 14%; }
+.fn-table col.c-act { width: 14%; }
+.fn-table tr.group-row th { background: transparent; padding: 18px 18px 8px; font-size: 13px; font-weight: 700; color: var(--ink);
+  text-transform: none; letter-spacing: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fn-table td.act { text-align: right; }
+.fn-table .code { font-size: 13px; }
+details.fold { border-top: 1px solid var(--line); }
+details.fold > summary { cursor: pointer; padding: 14px 18px; font-weight: 700; color: var(--action); list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: '▸ '; }
+details.fold[open] > summary::before { content: '▾ '; }
