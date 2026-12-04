@@ -49,12 +49,34 @@ class LineController
         return $this->run(fn () => $lines->topUp($line, Plan::findOrFail($data['plan']), $this->by($request)));
     }
 
+    /** Customer's request (lost, stolen): hotline only. */
     public function suspend(Request $request, Line $line, LineService $lines): RedirectResponse
     {
-        return $this->run(function () use ($line, $lines, $request) {
-            $lines->suspend($line, $this->by($request), 'by staff');
+        $data = $request->validate(['reason' => ['required', Rule::in(array_keys(LineService::HOTLINE_REASONS))]]);
 
-            return 'Line suspended.';
+        return $this->run(function () use ($line, $lines, $request, $data) {
+            $lines->hotline($line, $this->by($request), $data['reason']);
+
+            return 'Line suspended: hotline added. The plan and renewals continue.';
+        });
+    }
+
+    public function unsuspend(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        return $this->run(function () use ($line, $lines, $request) {
+            $lines->removeHotline($line, $this->by($request));
+
+            return 'Suspension lifted: hotline removed.';
+        });
+    }
+
+    /** Testing only: what the expiry check does to an unpaid line (carrier suspend plan). */
+    public function suspendUnpaid(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        return $this->run(function () use ($line, $lines, $request) {
+            $lines->suspend($line, $this->by($request), 'non-payment, started by staff for a test');
+
+            return 'Line suspended for non-payment (suspend plan).';
         });
     }
 

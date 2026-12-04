@@ -130,6 +130,33 @@ class LineFlowTest extends StaffTestCase
         $this->assertSame(['active', '511', false], [$other->fresh()->status, $other->fresh()->carrierPlan->code, $other->fresh()->hotlined]);
     }
 
+    public function test_a_customer_suspension_only_adds_the_hotline(): void
+    {
+        $line = $this->line();
+        $this->pwg->update(['settings' => ['hotline_number' => '8005551212'] + $this->pwg->settings]);
+        $this->staff('admin');
+        $this->get("/lines/{$line->id}")->assertSee('Suspend line')->assertSee('Non-payment suspension (for testing)');
+        $this->post("/lines/{$line->id}/suspend", [])->assertSessionHasErrors('reason');
+        $this->post("/lines/{$line->id}/suspend", ['reason' => 'lost'])->assertSessionHas('ok');
+        $line->refresh();
+        $this->assertSame(['hotlined', true, '511', 'ECO-1GB'], [$line->status, $line->hotlined, $line->carrierPlan->code, $line->plan->code]);
+        $this->assertSame('Hotline', $line->events()->where('event', 'call')->reorder('id', 'desc')->value('summary'));
+
+        // Renewals carry on while hotlined; the hotline stays.
+        $until = $line->paid_through;
+        app(LineService::class)->topUp($line, $line->plan, 'test');
+        $this->assertSame(['hotlined', true], [$line->fresh()->status, $line->fresh()->hotlined]);
+        $this->assertTrue($line->fresh()->paid_through->gt($until));
+
+        $this->get("/lines/{$line->id}")->assertSee('Remove hotline');
+        $this->post("/lines/{$line->id}/unsuspend")->assertSessionHas('ok');
+        $this->assertSame(['active', false], [$line->fresh()->status, $line->fresh()->hotlined]);
+
+        // Non-payment (test button) still uses the suspend plan.
+        $this->post("/lines/{$line->id}/suspend-unpaid")->assertSessionHas('ok');
+        $this->assertSame(['suspended', '888'], [$line->fresh()->status, $line->fresh()->carrierPlan->code]);
+    }
+
     public function test_carrier_warnings_are_kept_in_the_history(): void
     {
         $line = app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test');
@@ -306,7 +333,7 @@ class LineFlowTest extends StaffTestCase
     {
         $line = $this->line();
         $this->staff('csr');
-        $this->get("/lines/{$line->id}")->assertOk()->assertDontSee('Top up and restore')->assertDontSee('Suspend now');
+        $this->get("/lines/{$line->id}")->assertOk()->assertDontSee('Top up and restore')->assertDontSee('Suspend line');
         $this->post("/lines/{$line->id}/suspend")->assertForbidden();
         $this->get('/lines/new')->assertForbidden();
     }

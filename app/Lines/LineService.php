@@ -52,7 +52,7 @@ class LineService
         $cp = $this->carrierPlan($plan, $carrier);
         $startPlan = $this->activationPlan($carrier) ?? $cp;
         $this->ready($carrier, 'activate');
-        if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'pending_payment', 'active', 'suspended'])->exists()) {
+        if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'pending_payment', 'active', 'hotlined', 'suspended'])->exists()) {
             throw new LineProblem("SIM {$iccid} already has a line in the BSS.");
         }
         $simCheck = $this->simCheck($carrier, $iccid);   // nothing is stored or sent when it fails
@@ -154,10 +154,40 @@ class LineService
         return 'eligible'.($status !== '' ? " (status {$status})" : '').($sim ? ', free in inventory' : ', not in BSS inventory');
     }
 
-    /** Plan expired unpaid (prepaid) or staff: move the line to the carrier's suspend plan. */
+    public const HOTLINE_REASONS = ['lost' => 'Lost phone', 'stolen' => 'Stolen phone', 'customer_request' => 'Customer request', 'other' => 'Other'];
+
+    /**
+     * Suspension asked for by the customer (lost or stolen phone, owner Dec 4 2026): only the hotline is added. The plan,
+     * balances, renewals and payments carry on; the BSS plan is not changed. Status "hotlined".
+     */
+    public function hotline(Line $line, string $by, string $reason): void
+    {
+        if ($line->status !== 'active') {
+            throw new LineProblem("A {$line->status} line cannot be suspended this way.");
+        }
+        $this->step($line, 'suspend', 'Hotline', $by, fn (Supplier $s) => $s->suspend((string) $line->msisdn));
+        $line->update(['status' => 'hotlined', 'hotlined' => true, 'attention' => null]);
+        $this->event($line, 'hotlined', 'Suspended by request ('.(self::HOTLINE_REASONS[$reason] ?? $reason).'): hotline added; plan and renewals continue', [], $by);
+    }
+
+    /** The customer's suspension lifted: the hotline is removed. */
+    public function removeHotline(Line $line, string $by): void
+    {
+        if ($line->status !== 'hotlined') {
+            throw new LineProblem("A {$line->status} line has no customer suspension to lift.");
+        }
+        $this->step($line, 'restore', 'Remove hotline', $by, fn (Supplier $s) => $s->restore((string) $line->msisdn));
+        $line->update(['status' => 'active', 'hotlined' => false, 'attention' => null]);
+        $this->event($line, 'unhotlined', 'Suspension lifted: hotline removed', [], $by);
+    }
+
+    /**
+     * Non-payment (decision 33): plan expired unpaid (prepaid), done by the expiry check. Moves the line to the carrier's
+     * suspend plan; the customer keeps their plan in the BSS.
+     */
     public function suspend(Line $line, string $by, string $why = 'plan expired unpaid'): void
     {
-        if (! in_array($line->status, ['active', 'suspended'], true)) {
+        if (! in_array($line->status, ['active', 'hotlined', 'suspended'], true)) {
             throw new LineProblem("A {$line->status} line cannot be suspended.");
         }
         $carrier = $line->carrier;
@@ -194,7 +224,7 @@ class LineService
     {
         return match ($line->status) {
             'suspended', 'pending_payment' => $this->restore($line, $plan, $by),
-            'active' => $plan->id === $line->plan_id ? $this->renew($line, $by) : $this->changePlan($line, $plan, $by),
+            'active', 'hotlined' => $plan->id === $line->plan_id ? $this->renew($line, $by) : $this->changePlan($line, $plan, $by),
             default => throw new LineProblem("A {$line->status} line cannot be topped up."),
         };
     }
@@ -262,7 +292,7 @@ class LineService
     public function suspendExpired(string $by = 'lines:suspend-expired'): array
     {
         $done = $failed = 0;
-        $due = Line::with(['carrier', 'plan'])->where('status', 'active')->whereNotNull('paid_through')->where('paid_through', '<', now())->get()
+        $due = Line::with(['carrier', 'plan'])->whereIn('status', ['active', 'hotlined'])->whereNotNull('paid_through')->where('paid_through', '<', now())->get()
             ->filter(fn (Line $l) => $l->plan->service_type !== 'postpaid' && $l->carrier->setting('suspend_plan') !== '');
         foreach ($due as $line) {
             try {
