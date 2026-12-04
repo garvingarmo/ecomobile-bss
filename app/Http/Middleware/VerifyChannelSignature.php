@@ -34,7 +34,8 @@ class VerifyChannelSignature
         }
 
         $path = '/'.ltrim($request->getPathInfo(), '/');
-        $query = $request->getQueryString();
+        // The query exactly as sent: getQueryString() re-sorts parameters, which would break any client that doesn't.
+        $query = (string) $request->server('QUERY_STRING', '');
         $expected = Signature::make($channel->secret, $timestamp, $request->getMethod(),
             $query ? "{$path}?{$query}" : $path, $request->getContent());
 

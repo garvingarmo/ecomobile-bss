@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** A plan EcoMobile sells (docs/plan-structure.md). The BSS is the source of plans (owner, Dec 3 2026). */
+class Plan extends Model
+{
+    public const PLAN_TYPES = ['talk_text_data' => 'Talk, text & data', 'data_only' => 'Data only', 'talk_text' => 'Talk & text', 'other' => 'Other'];
+    public const ACCOUNT_TYPES = ['single' => 'Single line', 'family' => 'Family (shared balance)', 'multi_line' => 'Multi-line (own balances)'];
+    public const GROUPS = ['regular' => 'Regular', 'visitor' => 'Visitor', 'talk_text' => 'Talk & text', 'verification' => 'Verification'];
+    public const STATUSES = ['draft', 'active', 'hidden', 'retired'];
+    public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'Staff (CSR)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
+    public const NETWORKS = ['tmo' => 'T-Mobile', 'att' => 'AT&T'];
+
+    protected $fillable = ['code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+        'group', 'status', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
+        'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
+        'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'esim_allowed', 'physical_allowed',
+        'byod_only', 'seller_roles', 'auto_renew_allowed', 'autopay_allowed', 'grace_days', 'grace_status',
+        'after_grace_status', 'fallback_plan_id', 'notifications', 'max_cycles_per_customer', 'advance_months_max',
+        'advance_discount_pct', 'autopay_discount_card_cents', 'autopay_discount_bank_cents', 'tax_mode',
+        'tax_product_code', 'regulatory_fee'];
+
+    protected function casts(): array
+    {
+        return [
+            'networks' => 'array', 'states' => 'array', 'channels' => 'array', 'seller_roles' => 'array',
+            'unlimited_talk' => 'boolean', 'unlimited_text' => 'boolean', 'unlimited_data' => 'boolean',
+            'international' => 'boolean', 'roaming' => 'boolean', 'in_activation_wizard' => 'boolean',
+            'esim_allowed' => 'boolean', 'physical_allowed' => 'boolean', 'byod_only' => 'boolean',
+            'auto_renew_allowed' => 'boolean', 'autopay_allowed' => 'boolean', 'notifications' => 'boolean',
+            'regulatory_fee' => 'boolean',
+        ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'code';
+    }
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(PlanPrice::class)->orderByDesc('effective_from')->orderByDesc('id');
+    }
+
+    public function statePrices(): HasMany
+    {
+        return $this->hasMany(PlanStatePrice::class)->orderBy('state')->orderByDesc('effective_from');
+    }
+
+    public function lineDiscounts(): HasMany
+    {
+        return $this->hasMany(PlanLineDiscount::class)->orderBy('line_count');
+    }
+
+    public function mappings(): HasMany
+    {
+        return $this->hasMany(PlanCarrierMapping::class)->orderByDesc('effective_from');
+    }
+
+    public function changes(): HasMany
+    {
+        return $this->hasMany(PlanChange::class)->orderByDesc('id');
+    }
+
+    public function fallback(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'fallback_plan_id');
+    }
+
+    /** Mappings in force at a moment (default now). */
+    public function activeMappings(?\DateTimeInterface $at = null)
+    {
+        $at ??= now();
+
+        return $this->hasMany(PlanCarrierMapping::class)->where('effective_from', '<=', $at)
+            ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', $at))->with(['carrier', 'carrierPlan'])->get();
+    }
+
+    public function soldIn(string $state): bool
+    {
+        return $this->states === null || in_array(strtoupper($state), $this->states, true);
+    }
+}
