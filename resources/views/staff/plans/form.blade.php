@@ -45,14 +45,20 @@
                     <input class="if-limited" type="text" inputmode="numeric" name="texts" value="{{ $v('texts') }}" placeholder="Texts"></div>
                 <div class="field"><label>Data</label>
                     <div class="checks" style="margin-bottom:8px"><label><input class="unl" type="checkbox" name="unlimited_data" value="1" @checked($chk('unlimited_data'))> Unlimited</label></div>
-                    @php([$hv, $hu] = $amount('high_speed', $plan->high_speed_mb))
+                    @php
+                        [$hv, $hu] = $amount('high_speed', $plan->high_speed_mb);
+                    @endphp
                     <div class="amount if-limited"><input type="text" inputmode="decimal" name="high_speed_amount" value="{{ $hv }}" placeholder="High speed"><select name="high_speed_unit"><option @selected($hu === 'GB')>GB</option><option @selected($hu === 'MB')>MB</option></select></div></div>
                 <div class="field"><label>After high speed</label><input type="text" name="after_high_speed" value="{{ $v('after_high_speed') }}" placeholder="e.g. 128 kbps"><div class="hint">Empty: data stops.</div></div>
                 <div class="field"><label>Total data, slow included</label>
-                    @php([$dv, $du] = $amount('data', $plan->data_mb))
+                    @php
+                        [$dv, $du] = $amount('data', $plan->data_mb);
+                    @endphp
                     <div class="amount"><input type="text" inputmode="decimal" name="data_amount" value="{{ $dv }}"><select name="data_unit"><option @selected($du === 'GB')>GB</option><option @selected($du === 'MB')>MB</option></select></div><div class="hint">Empty: same as high speed.</div></div>
                 <div class="field"><label>Hotspot</label>
-                    @php([$sv, $su] = $amount('hotspot', $plan->hotspot_mb))
+                    @php
+                        [$sv, $su] = $amount('hotspot', $plan->hotspot_mb);
+                    @endphp
                     <div class="amount"><input type="text" inputmode="decimal" name="hotspot_amount" value="{{ $sv }}"><select name="hotspot_unit"><option @selected($su === 'GB')>GB</option><option @selected($su === 'MB')>MB</option></select></div><div class="hint">Empty: not limited. 0: no hotspot.</div></div>
                 <div class="field"><label>Cycle</label><select name="cycle_type"><option value="days" @selected($v('cycle_type') === 'days')>Number of days</option><option value="month" @selected($v('cycle_type') === 'month')>Calendar month</option></select></div>
                 <div class="field"><label>Days per cycle</label><input type="text" inputmode="numeric" name="cycle_days" value="{{ $v('cycle_days') }}" required></div>
@@ -61,7 +67,9 @@
         </x-section>
 
         <x-section title="Where it is sold">
-            @php($someStates = old('states_mode', $plan->states === null ? 'all' : 'some'))
+            @php
+                $someStates = old('states_mode', $plan->states === null ? 'all' : 'some');
+            @endphp
             <div class="field-block">
                 <div class="block-label">Networks</div>
                 <div class="checks">@foreach (\App\Models\Plan::NETWORKS as $k => $l)<label><input type="checkbox" name="networks[]" value="{{ $k }}" @checked(in_array($k, old('networks', $plan->networks ?? []), true))> {{ $l }}</label>@endforeach</div>

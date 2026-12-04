@@ -341,3 +341,12 @@ table.compare thead th a { font-weight: 700; }
 @media (max-width: 1100px) { .timeline.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .timeline.six { grid-template-columns: 1fr; } }
 .setting-timeline { padding: 14px 0; border-bottom: 1px solid #eef1f6; }
+.area-head { padding: 14px 18px 8px; font-size: 13px; font-weight: 700; color: var(--ink); border-top: 1px solid var(--line); }
+.section.flush .area-head:first-child { border-top: 0; }
+details.edit-block > summary.edit-summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-weight: 700; color: var(--action); }
+details.edit-block > summary.edit-summary::-webkit-details-marker { display: none; }
+details.edit-block > summary.edit-summary::before { content: '▸'; }
+details.edit-block[open] > summary.edit-summary::before { content: '▾'; }
+a.tag { text-decoration: none; }
+a.tag:hover { background: #d4edf7; }
+.table-scroll { overflow-x: auto; max-width: 100%; }

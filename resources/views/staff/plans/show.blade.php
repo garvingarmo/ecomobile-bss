@@ -68,7 +68,9 @@
         ]" />
     </x-section>
 
-    @php($life = $plan->lifecycle())
+    @php
+        $life = $plan->lifecycle();
+    @endphp
     <x-section :title="$plan->service_type === 'postpaid' ? 'When the bill is not paid' : 'When it is not renewed'" :lead="collect($life)->contains('own', true) ? 'This plan has its own values (marked), the rest are the company defaults.' : 'Company defaults for '.$plan->service_type.' plans (Settings → Plans and lifecycle). This plan can set its own under Edit details → More settings.'">
         @include('staff.plans._timeline', ['life' => $life, 'showOwn' => true])
     </x-section>
@@ -81,8 +83,12 @@
                 <thead><tr><th>Carrier</th><th>Carrier plan</th><th>Billing code</th><th>Features</th><th>eSIM route</th><th>From</th><th>Until</th><th>At the carrier</th>@if ($admin)<th></th>@endif</tr></thead>
                 <tbody>
                 @foreach ($mappings as $m)
-                    @php($live = $m->effective_from->isPast() && ($m->effective_to === null || $m->effective_to->isFuture()))
-                    @php($bc = $m->carrierPlan->billingCode)
+                    @php
+                        $live = $m->effective_from->isPast() && ($m->effective_to === null || $m->effective_to->isFuture());
+                    @endphp
+                    @php
+                        $bc = $m->carrierPlan->billingCode;
+                    @endphp
                     <tr @if (! $live) style="opacity:.55" @endif>
                         <td>{{ $m->carrier->name }}</td>
                         <td><span class="code">{{ $m->carrierPlan->code }}</span><span class="sub">{{ $m->carrierPlan->name }}</span></td>
@@ -155,7 +161,9 @@
 
     <div class="row2">
         <x-section title="State prices" lead="A different price in one state.">
-            @php($states = $plan->statePrices->filter(fn ($s) => $s->effective_to === null || $s->effective_to->isFuture()))
+            @php
+                $states = $plan->statePrices->filter(fn ($s) => $s->effective_to === null || $s->effective_to->isFuture());
+            @endphp
             @if ($states->isEmpty())
                 <p class="empty">Same price in every state.</p>
             @else
@@ -178,7 +186,9 @@
             @if ($admin)
                 <form method="post" action="{{ route('staff.plans.discounts', $plan) }}">
                     @csrf
-                    @php($d = $plan->lineDiscounts->pluck('discount_cents', 'line_count'))
+                    @php
+                        $d = $plan->lineDiscounts->pluck('discount_cents', 'line_count');
+                    @endphp
                     <div class="form-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr))">@foreach ([2, 3, 4, 5] as $n)<div class="field"><label>{{ $n }}{{ $n === 5 ? '+' : '' }} lines ($ off)</label><input type="text" inputmode="decimal" name="discount[{{ $n }}]" value="{{ isset($d[$n]) ? number_format($d[$n] / 100, 2) : '' }}"></div>@endforeach</div>
                     <div class="form-foot"><x-reason /><button class="btn" type="submit">Save</button></div>
                 </form>

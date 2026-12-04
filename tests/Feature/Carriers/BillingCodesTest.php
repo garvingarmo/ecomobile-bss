@@ -42,7 +42,7 @@ class BillingCodesTest extends StaffTestCase
     {
         $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => $this->file, '--apply' => true]);
         $this->staff('admin');
-        $this->get('/carriers/pwg/billing-codes')->assertOk()->assertSee('M05825POOL')->assertSee('$8.25')->assertSee('Government Program Pooled');
+        $this->get('/carriers/pwg/billing-codes')->assertOk()->assertSee('M05825POOL')->assertSee('$8.25')->assertSee('Pooled · unlimited text · 500 units · $0.005 over');
 
         $a = CarrierBillingCode::where('code', 'M05825POOL')->sole();
         $this->post("/carriers/pwg/billing-codes/{$a->id}/cost", ['monthly' => '7.95', 'effective_from' => now()->addMonth()->toDateString(), 'note' => 'new rate sheet'])->assertRedirect();

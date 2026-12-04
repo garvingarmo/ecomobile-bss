@@ -1,65 +1,156 @@
 {
-    "_about": "PWG billing codes (cost plans) and wholesale monthly rates, from the owner's screenshot of PWG's portal, Dec 4 2026. Load: php artisan billing-codes:load pwg database/data/pwg-billing-codes.json (dry run; --apply to save). Rules for Options 1-4 from PWG's rate sheet (owner's screenshot, Dec 4 2026); Plans 1-5 (G codes) from PWG contract section D, Government Program Pooled Rate Plans.",
+    "_about": "PWG billing codes (cost plans) and wholesale monthly rates, from the owner's screenshot of PWG's portal, Dec 4 2026. Load: php artisan billing-codes:load pwg database/data/pwg-billing-codes.json (dry run; --apply to save). Rules for Options 1-4 from PWG's rate sheet (owner's screenshot, Dec 4 2026); Plans 1-5 (G codes) from PWG contract section D, Government Program Pooled Rate Plans. Rule fields: pooled; unit = units (MB + minutes) or mb; included_units per line per cycle; overage and per-use rates in dollars per unit; min_arpu in dollars; tiers for Options 2 and 3.",
     "codes": [
         {
             "code": "M01CASUAL",
             "name": "Option 1",
             "monthly_cost": "0.90",
-            "rules": "PWG rate sheet (30-day cycle): MRC $0.90. Voice $0.009 per minute, text $0.003, data $0.010 (per MB). Not pooled. No overage. ARPU $8.00."
+            "rules": "PWG rate sheet (30-day cycle): MRC $0.90. Voice $0.009 per minute, text $0.003, data $0.010 (per MB). Not pooled. No overage. ARPU $8.00.",
+            "pooled": false,
+            "unit": null,
+            "rate_minute": "0.009",
+            "rate_text": "0.003",
+            "rate_mb": "0.010"
         },
         {
             "code": "M02UVTXNOP",
             "name": "Option 2",
             "monthly_cost": "8.50",
-            "rules": "PWG rate sheet (30-day cycle): MRC $8.50, unlimited voice and text. Data: 1 GB $8.75, 2 GB $16.50, 3 GB $23.00. Not pooled. Overage $0.0095."
+            "rules": "PWG rate sheet (30-day cycle): MRC $8.50, unlimited voice and text. Data: 1 GB $8.75, 2 GB $16.50, 3 GB $23.00. Not pooled. Overage $0.0095.",
+            "pooled": false,
+            "unit": "mb",
+            "unlimited_talk": true,
+            "unlimited_text": true,
+            "overage": "0.0095",
+            "tiers": [
+                {
+                    "units": 1024,
+                    "mrc": "8.75",
+                    "overage": "0.0095"
+                },
+                {
+                    "units": 2048,
+                    "mrc": "16.50",
+                    "overage": "0.0095"
+                },
+                {
+                    "units": 3072,
+                    "mrc": "23.00",
+                    "overage": "0.0095"
+                }
+            ]
         },
         {
             "code": "M03POOLVDU",
             "name": "Option 3",
             "monthly_cost": "7.25",
-            "rules": "PWG rate sheet (30-day cycle): pooled voice/data units, unlimited text. 650 units $7.25 (overage $0.012); 1,000 units $10.00 ($0.011); 1,650 units $15.00 ($0.010); 2,950 units $26.50 ($0.009). Minimum ARPU $8.00 across all Option 3 subscribers combined."
+            "rules": "PWG rate sheet (30-day cycle): pooled voice/data units, unlimited text. 650 units $7.25 (overage $0.012); 1,000 units $10.00 ($0.011); 1,650 units $15.00 ($0.010); 2,950 units $26.50 ($0.009). Minimum ARPU $8.00 across all Option 3 subscribers combined.",
+            "pooled": true,
+            "unit": "units",
+            "unlimited_text": true,
+            "included_units": 650,
+            "overage": "0.012",
+            "min_arpu": "8.00",
+            "tiers": [
+                {
+                    "units": 650,
+                    "mrc": "7.25",
+                    "overage": "0.012"
+                },
+                {
+                    "units": 1000,
+                    "mrc": "10.00",
+                    "overage": "0.011"
+                },
+                {
+                    "units": 1650,
+                    "mrc": "15.00",
+                    "overage": "0.010"
+                },
+                {
+                    "units": 2950,
+                    "mrc": "26.50",
+                    "overage": "0.009"
+                }
+            ]
         },
         {
             "code": "M04SUSPEND",
             "name": "Option 4",
             "monthly_cost": "0.50",
-            "rules": "PWG rate sheet (30-day cycle): MRC $0.50. Voice $0.0175 per minute, text $0.005, data $0.03 (per MB). Not pooled. No overage."
+            "rules": "PWG rate sheet (30-day cycle): MRC $0.50. Voice $0.0175 per minute, text $0.005, data $0.03 (per MB). Not pooled. No overage.",
+            "pooled": false,
+            "unit": null,
+            "rate_minute": "0.0175",
+            "rate_text": "0.005",
+            "rate_mb": "0.03"
         },
         {
             "code": "G01POOL500",
             "name": "Plan 1",
             "monthly_cost": "3.00",
-            "rules": "Government Program Pooled Rate Plan, Plan 1 (PWG contract, section D). MRC $3.00 x the Daily Average Subscriber Count on this plan. 500 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 500 units, (average - 500) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available."
+            "rules": "Government Program Pooled Rate Plan, Plan 1 (PWG contract, section D). MRC $3.00 x the Daily Average Subscriber Count on this plan. 500 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 500 units, (average - 500) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available.",
+            "pooled": true,
+            "unit": "units",
+            "unlimited_text": true,
+            "included_units": 500,
+            "overage": "0.005"
         },
         {
             "code": "G02POOL750",
             "name": "Plan 2",
             "monthly_cost": "3.50",
-            "rules": "Government Program Pooled Rate Plan, Plan 2 (PWG contract, section D). MRC $3.50 x the Daily Average Subscriber Count on this plan. 750 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 750 units, (average - 750) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available."
+            "rules": "Government Program Pooled Rate Plan, Plan 2 (PWG contract, section D). MRC $3.50 x the Daily Average Subscriber Count on this plan. 750 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 750 units, (average - 750) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available.",
+            "pooled": true,
+            "unit": "units",
+            "unlimited_text": true,
+            "included_units": 750,
+            "overage": "0.005"
         },
         {
             "code": "G03POOL3000",
             "name": "Plan 3",
             "monthly_cost": "10.00",
-            "rules": "Government Program Pooled Rate Plan, Plan 3 (PWG contract, section D). MRC $10.00 x the Daily Average Subscriber Count on this plan. 3,000 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 3,000 units, (average - 3,000) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available."
+            "rules": "Government Program Pooled Rate Plan, Plan 3 (PWG contract, section D). MRC $10.00 x the Daily Average Subscriber Count on this plan. 3,000 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 3,000 units, (average - 3,000) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available.",
+            "pooled": true,
+            "unit": "units",
+            "unlimited_text": true,
+            "included_units": 3000,
+            "overage": "0.005"
         },
         {
             "code": "G04POOL5000",
             "name": "Plan 4",
             "monthly_cost": "15.50",
-            "rules": "Government Program Pooled Rate Plan, Plan 4 (PWG contract, section D). MRC $15.50 x the Daily Average Subscriber Count on this plan. 5,000 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 5,000 units, (average - 5,000) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available."
+            "rules": "Government Program Pooled Rate Plan, Plan 4 (PWG contract, section D). MRC $15.50 x the Daily Average Subscriber Count on this plan. 5,000 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 5,000 units, (average - 5,000) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available.",
+            "pooled": true,
+            "unit": "units",
+            "unlimited_text": true,
+            "included_units": 5000,
+            "overage": "0.005"
         },
         {
             "code": "G05POOL10000",
             "name": "Plan 5",
             "monthly_cost": "25.00",
-            "rules": "Government Program Pooled Rate Plan, Plan 5 (PWG contract, section D). MRC $25.00 x the Daily Average Subscriber Count on this plan. 10,000 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 10,000 units, (average - 10,000) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available."
+            "rules": "Government Program Pooled Rate Plan, Plan 5 (PWG contract, section D). MRC $25.00 x the Daily Average Subscriber Count on this plan. 10,000 MB/MOU service units per subscriber each billing cycle, pooled among the lines on this plan. SMS unlimited. Overage: if the plan's average use per subscriber is over 10,000 units, (average - 10,000) x $0.005 per unit x the Daily Average Subscriber Count. Includes domestic toll for voice; excludes international long distance and roaming. International roaming not available.",
+            "pooled": true,
+            "unit": "units",
+            "unlimited_text": true,
+            "included_units": 10000,
+            "overage": "0.005"
         },
         {
             "code": "M05825POOL",
             "name": "MRC $8.25",
             "monthly_cost": "8.25",
-            "rules": "MRC $8.25. Unlimited talk and text, 2 GB data, pooled. Overage $0.01 per MB (owner, Dec 4 2026)."
+            "rules": "MRC $8.25. Unlimited talk and text, 2 GB data, pooled. Overage $0.01 per MB (owner, Dec 4 2026).",
+            "pooled": true,
+            "unit": "mb",
+            "unlimited_talk": true,
+            "unlimited_text": true,
+            "included_units": 2048,
+            "overage": "0.01"
         }
     ]
 }

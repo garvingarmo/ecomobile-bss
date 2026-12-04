@@ -39,6 +39,61 @@ final class Functions
         'plan_list' => ['Plan list', false, null],
     ];
 
+    /** Areas, in the order the staff site lists them. */
+    public const AREAS = [
+        'Lookups' => ['sim_status', 'line_details', 'usage', 'device_check', 'coverage', 'address_validation', 'plan_list'],
+        'Activation and ports' => ['activate', 'esim_profile', 'port_in', 'port_out'],
+        'Plans and balance' => ['renew_plan', 'change_plan', 'adjust_balance', 'features', 'family_lines'],
+        'Line changes' => ['suspend', 'restore', 'deactivate', 'reactivate', 'change_sim', 'change_imei', 'change_number', 'e911', 'voicemail'],
+        'Messages and tools' => ['sms', 'network_tools'],
+    ];
+
+    /** What each function is used for, in a few words. */
+    public const USED_FOR = [
+        'sim_status' => 'Is the SIM valid, free, and which carrier it belongs to (activation, SIM lookup).',
+        'device_check' => 'Is the phone compatible and unlocked (IMEI), eSIM capable.',
+        'coverage' => 'Is there service at the ZIP or address.',
+        'line_details' => 'The line\'s status, plan, balances and features (support, sync).',
+        'usage' => 'Balances and usage of the line (support, wholesale optimization).',
+        'activate' => 'Turn on a new line on a SIM or eSIM with a plan.',
+        'esim_profile' => 'The eSIM QR code / activation code for the customer.',
+        'renew_plan' => 'Buy or renew the plan on the line (top-up, renewal).',
+        'change_plan' => 'Move the line to another plan (upgrade, downgrade, suspend plan).',
+        'features' => 'Add or remove a carrier feature (SOC), e.g. Wi-Fi Calling.',
+        'adjust_balance' => 'Add or remove minutes, texts or data on the line.',
+        'suspend' => 'Hotline the line (non-payment, lost phone).',
+        'restore' => 'Remove the hotline.',
+        'deactivate' => 'Disconnect the line.',
+        'reactivate' => 'Reconnect a disconnected line within the reactivation window.',
+        'change_sim' => 'Move the line to another SIM (lost or damaged SIM).',
+        'change_imei' => 'Tell the carrier about a new phone.',
+        'change_number' => 'Give the line a new phone number.',
+        'e911' => 'Set the E911 address (needed for Wi-Fi Calling).',
+        'address_validation' => 'Check an address before E911 or shipping.',
+        'port_in' => 'Bring a customer\'s number from another carrier.',
+        'port_out' => 'Answer a port-out request (number leaving).',
+        'family_lines' => 'Link lines that share one balance (family, pooled).',
+        'voicemail' => 'Reset the voicemail password or language.',
+        'sms' => 'Send a text message to the line.',
+        'network_tools' => 'Network refresh and other carrier tools.',
+        'plan_list' => 'The carrier\'s plans, to keep carrier plans in sync.',
+    ];
+
+    /**
+     * What is built for each carrier (code in app/Suppliers): live = proven against the carrier; written = built, not yet
+     * tested with the carrier. Anything else is not built.
+     */
+    public const BUILT = [
+        'pwg' => ['sim_status' => 'live', 'line_details' => 'live'],
+        '321' => ['sim_status' => 'written', 'activate' => 'written', 'line_details' => 'written', 'suspend' => 'written',
+            'restore' => 'written', 'deactivate' => 'written', 'adjust_balance' => 'written'],
+    ];
+
+    public static function built(string $carrier, string $key): ?string
+    {
+        return self::BUILT[$carrier][$key] ?? null;
+    }
+
     public static function label(string $key): string
     {
         return self::ALL[$key][0] ?? $key;

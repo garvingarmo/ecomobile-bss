@@ -1,31 +1,49 @@
 @extends('layouts.staff')
 @section('title', $carrier->name.' plans')
 @section('content')
-    @php($admin = auth()->user()->hasRole('admin'))
-    @php($perLine = \App\Carriers\PlanFormats\PlanFormats::for($carrier)?->costPerLine() ?? false)
+    @php
+        $admin = auth()->user()->hasRole('admin');
+    @endphp
+    @php
+        $perLine = \App\Carriers\PlanFormats\PlanFormats::for($carrier)?->costPerLine() ?? false;
+    @endphp
     <x-head :title="$carrier->name" :status="$carrier->status" :back="route('staff.carriers')" back-label="Carriers">
         <x-slot:tabs>@include('staff.carriers._tabs')</x-slot:tabs>
     </x-head>
 
+    @php
+        $PF = \App\Carriers\PlanFormats\PlanFormats::class;
+        $val = fn ($p, $k) => $format && ($p->raw['format'] ?? null) === $format->id() && array_key_exists($k, $p->raw['values'] ?? []) && array_key_exists($k, $format->fields())
+            ? $PF::display($format, $k, $p->raw['values'][$k]) : null;
+    @endphp
+    <x-section>
+        <form method="get" action="{{ route('staff.carriers.plans', $carrier) }}" class="filters">
+            <select name="status"><option value="">All statuses</option>@foreach (\App\Models\CarrierPlan::STATUSES as $st)<option value="{{ $st }}" @selected(($f['status'] ?? '') === $st)>{{ ucfirst($st) }}</option>@endforeach</select>
+            <select name="used"><option value="">Used or not</option><option value="yes" @selected(($f['used'] ?? '') === 'yes')>Used by an EcoMobile plan</option><option value="no" @selected(($f['used'] ?? '') === 'no')>Not used</option></select>
+            <input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Code or name">
+            <button class="btn ghost" type="submit">Show</button>
+        </form>
+    </x-section>
+
     <x-section title="Plans" :lead="$carrier->name.'\'s own plans'.($perLine ? ', with the billing code each new line is activated on' : ' and wholesale costs').'. New plans start unconfirmed.'" flush>
         <x-slot:actions>@if ($admin)<a class="btn" href="{{ route('staff.carriers.plans.new', $carrier) }}">Add a plan</a>@endif</x-slot:actions>
         @if ($plans->isEmpty())
-            <p class="empty">No plans yet.</p>
+            <p class="empty">No plans{{ array_filter($f) ? ' match these filters' : ' yet' }}.</p>
         @else
             <div class="table-scroll"><table>
-                <thead><tr><th>Code</th><th>Name</th><th>Status</th><th>Allowance</th><th class="num">Days</th><th>eSIM</th><th>{{ $perLine ? 'Billing code' : 'Cost / month' }}</th></tr></thead>
+                <thead><tr><th>Plan</th><th>Status</th>@if ($format)<th>Type</th>@endif<th>Allowance</th><th class="num">Days</th>@if ($format)<th>Throttle</th>@endif<th>{{ $perLine ? 'Billing code' : 'Cost / month' }}</th><th>Used by</th></tr></thead>
                 <tbody>
                 @foreach ($plans as $p)
-                    @php($cost = $p->costOn())
                     <tr>
-                        <td class="code"><a href="{{ route('staff.carriers.plans.edit', [$carrier, $p]) }}">{{ $p->code }}</a></td>
-                        <td>{{ $p->name }}</td>
+                        <td><a href="{{ route('staff.carriers.plans.edit', [$carrier, $p]) }}"><b class="code">{{ $p->code }}</b></a><span class="sub">{{ $p->name }}</span></td>
                         <td><x-status :value="$p->status" /></td>
+                        @if ($format)<td>{{ $val($p, 'product_type') ?? '–' }}</td>@endif
                         <td class="wrap">{{ Fmt::allowance($p) }}</td>
                         <td class="num">{{ $p->validity_days ?? '–' }}</td>
-                        <td>{{ $p->esim_allowed ? 'Yes' : 'No' }}</td>
+                        @if ($format)<td class="wrap">{{ $val($p, 'throttles') ?? '–' }}</td>@endif
                         <td>@if ($perLine)@if ($p->billingCode)<a class="code" href="{{ route('staff.carriers.billing-codes.show', [$carrier, $p->billingCode]) }}">{{ $p->billingCode->code }}</a><span class="sub">{{ Fmt::money($p->billingCode->costOn()) }} a month</span>@else – @endif
-                            @else{{ Fmt::money($cost) }}@endif</td>
+                            @else{{ Fmt::money($p->costOn()) }}@endif</td>
+                        <td>@forelse ($usedBy[$p->id] ?? [] as $ep)<a href="{{ route('staff.plans.show', $ep) }}">{{ $ep->code }}</a>@if (! $loop->last), @endif @empty <span class="muted">not used</span> @endforelse</td>
                     </tr>
                 @endforeach
                 </tbody>

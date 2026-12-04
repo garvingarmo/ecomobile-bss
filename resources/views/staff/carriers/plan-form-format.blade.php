@@ -18,6 +18,32 @@
 
     @if ($plan->exists && ($plan->raw['format'] ?? null) === $format->id())
         @php
+            $PF = \App\Carriers\PlanFormats\PlanFormats::class;
+            $shown = [];
+            foreach ($fields as $k => $d) {
+                if (! array_key_exists($k, $values) || $d[2] === 'switch' || $d[2] === 'throttles') { continue; }
+                $shown[$d[0]][$d[1]] = $PF::display($format, $k, $values[$k]) ?: '–';
+            }
+            $on = collect($fields)->filter(fn ($d, $k) => $d[2] === 'switch' && ! empty($values[$k]))->map(fn ($d) => $d[1])->values();
+        @endphp
+        <x-section :title="'As '.$carrier->name.' has it'" :lead="'The plan\'s settings at '.$carrier->name.', read only. Change them under Edit below.'">
+            @foreach ($shown as $title => $items)
+                <div class="block-label" @if (! $loop->first) style="margin-top:16px" @endif>{{ $title }}</div>
+                <x-facts cols="2" :items="$items" />
+            @endforeach
+            <div class="block-label" style="margin-top:16px">Throttles</div>
+            <p style="margin:0">{{ $PF::display($format, 'throttles', $values['throttles'] ?? []) }}</p>
+            <div class="block-label" style="margin-top:16px">Switched on</div>
+            @if ($on->isEmpty())<p class="empty" style="margin:0">None.</p>@else<div class="tags">@foreach ($on as $t)<span class="tag">{{ $t }}</span>@endforeach</div>@endif
+        </x-section>
+
+        <x-section title="EcoMobile plans on it" :lead="$usedBy->isEmpty() ? 'No EcoMobile plan uses this carrier plan yet.' : null">
+            @if ($usedBy->isNotEmpty())<div class="tags">@foreach ($usedBy as $ep)<a class="tag" href="{{ route('staff.plans.show', $ep) }}">{{ $ep->code }} · {{ $ep->name }}</a>@endforeach</div>@endif
+        </x-section>
+    @endif
+
+    @if ($plan->exists && ($plan->raw['format'] ?? null) === $format->id())
+        @php
             $bc = $plan->billingCode;
             $mb = fn ($v) => $v === null ? 'Not set' : number_format($v).' MB';
             $labels = ['billing_code_id' => 'Billing code', 'data_mb' => 'Total data', 'high_speed_mb' => 'High-speed data', 'talk_minutes' => 'Talk', 'texts' => 'Texts',
@@ -39,12 +65,19 @@
         </x-section>
     @endif
 
+    @php
+        $editOpen = ! $plan->exists || $errors->any() || ($plan->raw['format'] ?? null) !== $format->id();
+    @endphp
+    <details class="edit-block" @if ($editOpen) open @endif>
+    <summary class="edit-summary">{{ $plan->exists ? 'Edit '.$carrier->name.' settings' : 'Plan set-up' }}</summary>
     <form method="post" action="{{ $plan->exists ? route('staff.carriers.plans.update', [$carrier, $plan]) : route('staff.carriers.plans.create', $carrier) }}">
         @csrf
         @foreach ($sections as $title => $defs)
             <x-section :title="$title" :lead="$title === 'Throttles' ? $defs['throttles'][5] : null">
                 @if ($title === 'Throttles')
-                    @php($speeds = $defs['throttles'][3])
+                    @php
+                        $speeds = $defs['throttles'][3];
+                    @endphp
                     @foreach ($throttles as $i => $t)
                         <div class="form-grid" style="margin-bottom:10px">
                             <div class="field"><label>Speed</label><select name="v[throttles][{{ $i }}][speed]"><option value=""></option>@foreach ($speeds as $sk => $sl)<option value="{{ $sk }}" @selected(($t['speed'] ?? '') === $sk)>{{ $sl }}</option>@endforeach</select>@error("v.throttles.$i.speed")<div class="err">{{ $message }}</div>@enderror</div>
@@ -53,7 +86,9 @@
                     @endforeach
                     <p class="hint">Save to get more empty rows.</p>
                 @else
-                    @php($switches = array_filter($defs, fn ($d) => $d[2] === 'switch'))
+                    @php
+                        $switches = array_filter($defs, fn ($d) => $d[2] === 'switch');
+                    @endphp
                     <div class="form-grid">
                         @foreach ($defs as $k => [$sec, $label, $type, $options, $required])
                             @continue($type === 'switch')
@@ -97,6 +132,7 @@
             <div class="form-foot"><button class="btn" type="submit">Save plan</button></div>
         </x-section>
     </form>
+    </details>
 
     @if ($format->costPerLine())
         <x-section title="Wholesale cost"><p class="empty" style="margin:0">{{ $carrier->name }}'s cost is per line, through the line's billing code, not per plan: see <a href="{{ route('staff.carriers.billing-codes', $carrier) }}">billing codes</a>.</p></x-section>

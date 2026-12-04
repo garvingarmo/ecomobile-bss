@@ -36,7 +36,40 @@ class CarrierController
             'queue' => CarrierRequest::where('carrier', $carrier->code)->whereIn('status', ['waiting', 'sending', 'unclear'])
                 ->selectRaw('status, count(*) as n, min(created_at) as oldest')->groupBy('status')->get()->keyBy('status'),
             'settingKeys' => array_keys(Carrier::DEFAULT_SETTINGS),
+            'lastCalls' => $this->lastCalls($carrier),
+            'recentCalls' => \App\Models\SupplierCall::where('supplier', $carrier->code)->orderByDesc('id')->limit(10)->get(),
         ]);
+    }
+
+    /** function => the latest call to the carrier for it (by the carrier's call names), or null. */
+    private function lastCalls(Carrier $carrier): array
+    {
+        $latest = \App\Models\SupplierCall::where('supplier', $carrier->code)
+            ->whereIn('id', \App\Models\SupplierCall::where('supplier', $carrier->code)->selectRaw('max(id)')->groupBy('operation'))
+            ->get()->keyBy(fn ($c) => strtolower($c->operation));
+        $out = [];
+        foreach ($carrier->functions()->get() as $f) {
+            $names = array_map(fn ($n) => strtolower(trim($n)), preg_split('/[,\/]+/', (string) $f->carrier_call) ?: []);
+            $out[$f->function] = collect($names)->map(fn ($n) => $latest[$n] ?? null)->filter()->sortByDesc('id')->first();
+        }
+
+        return $out;
+    }
+
+    /** Contacts at the carrier (support, escalation, account manager). Admin. */
+    public function contacts(Request $request, Carrier $carrier): RedirectResponse
+    {
+        $data = $request->validate([
+            'contacts' => ['array', 'max:10'],
+            'contacts.*.role' => ['nullable', 'string', 'max:60'], 'contacts.*.name' => ['nullable', 'string', 'max:100'],
+            'contacts.*.email' => ['nullable', 'email', 'max:150'], 'contacts.*.phone' => ['nullable', 'string', 'max:40'],
+            'contacts.*.notes' => ['nullable', 'string', 'max:255'],
+        ]);
+        $rows = array_values(array_filter(array_map(fn ($r) => array_map(fn ($v) => $v === null ? null : trim($v), $r), $data['contacts'] ?? []),
+            fn ($r) => ($r['name'] ?? '') !== '' || ($r['email'] ?? '') !== '' || ($r['phone'] ?? '') !== ''));
+        $carrier->update(['contacts' => $rows]);
+
+        return back()->with('ok', 'Contacts saved.');
     }
 
     public function status(Request $request, Carrier $carrier): RedirectResponse
@@ -70,6 +103,9 @@ class CarrierController
     public function function(Request $request, Carrier $carrier, string $function): RedirectResponse
     {
         abort_unless(array_key_exists($function, Functions::ALL), 404);
+        if ($request->boolean('enabled') && Functions::built($carrier->code, $function) === null) {
+            return back()->withErrors(['function' => Functions::label($function).' is not built for '.$carrier->name.' yet.']);
+        }
         $f = CarrierFunction::firstOrCreate(['carrier_id' => $carrier->id, 'function' => $function],
             ['changes' => Functions::changes($function), 'offered' => false]);
         $data = $request->validate(['enabled' => ['required', 'boolean'], 'carrier_call' => ['nullable', 'string', 'max:150']]);

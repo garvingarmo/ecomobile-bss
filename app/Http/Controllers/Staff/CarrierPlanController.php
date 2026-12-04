@@ -15,13 +15,31 @@ use Illuminate\View\View;
 /** A carrier's own plans (with wholesale cost history) and features (SOCs). Changes: admin. */
 class CarrierPlanController
 {
-    public function index(Carrier $carrier): View
+    public function index(Request $request, Carrier $carrier): View
     {
+        $f = $request->validate(['status' => ['nullable', Rule::in(CarrierPlan::STATUSES)], 'used' => ['nullable', 'in:yes,no'], 'q' => ['nullable', 'string', 'max:60']]);
+        $plans = $carrier->plans()->with('billingCode')
+            ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
+            ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('code', 'like', "%{$v}%")->orWhere('name', 'like', "%{$v}%")))
+            ->orderByRaw("case status when 'live' then 0 when 'unconfirmed' then 1 else 2 end")->orderBy('code')->get();
+        $usedBy = $this->usedBy($plans->pluck('id')->all());
+        if (($f['used'] ?? null) !== null) {
+            $plans = $plans->filter(fn ($p) => ($f['used'] === 'yes') === isset($usedBy[$p->id]))->values();
+        }
+
         return view('staff.carriers.plans', [
-            'carrier' => $carrier,
-            'plans' => $carrier->plans()->orderByRaw("case status when 'unconfirmed' then 0 when 'live' then 1 else 2 end")->orderBy('code')->get(),
+            'carrier' => $carrier, 'plans' => $plans, 'usedBy' => $usedBy, 'f' => $f,
+            'format' => PlanFormats::for($carrier),
             'features' => $carrier->features()->orderBy('code')->get(),
         ]);
+    }
+
+    /** carrier_plan_id => EcoMobile plans currently mapped to it. */
+    private function usedBy(array $carrierPlanIds): array
+    {
+        return \App\Models\PlanCarrierMapping::with('plan')->whereIn('carrier_plan_id', $carrierPlanIds)
+            ->where('effective_from', '<=', now())->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', now()))
+            ->get()->groupBy('carrier_plan_id')->map(fn ($ms) => $ms->pluck('plan')->filter()->unique('id')->values())->all();
     }
 
     public function form(Carrier $carrier, ?CarrierPlan $plan = null): View
@@ -35,6 +53,7 @@ class CarrierPlanController
 
         return view($format ? 'staff.carriers.plan-form-format' : 'staff.carriers.plan-form',
             ['carrier' => $carrier, 'plan' => $plan, 'format' => $format, 'values' => $values,
+                'usedBy' => $plan->exists ? ($this->usedBy([$plan->id])[$plan->id] ?? collect()) : collect(),
                 'fields' => $format ? PlanFormats::fields($format, $carrier) : []]);
     }
 

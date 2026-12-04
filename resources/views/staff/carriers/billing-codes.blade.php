@@ -12,7 +12,7 @@
             <p class="empty">No billing codes yet.</p>
         @else
             <div class="table-scroll"><table>
-                <thead><tr><th>Code</th><th>Name</th><th class="num">Per month</th><th>Status</th><th>Plans on it</th><th>Rules</th></tr></thead>
+                <thead><tr><th>Code</th><th>Name</th><th class="num">Per month</th><th>Status</th><th>Rules</th><th>Plans on it</th></tr></thead>
                 <tbody>
                 @foreach ($codes as $c)
                     <tr>
@@ -20,8 +20,8 @@
                         <td>{{ $c->name }}</td>
                         <td class="num">{{ Fmt::money($c->costOn()) }}</td>
                         <td><x-status :value="$c->status" /></td>
+                        <td class="wrap">{{ $c->summary() }}</td>
                         <td class="code">{{ $c->plans->pluck('code')->implode(', ') ?: '–' }}</td>
-                        <td class="wrap">{{ \Illuminate\Support\Str::limit($c->rules ?? '–', 110) }}</td>
                     </tr>
                 @endforeach
                 </tbody>

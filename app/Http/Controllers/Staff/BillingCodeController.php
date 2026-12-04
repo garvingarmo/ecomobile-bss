@@ -20,11 +20,15 @@ class BillingCodeController
         ]);
     }
 
-    public function show(Carrier $carrier, CarrierBillingCode $code): View
+    public function show(Request $request, Carrier $carrier, CarrierBillingCode $code): View
     {
         abort_if($code->carrier_id !== $carrier->id, 404);
+        $use = $request->validate(['minutes' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'texts' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'mb' => ['nullable', 'integer', 'min:0', 'max:10000000']]);
+        $estimate = $request->hasAny(['minutes', 'texts', 'mb'])
+            ? $code->estimate((int) ($use['minutes'] ?? 0), (int) ($use['texts'] ?? 0), (int) ($use['mb'] ?? 0)) : null;
 
-        return view('staff.carriers.billing-code', ['carrier' => $carrier, 'code' => $code->load(['costs', 'plans'])]);
+        return view('staff.carriers.billing-code', ['carrier' => $carrier, 'code' => $code->load(['costs', 'plans']), 'use' => $use, 'estimate' => $estimate]);
     }
 
     public function save(Request $request, Carrier $carrier, ?CarrierBillingCode $code = null): RedirectResponse
@@ -37,12 +41,24 @@ class BillingCodeController
             'status' => ['required', Rule::in(CarrierBillingCode::STATUSES)],
             'rules' => ['nullable', 'string', 'max:5000'],
             'monthly' => [$code ? 'nullable' : 'required', 'numeric', 'min:0', 'max:100000'],
+            'unit' => ['nullable', Rule::in(array_keys(CarrierBillingCode::UNITS))],
+            'included_units' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'overage' => ['nullable', 'numeric', 'min:0', 'max:100'], 'rate_minute' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'rate_text' => ['nullable', 'numeric', 'min:0', 'max:100'], 'rate_mb' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'min_arpu' => ['nullable', 'numeric', 'min:0', 'max:1000'],
         ]);
+        $micros = fn ($k) => $request->filled($k) ? (int) round(((float) $request->input($k)) * 1_000_000) : null;
+        $ruleFields = $request->has('unit') ? [
+            'pooled' => $request->boolean('pooled'), 'unit' => $data['unit'] ?? null, 'included_units' => $data['included_units'] ?? null,
+            'unlimited_talk' => $request->boolean('unlimited_talk'), 'unlimited_text' => $request->boolean('unlimited_text'),
+            'overage_micros' => $micros('overage'), 'rate_minute_micros' => $micros('rate_minute'), 'rate_text_micros' => $micros('rate_text'),
+            'rate_mb_micros' => $micros('rate_mb'), 'min_arpu_cents' => $request->filled('min_arpu') ? (int) round(((float) $data['min_arpu']) * 100) : null,
+        ] : [];
         if ($code && $data['status'] === 'retired' && ($used = $code->plans()->where('status', '!=', 'retired')->pluck('code')->all())) {
             return back()->withErrors(['status' => "{$code->code} is the billing code of plan(s) ".implode(', ', $used).': give them another code first.']);
         }
         $code ??= new CarrierBillingCode(['carrier_id' => $carrier->id]);
-        $code->fill(['code' => $data['code'], 'name' => $data['name'], 'status' => $data['status'], 'rules' => $data['rules'] ?? null])->save();
+        $code->fill(['code' => $data['code'], 'name' => $data['name'], 'status' => $data['status'], 'rules' => $data['rules'] ?? null] + $ruleFields)->save();
         if (isset($data['monthly']) && $data['monthly'] !== null && $code->costOn() !== (int) round($data['monthly'] * 100)) {
             $code->setCost((int) round($data['monthly'] * 100), now()->toDateString(), $this->by($request));
         }

@@ -42,15 +42,17 @@ class BillingCodesLoad extends Command
                 continue;
             }
             $cents = (int) round($cost * 100);
+            $rules = self::ruleFields($c);
             $bc = CarrierBillingCode::where('carrier_id', $carrier->id)->where('code', $code)->first();
             $now = $bc?->costOn();
-            $what = $bc === null ? 'new' : (($bc->name === $c['name'] && $bc->rules === ($c['rules'] ?? $bc->rules) && $now === $cents) ? 'unchanged' : 'updated');
+            $sameRules = $bc !== null && collect($rules)->every(fn ($v, $k) => $bc->$k == $v);
+            $what = $bc === null ? 'new' : (($bc->name === $c['name'] && $bc->rules === ($c['rules'] ?? $bc->rules) && $now === $cents && $sameRules) ? 'unchanged' : 'updated');
             $rows[] = [$code, $c['name'], '$'.number_format($cents / 100, 2).($now !== null && $now !== $cents ? ' (was $'.number_format($now / 100, 2).')' : ''), $what];
 
             if ($apply && $what !== 'unchanged') {
-                DB::transaction(function () use ($bc, $carrier, $code, $c, $cents, $now) {
+                DB::transaction(function () use ($bc, $carrier, $code, $c, $cents, $now, $rules) {
                     $bc ??= new CarrierBillingCode(['carrier_id' => $carrier->id, 'code' => $code]);
-                    $bc->fill(['name' => $c['name'], 'rules' => $c['rules'] ?? $bc->rules])->save();
+                    $bc->fill(['name' => $c['name'], 'rules' => $c['rules'] ?? $bc->rules] + $rules)->save();
                     if ($now !== $cents) {
                         $bc->setCost($cents, now()->toDateString(), 'billing-codes:load', 'from '.basename($this->argument('file')));
                     }
@@ -62,5 +64,26 @@ class BillingCodesLoad extends Command
         $this->line(count($rows).' code(s) read'.($bad ? ", {$bad} refused" : '').'.');
 
         return $bad ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** The file's rule fields (dollars) as stored values (micro-dollars, cents). */
+    private static function ruleFields(array $c): array
+    {
+        $micros = fn ($d) => $d === null || $d === '' ? null : (int) round(((float) $d) * 1_000_000);
+
+        return [
+            'pooled' => (bool) ($c['pooled'] ?? false),
+            'unit' => $c['unit'] ?? null,
+            'included_units' => isset($c['included_units']) ? (int) $c['included_units'] : null,
+            'unlimited_talk' => (bool) ($c['unlimited_talk'] ?? false),
+            'unlimited_text' => (bool) ($c['unlimited_text'] ?? false),
+            'overage_micros' => $micros($c['overage'] ?? null),
+            'rate_minute_micros' => $micros($c['rate_minute'] ?? null),
+            'rate_text_micros' => $micros($c['rate_text'] ?? null),
+            'rate_mb_micros' => $micros($c['rate_mb'] ?? null),
+            'min_arpu_cents' => isset($c['min_arpu']) ? (int) round(((float) $c['min_arpu']) * 100) : null,
+            'tiers' => isset($c['tiers']) ? array_map(fn ($t) => ['units' => (int) $t['units'], 'mrc_cents' => (int) round(((float) $t['mrc']) * 100),
+                'overage_micros' => $micros($t['overage'] ?? null)], $c['tiers']) : null,
+        ];
     }
 }
