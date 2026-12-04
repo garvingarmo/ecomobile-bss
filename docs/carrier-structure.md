@@ -231,7 +231,7 @@ high-speed data, talk, texts, days, hotspot, international, rollover) that EcoMo
 true-up of overages. Billing code changes must be done by **Thursday night, Eastern time**, and a line's code can change
 **once a week**.
 
-**Owner's example:** plan 511 (1 GB, retail $10) activates on `G02POOL750` ($3.50, 750 units pooled, overage $0.005 a
+**Owner's example** (511 actually activates on `G01POOL500` today): plan 511 (1 GB, retail $10) on `G02POOL750` ($3.50, 750 units pooled, overage $0.005 a
 unit). 1,000 lines averaging 750 units cost $3,500; averaging 850, the pool is 100,000 units over: +$500, so $4,000. If
 they average 550, moving them to `G01POOL500` costs $3,000 + 50,000 units over x $0.005 = $3,250, saving $250 a month.
 Break-even between pools: 500 → 750 units costs $0.50 a line for 250 units ($0.002 a unit), so moving up beats overage once

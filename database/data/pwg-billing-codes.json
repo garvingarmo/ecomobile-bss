@@ -58,7 +58,8 @@
         {
             "code": "M05825POOL",
             "name": "MRC $8.25",
-            "monthly_cost": "8.25"
+            "monthly_cost": "8.25",
+            "rules": "MRC $8.25. Unlimited talk and text, 2 GB data, pooled. Overage $0.01 per MB (owner, Dec 4 2026)."
         }
     ]
 }
