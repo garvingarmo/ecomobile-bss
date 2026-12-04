@@ -110,6 +110,11 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'wifi_calling' => true]);
     }
 
+    public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'wifi_calling' => false]);
+    }
+
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult
     {
         return $this->ok(['remaining' => max(0, 1000 + $amount), 'adjustment' => $amount]);

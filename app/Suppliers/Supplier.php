@@ -42,6 +42,9 @@ interface Supplier
     /** Add Wi-Fi Calling with its E911 address (where the carrier does not add it with the plan). */
     public function addWifiCalling(string $msisdn, string $iccid, Address $address): SupplierResult;
 
+    /** Remove Wi-Fi Calling. */
+    public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult;
+
     /**
      * Add (positive) or remove (negative) units. $unit: data_mb, minutes, messages.
      * data: remaining, adjustment.

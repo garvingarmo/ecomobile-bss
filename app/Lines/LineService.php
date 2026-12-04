@@ -240,7 +240,7 @@ class LineService
         // 2. The plan back at the carrier.
         if ($line->carrier_plan_id !== $cp->id) {
             $r = $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
-                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code, $this->e911($line->customer)));
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code, $this->lineE911($line)));
             $line->update(['carrier_plan_id' => $cp->id]);
         }
 
@@ -264,7 +264,7 @@ class LineService
     private function renew(Line $line, string $by): string
     {
         $cp = $line->carrierPlan ?? $this->carrierPlan($line->plan, $line->carrier);
-        $r = $this->step($line, 'renew_plan', 'Buy plan '.$cp->code, $by, fn (Supplier $s) => $s->purchasePlan((string) $line->msisdn, $cp->code, $this->e911($line->customer)));
+        $r = $this->step($line, 'renew_plan', 'Buy plan '.$cp->code, $by, fn (Supplier $s) => $s->purchasePlan((string) $line->msisdn, $cp->code, $this->lineE911($line)));
         $from = $line->paid_through && $line->paid_through->isFuture() ? $line->paid_through : now();
         $line->update(['paid_through' => $this->periodEnd($line->plan, $from), 'attention' => null]);
         $this->wifiCalling($line, $r, $by);
@@ -280,7 +280,7 @@ class LineService
         $this->moveCode($line, $cp->billing_code_id, $by, urgent: false);
         if ($line->carrier_plan_id !== $cp->id) {
             $r = $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
-                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code, $this->e911($line->customer)));
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code, $this->lineE911($line)));
         }
         $old = $line->plan->name;
         $line->update(['plan_id' => $plan->id, 'carrier_plan_id' => $cp->id, 'home_billing_code_id' => $cp->billing_code_id,
@@ -407,8 +407,8 @@ class LineService
     }
 
     /**
-     * The E911 address for Wi-Fi Calling: the account's service address (as the dealer portal does), when complete and
-     * Settings → Activation sends it. Null otherwise.
+     * The account's service address as an E911 address (as the dealer portal), when complete and Settings → Activation
+     * sends it. Null otherwise.
      */
     public function e911(?Customer $customer): ?Address
     {
@@ -420,33 +420,90 @@ class LineService
         return new Address($customer->address1, $customer->address2, $customer->city, $customer->state, $customer->zip);
     }
 
+    /** A line's E911 address: its own when set, else the account's service address. */
+    public function lineE911(Line $line): ?Address
+    {
+        $a = $line->e911;
+        if ($a && ($a['street1'] ?? null) && ($a['city'] ?? null) && ($a['state'] ?? null) && ($a['zip'] ?? null)) {
+            return new Address($a['street1'], $a['street2'] ?? null, $a['city'], $a['state'], $a['zip']);
+        }
+
+        return $this->e911($line->customer);
+    }
+
     /**
-     * After a carrier call that adds a plan: when the carrier says Wi-Fi Calling was not added (PWG warning "Failed To
-     * Add WFC..."), add it with the E911 address (AddWFC). Never stops the flow: a problem is noted on the line.
+     * After a carrier call that adds a plan (with the E911 address): when the carrier says Wi-Fi Calling was not added
+     * (PWG warning "Failed To Add WFC..."), add it (AddWFC); otherwise it is on when the carrier plan has it. Never stops
+     * the flow: a problem is noted on the line.
      */
     private function wifiCalling(Line $line, SupplierResult $result, string $by): void
     {
         $failed = collect($result->warnings)->first(fn ($w) => is_string($w) && stripos($w, 'WFC') !== false);
         if ($failed === null) {
+            if (($line->fresh()->carrierPlan?->raw['values']['wifi_calling'] ?? false) && $this->lineE911($line)) {
+                $this->rememberE911($line, $this->lineE911($line), 'on');
+            }
+
             return;
         }
         try {
             $this->addWifiCalling($line, $by);
         } catch (LineProblem $e) {
-            $line->update(['attention' => 'Wi-Fi Calling not added: '.$e->getMessage()]);
+            $line->update(['wifi_calling' => 'off', 'attention' => 'Wi-Fi Calling not added: '.$e->getMessage()]);
         }
     }
 
-    /** Wi-Fi Calling with the account's service address as the E911 address (staff, or after a plan was added). */
-    public function addWifiCalling(Line $line, string $by): void
+    /** Add Wi-Fi Calling, with $address (or the line's E911 address) as the E911 address. */
+    public function addWifiCalling(Line $line, string $by, ?Address $address = null): void
     {
-        $address = $this->e911($line->customer);
+        $address ??= $this->lineE911($line);
         if ($address === null) {
-            throw new LineProblem('the account has no complete service address for E911 (street, city, state, ZIP).');
+            throw new LineProblem('no complete E911 address (street, city, state, ZIP) on the line or the account.');
         }
-        $this->step($line, 'e911', 'Add Wi-Fi Calling with E911 address '.$address->street1.', '.$address->city.' '.$address->state, $by,
+        $this->step($line, 'e911', 'Add Wi-Fi Calling (E911: '.self::addressText($address).')', $by,
             fn (Supplier $s) => $s->addWifiCalling((string) $line->msisdn, $line->iccid, $address));
-        $this->event($line, 'wifi_calling', 'Wi-Fi Calling added (E911: '.$line->customer->address().')', [], $by);
+        $this->rememberE911($line, $address, 'on');
+        $this->event($line, 'wifi_calling', 'Wi-Fi Calling on', ['e911' => self::addressText($address)], $by);
+    }
+
+    /** A new E911 address for the line's Wi-Fi Calling (e.g. the customer moved). */
+    public function updateE911(Line $line, string $by, Address $address): void
+    {
+        $this->step($line, 'e911', 'Update E911 address to '.self::addressText($address), $by,
+            fn (Supplier $s) => $s->updateE911((string) $line->msisdn, $address, $line->iccid));
+        $this->rememberE911($line, $address, $line->wifi_calling);
+        $this->event($line, 'e911_updated', 'E911 address updated', ['e911' => self::addressText($address)], $by);
+    }
+
+    public function removeWifiCalling(Line $line, string $by): void
+    {
+        $this->step($line, 'e911', 'Remove Wi-Fi Calling', $by, fn (Supplier $s) => $s->removeWifiCalling((string) $line->msisdn, $line->iccid));
+        $line->update(['wifi_calling' => 'off']);
+        $this->event($line, 'wifi_calling', 'Wi-Fi Calling off', [], $by);
+    }
+
+    /** Reads the line's features at the carrier (line details) and notes whether Wi-Fi Calling is on. */
+    public function checkWifiCalling(Line $line, string $by): string
+    {
+        $r = $this->step($line, 'line_details', 'Line details (features)', $by, fn (Supplier $s) => $s->lineInquiry((string) $line->msisdn));
+        $features = array_values(array_filter((array) ($r->data['features'] ?? []), 'is_string'));
+        $on = collect($features)->contains(fn ($f) => preg_match('/WFC|WIFI/i', $f) === 1);
+        $line->update(['wifi_calling' => $on ? 'on' : 'off']);
+        $this->event($line, 'wifi_calling', 'Checked at the carrier: Wi-Fi Calling '.($on ? 'on' : 'off'),
+            ['features' => implode(', ', $features) ?: 'none', 'status' => $r->data['status'] ?? null], $by);
+
+        return 'Wi-Fi Calling is '.($on ? 'on' : 'off').' at '.$line->carrier->name.'. Features: '.(implode(', ', $features) ?: 'none').'.';
+    }
+
+    private function rememberE911(Line $line, Address $a, ?string $wifiCalling): void
+    {
+        $line->update(['wifi_calling' => $wifiCalling, 'e911' => ['street1' => $a->street1, 'street2' => $a->street2, 'city' => $a->city,
+            'state' => $a->state, 'zip' => $a->zip]]);
+    }
+
+    private static function addressText(Address $a): string
+    {
+        return implode(', ', array_filter([$a->street1, $a->street2, $a->city, $a->state.' '.$a->zip]));
     }
 
     /** The carrier's plan for new lines waiting for payment (PWG 999), or null to activate on the plan directly. */

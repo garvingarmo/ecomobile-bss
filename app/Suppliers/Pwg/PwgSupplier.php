@@ -152,6 +152,12 @@ class PwgSupplier implements Supplier
         return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'wifi_calling' => true]);
     }
 
+    /** PWG's API document (10/23/2023) has no request to remove Wi-Fi Calling: to ask PWG. */
+    public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult
+    {
+        throw new \App\Suppliers\NotConfirmedYet('PWG has no request to remove Wi-Fi Calling in its API document: ask PWG for one (or remove it in PWG\'s portal, Features).');
+    }
+
     /** The E911 address block: STREET1... on Activate / Purchase / ChangePlan, street1... on AddWFC / UpdateE911Address. */
     private static function e911Block(?Address $a, bool $lower = false): ?array
     {

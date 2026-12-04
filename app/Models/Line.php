@@ -12,11 +12,11 @@ class Line extends Model
     public const STATUSES = ['activating', 'pending_payment', 'active', 'hotlined', 'suspended', 'deactivated', 'failed'];
 
     protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid', 'imei',
-        'zip', 'status', 'hotlined', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
+        'zip', 'status', 'hotlined', 'wifi_calling', 'e911', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
 
     protected function casts(): array
     {
-        return ['hotlined' => 'boolean', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime'];
+        return ['hotlined' => 'boolean', 'e911' => 'array', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime'];
     }
 
     public function customer(): BelongsTo
@@ -52,6 +52,17 @@ class Line extends Model
     public function events(): HasMany
     {
         return $this->hasMany(LineEvent::class)->orderByDesc('id');
+    }
+
+    /** The line's E911 address in one line, or null. */
+    public function e911Text(): ?string
+    {
+        $a = $this->e911;
+        if (! $a) {
+            return null;
+        }
+
+        return implode(', ', array_filter([$a['street1'] ?? null, $a['street2'] ?? null, $a['city'] ?? null, trim(($a['state'] ?? '').' '.($a['zip'] ?? ''))]));
     }
 
     /** The phone number as (555) 123-4567, or "not known yet". */

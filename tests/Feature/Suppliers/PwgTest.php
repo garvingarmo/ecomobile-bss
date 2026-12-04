@@ -278,6 +278,18 @@ XML;
         $pwg->suspend('9045550101');
     }
 
+    public function test_update_e911_and_remove_wifi_calling(): void
+    {
+        $ok = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="R"><statusCode>SUCCESS</statusCode></response></wholeSaleApi>';
+        Http::fake([self::URL => Http::response($ok)]);
+        $this->assertTrue($this->supplier()->updateE911('9045550101', new \App\Suppliers\Address('9 Ocean Dr', null, 'Miami Beach', 'FL', '33139'), '8901260000000001236')->ok());
+        Http::assertSent(fn (Request $r) => str_contains($r->body(), '<request type="UpdateE911Address"><mdn>9045550101</mdn><esn>8901260000000001236</esn><e911Address><street1>9 Ocean Dr</street1><city>Miami Beach</city><state>FL</state><zip>33139</zip></e911Address></request>'));
+
+        $this->expectException(NotConfirmedYet::class);
+        $this->expectExceptionMessage('ask PWG');
+        $this->supplier()->removeWifiCalling('9045550101', '8901260000000001236');
+    }
+
     public function test_disconnect_is_not_built_yet(): void
     {
         $this->expectException(NotConfirmedYet::class);

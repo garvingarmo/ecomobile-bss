@@ -194,9 +194,34 @@ class LineFlowTest extends StaffTestCase
 
         // No complete service address: noted on the line, the renewal still counts.
         $line->customer->update(['address1' => null]);
+        $line->update(['e911' => null]);
         app(LineService::class)->topUp($line->fresh(), $line->plan, 'test');
-        $this->assertStringStartsWith('Wi-Fi Calling not added: the account has no complete service address', $line->fresh()->attention);
+        $this->assertStringStartsWith('Wi-Fi Calling not added: no complete E911 address', $line->fresh()->attention);
         $this->assertCount(1, $fake->wfc);
+    }
+
+    public function test_staff_add_update_remove_and_check_wifi_calling(): void
+    {
+        CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'e911'], ['changes' => true])->update(['enabled' => true]);
+        $line = $this->line();
+        $this->assertSame(['on', '1 Main St'], [$line->wifi_calling, $line->e911['street1']]);   // 511 has Wi-Fi Calling; sent with the plan
+        $this->staff('admin');
+        $this->get("/lines/{$line->id}")->assertSee('Wi-Fi Calling')->assertSee('1 Main St, Miami, FL 33101')->assertSee('Update the E911 address');
+
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'update'])->assertSessionHasErrors('street1');
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'update', 'street1' => '9 Ocean Dr', 'city' => 'Miami Beach', 'state' => 'fl', 'zip' => '33139'])
+            ->assertSessionHas('ok', 'E911 address updated.');
+        $this->assertSame(['9 Ocean Dr', 'FL', 'on'], [$line->fresh()->e911['street1'], $line->fresh()->e911['state'], $line->fresh()->wifi_calling]);
+
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'remove'])->assertSessionHas('ok');
+        $this->assertSame('off', $line->fresh()->wifi_calling);
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'add'])->assertSessionHas('ok');   // uses the line's own E911 address
+        $this->assertSame(['on', '9 Ocean Dr'], [$line->fresh()->wifi_calling, $line->fresh()->e911['street1']]);
+        $this->assertStringContainsString('9 Ocean Dr', $line->events()->where('summary', 'like', 'Add Wi-Fi Calling%')->value('summary'));
+
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'check'])->assertSessionHas('ok');   // fake: no features
+        $this->assertSame('off', $line->fresh()->wifi_calling);
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'nope'])->assertSessionHasErrors('action');
     }
 
     public function test_carrier_warnings_are_kept_in_the_history(): void

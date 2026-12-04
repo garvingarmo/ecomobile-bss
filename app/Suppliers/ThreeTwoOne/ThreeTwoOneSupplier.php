@@ -106,6 +106,11 @@ class ThreeTwoOneSupplier implements Supplier
         throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'add Wi-Fi Calling');
     }
 
+    public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'remove Wi-Fi Calling');
+    }
+
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult
     {
         $uom = self::UNITS[$unit] ?? throw new \InvalidArgumentException("Unknown unit {$unit}.");

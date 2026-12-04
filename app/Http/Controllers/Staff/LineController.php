@@ -70,12 +70,33 @@ class LineController
         });
     }
 
+    /** Wi-Fi Calling: add / update (E911 address) / remove / check at the carrier. */
     public function wifiCalling(Request $request, Line $line, LineService $lines): RedirectResponse
     {
-        return $this->run(function () use ($line, $lines, $request) {
-            $lines->addWifiCalling($line, $this->by($request));
+        $action = $request->validate(['action' => ['required', Rule::in(['add', 'update', 'remove', 'check'])]])['action'];
+        $address = null;
+        if (in_array($action, ['add', 'update'], true) && $request->filled('street1')) {
+            $request->merge(['zip' => preg_replace('/\D/', '', (string) $request->input('zip')), 'state' => strtoupper((string) $request->input('state'))]);
+            $a = $request->validate([
+                'street1' => ['required', 'string', 'max:100'], 'street2' => ['nullable', 'string', 'max:100'],
+                'city' => ['required', 'string', 'max:60'], 'state' => ['required', Rule::in(\App\Customers\CustomerForm::STATES)],
+                'zip' => ['required', 'regex:/^\d{5}$/'],
+            ], ['zip.regex' => 'Enter a 5-digit ZIP code.', 'state.in' => 'Choose a US state.']);
+            $address = new \App\Suppliers\Address(trim($a['street1']), ($a['street2'] ?? null) ? trim($a['street2']) : null, trim($a['city']), $a['state'], $a['zip']);
+        }
+        if ($action === 'update' && $address === null) {
+            return back()->withErrors(['street1' => 'Enter the new E911 address.']);
+        }
 
-            return 'Wi-Fi Calling added with the service address as the E911 address.';
+        return $this->run(function () use ($action, $line, $lines, $request, $address) {
+            $by = $this->by($request);
+
+            return match ($action) {
+                'add' => tap('Wi-Fi Calling added.', fn () => $lines->addWifiCalling($line, $by, $address)),
+                'update' => tap('E911 address updated.', fn () => $lines->updateE911($line, $by, $address)),
+                'remove' => tap('Wi-Fi Calling removed.', fn () => $lines->removeWifiCalling($line, $by)),
+                'check' => $lines->checkWifiCalling($line, $by),
+            };
         });
     }
 
