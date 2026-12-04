@@ -24,7 +24,7 @@
                 <tbody>
                 @foreach ($customers as $c)
                     <tr>
-                        <td class="code"><a href="{{ route('staff.customers.show', $c) }}">{{ $c->account_number }}</a></td>
+                        <td class="code"><a href="{{ route('staff.customers.show', $c) }}">{{ $c->accountLabel() }}</a></td>
                         <td>{{ $c->name() }}</td>
                         <td>{{ $c->phoneDisplay() ?? '–' }}</td>
                         <td>{{ $c->email ?? '–' }}</td>

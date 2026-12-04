@@ -22,6 +22,22 @@ class CustomerTest extends StaffTestCase
     private array $holder = ['first_name' => 'Maria', 'last_name' => "O'Neil", 'phone' => '(305) 555-0142', 'email' => 'Maria@Example.test',
         'address1' => '1 Main St', 'city' => 'Miami', 'state' => 'fl', 'zip' => '33101'];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->where('function', 'activate')->update(['enabled' => true]);
+    }
+
+    /** The line part of the new-customer form. */
+    private function line(string $iccid = '8901260000000001236'): array
+    {
+        return ['carrier' => 'pwg', 'plan' => \App\Models\Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => $iccid];
+    }
+
     public function test_admin_creates_an_account_with_a_generated_pin_then_activates_from_it(): void
     {
         $this->staff('admin');
@@ -29,8 +45,9 @@ class CustomerTest extends StaffTestCase
         $this->get('/lines')->assertOk();
         $this->get('/lines/new')->assertOk();
         $this->get('/customers/new')->assertOk();
-        $this->post('/customers', $this->holder)->assertRedirect();
+        $this->post('/customers', $this->holder + $this->line())->assertRedirect();
         $this->get('/customers')->assertOk()->assertSee('EM');
+        $this->assertSame(['active', '33101'], [\App\Models\Line::sole()->status, \App\Models\Line::sole()->zip]);   // service ZIP = address ZIP
         $c = Customer::sole();
         $this->assertSame(['EM'.(1_000_000 + $c->id), '3055550142', 'maria@example.test', 'FL'], [$c->account_number, $c->phone, $c->email, $c->state]);
         $this->assertMatchesRegularExpression('/^\d{4}$/', $c->pin);
@@ -44,6 +61,53 @@ class CustomerTest extends StaffTestCase
         $this->get('/lines/new?q=305555')->assertSee('Activate a line')->assertSee($c->account_number);
     }
 
+    public function test_no_account_is_kept_unless_the_line_is_activated(): void
+    {
+        $this->staff('admin');
+        // Stopped before the carrier (SIM refused at the check): nothing stored.
+        $this->post('/customers', $this->holder + $this->line('8901260000000000000'))->assertSessionHasErrors('iccid');
+        $this->assertSame([0, 0], [Customer::count(), \App\Models\Line::count()]);
+
+        // Activate refused by the carrier: the pending account and the failed line are removed.
+        $this->refuseActivations();
+        $this->post('/customers', $this->holder + $this->line())->assertSessionHasErrors('iccid');
+        $this->assertSame([0, 0], [Customer::count(), \App\Models\Line::count()]);
+
+        // No answer: kept pending (no account number) with the line to check.
+        $this->refuseActivations(unknown: true);
+        $this->post('/customers', $this->holder + $this->line())->assertRedirect();
+        $c = Customer::sole();
+        $this->assertSame(['pending', null, 'activating'], [$c->status, $c->account_number, \App\Models\Line::sole()->status]);
+        $this->get("/customers/{$c->id}")->assertOk()->assertSee('Pending');
+    }
+
+    private function refuseActivations(bool $unknown = false): void
+    {
+        $fake = new class('pwg', $unknown) extends FakeSupplier
+        {
+            public function __construct(string $code, private readonly bool $unknown)
+            {
+                parent::__construct($code);
+            }
+
+            public function activate(ActivationRequest $request): SupplierResult
+            {
+                return $this->unknown
+                    ? new SupplierResult(\App\Suppliers\Outcome::Unknown, 'tx', errorCode: 'NO_ANSWER', errorMessage: 'No answer.')
+                    : new SupplierResult(\App\Suppliers\Outcome::Failed, 'tx', errorCode: 'GENS-1', errorMessage: 'Plan not allowed for this SIM');
+            }
+        };
+        $this->app->instance(Suppliers::class, new class($fake) extends Suppliers
+        {
+            public function __construct(private readonly Supplier $fake) {}
+
+            public function get(string $code): Supplier
+            {
+                return $this->fake;
+            }
+        });
+    }
+
     public function test_address_search_loads_only_with_a_key(): void
     {
         $this->staff('admin');
@@ -55,14 +119,14 @@ class CustomerTest extends StaffTestCase
     public function test_settings_decide_what_is_asked(): void
     {
         $this->staff('admin');
-        $this->post('/customers', ['first_name' => 'A', 'last_name' => 'B'])->assertSessionHasErrors(['address1', 'city', 'state', 'zip']);
+        $this->post('/customers', ['first_name' => 'A', 'last_name' => 'B'])->assertSessionHasErrors(['address1', 'city', 'state', 'zip', 'iccid', 'carrier']);
 
         Settings::set('activation.email', 'required', 'test', 'test');
         Settings::set('activation.address', 'off', 'test', 'test');
         Settings::set('activation.pin', 'customer', 'test', 'test');
         $this->get('/customers/new')->assertSee('Account PIN (4 digits)')->assertDontSee('Service address');
         $this->post('/customers', ['first_name' => 'A', 'last_name' => 'B', 'pin' => '1234'])->assertSessionHasErrors(['email', 'pin']);
-        $this->post('/customers', ['first_name' => 'A', 'last_name' => 'B', 'email' => 'a@b.test', 'pin' => '4821', 'address1' => 'ignored'])->assertRedirect();
+        $this->post('/customers', ['first_name' => 'A', 'last_name' => 'B', 'email' => 'a@b.test', 'pin' => '4821', 'address1' => 'ignored', 'line_zip' => '33101'] + $this->line())->assertRedirect();
         $c = Customer::sole();
         $this->assertSame(['4821', null], [$c->pin, $c->address1]);
 
@@ -72,6 +136,7 @@ class CustomerTest extends StaffTestCase
     public function test_showing_the_pin_is_logged_and_csr_cannot_create(): void
     {
         $c = Customer::create(['first_name' => 'A', 'last_name' => 'B', 'pin' => '4821', 'created_by' => 'test']);
+        $this->assertSame('EM'.(1_000_000 + $c->id), $c->account_number);
         $this->staff('csr');
         $this->post("/customers/{$c->id}/pin", ['reason' => ''])->assertSessionHasErrors('reason');
         $this->post("/customers/{$c->id}/pin", ['reason' => 'customer called, identified'])->assertSessionHas('pin', '4821');

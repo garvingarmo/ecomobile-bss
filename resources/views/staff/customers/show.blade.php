@@ -5,7 +5,7 @@
         $admin = auth()->user()->hasRole('admin');
     @endphp
     <x-head :title="$customer->name()" :status="$customer->status" :back="route('staff.customers')" back-label="Customers">
-        <x-slot:meta><span>Account <b class="code">{{ $customer->account_number }}</b></span><span>Since <b>{{ Fmt::date($customer->created_at) }}</b></span></x-slot:meta>
+        <x-slot:meta><span>Account <b class="code">{{ $customer->accountLabel() }}</b></span><span>Since <b>{{ Fmt::date($customer->created_at) }}</b></span></x-slot:meta>
         <x-slot:actions>@if ($admin)<a class="btn ghost" href="{{ route('staff.customers.edit', $customer) }}">Edit</a><a class="btn" href="{{ route('staff.customers.activate', $customer) }}">Activate a line</a>@endif</x-slot:actions>
     </x-head>
 

@@ -22,12 +22,19 @@ class Customer extends Model
 
     protected static function booted(): void
     {
-        // EM + 7 digits from the row number: EM1000001, EM1000002, ...
-        static::created(function (Customer $c) {
-            if ($c->account_number === null) {
+        // EM + 7 digits from the row number (EM1000001, ...), given when the account becomes active: an account is only
+        // finalized once its first line is activated (owner, Dec 4 2026).
+        static::saved(function (Customer $c) {
+            if ($c->account_number === null && $c->status === 'active') {
                 $c->forceFill(['account_number' => 'EM'.(1_000_000 + $c->id)])->saveQuietly();
             }
         });
+    }
+
+    /** The account number, or "pending" before the first line is activated. */
+    public function accountLabel(): string
+    {
+        return $this->account_number ?? 'Pending';
     }
 
     public function lines(): HasMany

@@ -38,8 +38,8 @@ class LineService
     /** A new line on a SIM with an EcoMobile plan (staff; test lines first). */
     public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null): Line
     {
-        if ($customer->status !== 'active') {
-            throw new LineProblem("Account {$customer->account_number} is {$customer->status}.");
+        if ($customer->status === 'closed') {
+            throw new LineProblem("Account {$customer->account_number} is closed.");
         }
         $cp = $this->carrierPlan($plan, $carrier);
         $this->ready($carrier, 'activate');

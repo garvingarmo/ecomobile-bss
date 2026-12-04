@@ -22,7 +22,7 @@
                     <tbody>
                     @foreach ($customers as $c)
                         <tr>
-                            <td class="code">{{ $c->account_number }}</td><td>{{ $c->name() }}</td><td>{{ $c->phoneDisplay() ?? '–' }}</td><td>{{ $c->email ?? '–' }}</td>
+                            <td class="code">{{ $c->accountLabel() }}</td><td>{{ $c->name() }}</td><td>{{ $c->phoneDisplay() ?? '–' }}</td><td>{{ $c->email ?? '–' }}</td>
                             <td style="text-align:right"><a class="btn sm" href="{{ route('staff.customers.activate', $c) }}">Activate a line</a></td>
                         </tr>
                     @endforeach
