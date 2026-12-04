@@ -85,6 +85,7 @@ class PlansLoad extends Command
                 ['Name', $data['name']], ['Internal name', $data['internal_name']],
                 ['Talk / text', ($data['unlimited_talk'] ? 'unlimited' : ($data['talk_minutes'] ?? '-')).' / '.($data['unlimited_text'] ? 'unlimited' : ($data['texts'] ?? '-'))],
                 ['Data', number_format((int) $data['data_mb']).' MB, '.number_format((int) $data['high_speed_mb']).' MB high speed, then '.($data['after_high_speed'] ?? '-')],
+                ['Hotspot', $data['hotspot_mb'] === null ? 'not limited' : ($data['hotspot_mb'] === 0 ? 'none' : number_format($data['hotspot_mb']).' MB')],
                 ['Cycle', $data['cycle_days'].' '.$data['cycle_type']],
                 ['States', $data['states'] ? implode(', ', $data['states']) : 'all'],
                 ['Sold in', implode(', ', $data['channels'])],

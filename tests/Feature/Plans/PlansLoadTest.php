@@ -30,6 +30,8 @@ class PlansLoadTest extends PlanTestCase
         $plan = Plan::where('code', 'ECO-1GB')->sole();
         $this->assertSame(['active', true, true, 1024, 30000], [$plan->status, $plan->unlimited_talk, $plan->unlimited_text, $plan->high_speed_mb, $plan->data_mb]);
         $this->assertSame(1000, app(PlanPricing::class)->current($plan)['price']);
+        $this->assertSame(0, $plan->hotspot_mb);
+        $this->assertSame([], app(\App\Plans\PlanService::class)->warnings($plan));   // no hotspot, as PWG 511
         $m = $plan->activeMappings()->sole();
         $this->assertSame(['511', true, 'G01POOL500'], [$m->carrierPlan->code, (bool) $m->esim_route, $m->carrierPlan->billingCode->code]);
 

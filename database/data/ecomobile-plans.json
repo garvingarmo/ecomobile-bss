@@ -2,7 +2,7 @@
     "_about": "EcoMobile plans (what dealers and customers buy). Fields as on the Plans page (app/Plans/PlanForm.php); prices in dollars. Load: php artisan plans:load database/data/ecomobile-plans.json (dry run; --apply to save). After the first load, change plans on the Plans page.",
     "plans": [
         {
-            "_source": "Owner, Dec 4 2026: the $10 plan, linked to PWG plan 511 (1 GB high speed, 30 days).",
+            "_source": "Owner, Dec 4 2026: the $10 plan, linked to PWG plan 511 (1 GB high speed, 30 days). No hotspot: PWG 511 blocks tethering (owner, Dec 4 2026).",
             "status": "active",
             "details": {
                 "code": "ECO-1GB",
@@ -23,6 +23,7 @@
                 "data_mb": 30000,
                 "high_speed_mb": 1024,
                 "after_high_speed": "128 kbps",
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
