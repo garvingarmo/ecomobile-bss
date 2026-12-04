@@ -105,7 +105,7 @@ class PlanCatalog
             ],
             'cycle' => $p->cycle_type === 'month' ? 'calendar_month' : $p->cycle_days.'_days',
             'price_cents' => $price ? array_diff_key($price, ['source' => 1]) : null,
-            'tax' => $p->tax_mode ?? Settings::get('plans.tax_display'),
+            'tax' => $p->taxDisplay(),
             'autopay_allowed' => $p->autopay_allowed,
             'autopay_discount_cents' => ['card' => $p->autopay_discount_card_cents, 'bank' => $p->autopay_discount_bank_cents],
             'advance' => ['months_max' => $p->advance_months_max, 'discount_pct' => $p->advance_discount_pct],

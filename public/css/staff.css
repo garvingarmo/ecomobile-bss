@@ -337,3 +337,7 @@ table.compare thead th a { font-weight: 700; }
 .timeline b { display: block; font-size: 14px; color: var(--ink); }
 .timeline span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 @media (max-width: 900px) { .timeline { grid-template-columns: 1fr; } }
+.timeline.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .timeline.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .timeline.six { grid-template-columns: 1fr; } }
+.setting-timeline { padding: 14px 0; border-bottom: 1px solid #eef1f6; }

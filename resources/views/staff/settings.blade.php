@@ -5,20 +5,32 @@
         <x-slot:tabs>@foreach (\App\Support\SettingsRegistry::GROUPS as $g => $t)<x-tab :href="route('staff.settings', $g)" :on="$g === $group">{{ $t }}</x-tab>@endforeach</x-slot:tabs>
     </x-head>
 
-    @if ($group === 'plans')
-        @php($life = collect(['grace_days', 'number_retention_days', 'reactivation_fee_cents'])->mapWithKeys(fn ($k) => [$k => ['value' => (int) $values['plans.'.$k], 'own' => false]])->all())
-        <x-section title="A prepaid line that is not renewed" lead="Company defaults for every plan. A plan can set its own under Edit details → More settings.">
-            @include('staff.plans._timeline', ['life' => $life])
-        </x-section>
-    @endif
 
-    <x-section>
-        <form method="post" action="{{ route('staff.settings.save', $group) }}">
-            @csrf
-            <div class="settings-list">
-                @foreach ($settings as $key => $def)
-                    @php([$g, $label, $type, $default, $min, $max, $help] = $def)
-                    @php($field = str_replace('.', '__', $key))
+    <form method="post" action="{{ route('staff.settings.save', $group) }}">
+        @csrf
+        @foreach (\App\Support\SettingsRegistry::sections($group) as $sectionTitle => $section)
+            @php
+                [$sectionLead, $keys] = $section;
+            @endphp
+            <x-section :title="count(\App\Support\SettingsRegistry::sections($group)) > 1 ? $sectionTitle : null" :lead="$sectionLead">
+                @if (in_array($section[2] ?? null, ['prepaid', 'postpaid'], true))
+                    @php
+                        $kind = $section[2];
+                        $prefix = $kind === 'postpaid' ? 'plans.postpaid.' : 'plans.';
+                        $life = collect($kind === 'postpaid' ? ['grace_days', 'suspended_days', 'number_retention_days', 'reactivation_fee_cents'] : ['grace_days', 'number_retention_days', 'reactivation_fee_cents'])
+                            ->mapWithKeys(fn ($k) => [$k => ['value' => (int) $values[$prefix.$k], 'own' => false]])->all();
+                    @endphp
+                @endif
+                <div class="settings-list">
+                @foreach ($keys as $key)
+                    @php
+                        $def = $settings[$key];
+                        [$g, $label, $type, $default, $min, $max, $help] = $def;
+                        $field = str_replace('.', '__', $key);
+                    @endphp
+                    @if (in_array($section[2] ?? null, ['prepaid', 'postpaid'], true) && $loop->index === 1)
+                        <div class="setting-timeline">@include('staff.plans._timeline', ['life' => $life, 'kind' => $kind])</div>
+                    @endif
                     <div class="setting">
                         <div class="setting-text">
                             <label for="{{ $field }}">{{ $label }}</label>
@@ -38,10 +50,13 @@
                         </div>
                     </div>
                 @endforeach
-            </div>
-            <div class="form-foot"><x-reason placeholder="e.g. owner's decision, Dec 4" /><button class="btn" type="submit">Save</button></div>
-        </form>
-    </x-section>
+                </div>
+            </x-section>
+        @endforeach
+        <x-section>
+            <div class="form-foot" style="margin:0;padding:0;border:0"><x-reason placeholder="e.g. owner's decision, Dec 4" /><button class="btn" type="submit">Save</button></div>
+        </x-section>
+    </form>
 
     <x-section title="History" flush>
         @if ($history->isEmpty())

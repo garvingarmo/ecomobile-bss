@@ -4,7 +4,7 @@
     @php
         $admin = auth()->user()->hasRole('admin');
         $S = \App\Support\Settings::class;
-        $taxShown = ($plan->tax_mode ?? $S::get('plans.tax_display')) === 'included' ? 'tax included' : 'plus tax';
+        $taxShown = $plan->taxDisplay() === 'included' ? 'tax included' : 'plus tax';
         $cycle = $plan->cycle_type === 'month' ? 'calendar month' : $plan->cycle_days.' days';
         $names = fn ($list, $map) => implode(', ', array_map(fn ($k) => $map[$k] ?? $k, $list ?? []));
     @endphp
@@ -69,7 +69,7 @@
     </x-section>
 
     @php($life = $plan->lifecycle())
-    <x-section title="When it is not renewed" :lead="collect($life)->contains('own', true) ? 'This plan has its own values (marked), the rest are the company defaults.' : 'Company defaults (Settings → Plans and lifecycle). This plan can set its own under Edit details → More settings.'">
+    <x-section :title="$plan->service_type === 'postpaid' ? 'When the bill is not paid' : 'When it is not renewed'" :lead="collect($life)->contains('own', true) ? 'This plan has its own values (marked), the rest are the company defaults.' : 'Company defaults for '.$plan->service_type.' plans (Settings → Plans and lifecycle). This plan can set its own under Edit details → More settings.'">
         @include('staff.plans._timeline', ['life' => $life, 'showOwn' => true])
     </x-section>
 

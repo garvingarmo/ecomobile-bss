@@ -1,6 +1,6 @@
 {{-- A plan as dealers and customers see it (portal, My Account): no carrier, no internal name. --}}
 @php
-    $taxIncluded = ($plan->tax_mode ?? \App\Support\Settings::get('plans.tax_display')) === 'included';
+    $taxIncluded = $plan->taxDisplay() === 'included';
     $per = $plan->cycle_type === 'month' ? 'month' : $plan->cycle_days.' days';
 @endphp
 <div class="preview-card">

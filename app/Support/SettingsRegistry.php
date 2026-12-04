@@ -29,7 +29,7 @@ final class SettingsRegistry
 
         // Plans and lifecycle: company defaults; a plan can set its own (owner, Dec 3 2026: all settings).
         'plans.tax_display' => ['plans', 'Prices are shown', 'choice', 'added', null, null,
-            'Whether prices are shown with tax added on top or with tax included (a plan can differ).',
+            'Prepaid prices with tax added on top or with tax included. A plan can differ.',
             ['added' => 'Plus tax', 'included' => 'Tax included']],
         // Lifecycle of a prepaid line (owner, Dec 4 2026): plan expires → grace period (line suspended: PWG plan 888,
         // decision 33) → deactivated → reactivation window (same number, fee) → number released.
@@ -38,6 +38,18 @@ final class SettingsRegistry
         'plans.number_retention_days' => ['plans', 'Reactivate within (days after deactivation)', 'int', 30, 0, 365,
             'After deactivation, the customer can still reactivate the same number for this many days. Then the number is released.'],
         'plans.reactivation_fee_cents' => ['plans', 'Reactivation fee ($)', 'money', 0, 0, 100000,
+            'Charged when a deactivated line is reactivated within the window. 0 = free.'],
+        // Postpaid (owner, Dec 4 2026: two lifecycles): bill due → grace (line works) → suspended → deactivated → reactivate → released.
+        'plans.postpaid.tax_display' => ['plans', 'Prices are shown', 'choice', 'added', null, null,
+            'Postpaid prices with tax added on top or with tax included. A plan can differ.',
+            ['added' => 'Plus tax', 'included' => 'Tax included']],
+        'plans.postpaid.grace_days' => ['plans', 'Grace period after the bill is due (days)', 'int', 5, 0, 60,
+            'The line keeps working while the bill is unpaid for this many days. Then it is suspended. A plan can set its own.'],
+        'plans.postpaid.suspended_days' => ['plans', 'Suspended before deactivation (days)', 'int', 30, 0, 120,
+            'The line stays suspended this many days, waiting for payment. Then it is deactivated.'],
+        'plans.postpaid.number_retention_days' => ['plans', 'Reactivate within (days after deactivation)', 'int', 30, 0, 365,
+            'After deactivation, the customer can still reactivate the same number for this many days. Then the number is released.'],
+        'plans.postpaid.reactivation_fee_cents' => ['plans', 'Reactivation fee ($)', 'money', 0, 0, 100000,
             'Charged when a deactivated line is reactivated within the window. 0 = free.'],
 
         // Carriers (owner, Dec 4 2026).
@@ -61,5 +73,24 @@ final class SettingsRegistry
     public static function group(string $group): array
     {
         return array_filter(self::ALL, fn ($s) => $s[0] === $group);
+    }
+
+    /**
+     * Sections within a settings page: title => [description, keys]. A group without sections is one section.
+     * 'prepaid' / 'postpaid' marks a section that shows that lifecycle's timeline above its fields.
+     */
+    public const SECTIONS = [
+        'plans' => [
+            'Prepaid plans' => ['Prices, and what happens when a prepaid plan is not renewed. Defaults for every prepaid plan; a plan can set its own under Edit details → More settings.',
+                ['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents'], 'prepaid'],
+            'Postpaid plans' => ['Prices, and what happens when a postpaid bill is not paid. Defaults for every postpaid plan; a plan can set its own under Edit details → More settings.',
+                ['plans.postpaid.tax_display', 'plans.postpaid.grace_days', 'plans.postpaid.suspended_days', 'plans.postpaid.number_retention_days', 'plans.postpaid.reactivation_fee_cents'], 'postpaid'],
+        ],
+    ];
+
+    /** @return array<string, array{0: ?string, 1: list<string>, 2?: string}> */
+    public static function sections(string $group): array
+    {
+        return self::SECTIONS[$group] ?? [self::GROUPS[$group] ?? $group => [null, array_keys(self::group($group))]];
     }
 }

@@ -87,18 +87,29 @@ class Plan extends Model
     }
 
     /**
-     * The plan's lifecycle values: its own where set, otherwise the company default (Settings → Plans and lifecycle).
+     * The plan's lifecycle values (decision 35): its own where set, otherwise the default for its service type
+     * (Settings → Plans and lifecycle, prepaid or postpaid). Postpaid also has suspended_days (company default only).
      *
      * @return array<string, array{value: int, own: bool}>
      */
     public function lifecycle(): array
     {
+        $prefix = $this->service_type === 'postpaid' ? 'plans.postpaid.' : 'plans.';
         $out = [];
         foreach (['grace_days', 'number_retention_days', 'reactivation_fee_cents'] as $k) {
             $own = $this->$k !== null;
-            $out[$k] = ['value' => $own ? (int) $this->$k : (int) \App\Support\Settings::get('plans.'.$k), 'own' => $own];
+            $out[$k] = ['value' => $own ? (int) $this->$k : (int) \App\Support\Settings::get($prefix.$k), 'own' => $own];
+        }
+        if ($this->service_type === 'postpaid') {
+            $out['suspended_days'] = ['value' => (int) \App\Support\Settings::get('plans.postpaid.suspended_days'), 'own' => false];
         }
 
         return $out;
+    }
+
+    /** How the plan's prices are shown: its own setting, or the default for its service type (prepaid / postpaid). */
+    public function taxDisplay(): string
+    {
+        return $this->tax_mode ?? \App\Support\Settings::get($this->service_type === 'postpaid' ? 'plans.postpaid.tax_display' : 'plans.tax_display');
     }
 }

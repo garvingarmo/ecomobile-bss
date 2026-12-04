@@ -35,4 +35,16 @@ class PlanLifecycleTest extends PlanTestCase
         $this->assertSame(['grace_days' => 7, 'number_retention_days' => 30, 'reactivation_fee_cents' => 0],
             app(\App\Plans\PlanCatalog::class)->present(Plan::sole())['when_not_renewed']);
     }
+
+    public function test_a_postpaid_plan_uses_the_postpaid_defaults(): void
+    {
+        $plan = $this->plan(['code' => 'POST-1', 'service_type' => 'postpaid']);
+        Settings::set('plans.postpaid.grace_days', 10, 't', 'postpaid rule');
+        $life = $plan->lifecycle();
+        $this->assertSame([10, 30, 0, 30], [$life['grace_days']['value'], $life['number_retention_days']['value'], $life['reactivation_fee_cents']['value'], $life['suspended_days']['value']]);
+        $this->staff('csr');
+        Settings::set('plans.postpaid.tax_display', 'included', 't', 'postpaid tax included');
+        $this->assertSame(['included', 'added'], [$plan->fresh()->taxDisplay(), $this->plan(['code' => 'PRE-1'])->taxDisplay()]);
+        $this->get('/plans/POST-1')->assertOk()->assertSee('tax included')->assertSee('When the bill is not paid')->assertSee('10 days grace')->assertSee('line keeps working');
+    }
 }
