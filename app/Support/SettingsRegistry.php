@@ -70,8 +70,8 @@ final class SettingsRegistry
             ['required' => 'Required', 'optional' => 'Optional', 'off' => 'Not asked']],
         'activation.sim_in_inventory' => ['activation', 'SIM must be in BSS inventory', 'bool', false, null, null,
             'On: a SIM not in the BSS inventory is refused. Off: it is checked with the carrier only (until the carrier\'s SIM files are imported). A SIM that is in inventory must always be free and belong to the chosen carrier.'],
-        'activation.send_holder_to_carrier' => ['activation', 'Send the account holder\'s name and address to the carrier', 'bool', true, null, null,
-            'On: the name and service address go with the activation (PWG takes them). Off: only the SIM, plan and ZIP.'],
+        'activation.send_holder_to_carrier' => ['activation', 'Send the service address as the E911 address', 'bool', true, null, null,
+            'On: the service address goes to the carrier as the E911 address (Wi-Fi Calling) with the activation, plan purchases and plan changes, and Wi-Fi Calling is added when the carrier did not. Off: no E911 address is sent.'],
 
         // Carriers (owner, Dec 4 2026).
         'carriers.activations_when_down' => ['carriers', 'Activations when a carrier is paused or down', 'choice', 'refuse', null, null,

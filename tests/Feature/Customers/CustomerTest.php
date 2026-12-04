@@ -145,14 +145,14 @@ class CustomerTest extends StaffTestCase
         $this->get("/customers/{$c->id}/activate")->assertForbidden();
     }
 
-    public function test_pwg_activate_carries_the_account_holder(): void
+    public function test_pwg_activate_sends_the_e911_address_as_pwgs_document_has_it(): void
     {
         $ok = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="R"><MDN>3055550199</MDN><statusCode>SUCCESS</statusCode></response></wholeSaleApi>';
         Http::fake(['https://pwg.test/api/' => Http::response($ok)]);
         $pwg = new \App\Suppliers\Pwg\PwgSupplier(new \App\Suppliers\Pwg\Client(['base_url' => 'https://pwg.test/api/', 'clec_id' => '1', 'username' => 'u', 'token' => 't', 'pin' => '1']));
         $r = $pwg->activate(new ActivationRequest('8901260000000001236', '33101', '511', imei: '356938035643809', billingCode: 'G01POOL500', state: 'FL',
-            holder: ['first_name' => 'Maria', 'last_name' => "O'Neil", 'address1' => '1 Main St', 'city' => 'Miami']));
+            e911: new \App\Suppliers\Address('1 Main St', null, 'Miami', 'FL', '33101')));
         $this->assertSame('3055550199', $r->data['msisdn']);
-        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="Activate"><esn>8901260000000001236</esn><imei>356938035643809</imei><planId>511</planId><firstName>Maria</firstName><lastName>O&apos;Neil</lastName><address1>1 Main St</address1><city>Miami</city><state>FL</state><zip>33101</zip><BillingCode>G01POOL500</BillingCode></request>'));
+        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="Activate"><esn>8901260000000001236</esn><planId>511</planId><zip>33101</zip><BillingCode>G01POOL500</BillingCode><E911ADDRESS><STREET1>1 Main St</STREET1><CITY>Miami</CITY><STATE>FL</STATE><ZIP>33101</ZIP></E911ADDRESS></request>'));
     }
 }

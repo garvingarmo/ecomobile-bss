@@ -87,7 +87,7 @@ final class Functions
      */
     public const BUILT = [
         'pwg' => ['sim_status' => 'live', 'line_details' => 'live', 'activate' => 'written', 'renew_plan' => 'written',
-            'change_plan' => 'written', 'billing_code' => 'written', 'suspend' => 'written', 'restore' => 'written'],
+            'change_plan' => 'written', 'billing_code' => 'written', 'suspend' => 'written', 'restore' => 'written', 'e911' => 'written'],
         '321' => ['sim_status' => 'written', 'activate' => 'written', 'line_details' => 'written', 'suspend' => 'written',
             'restore' => 'written', 'deactivate' => 'written', 'adjust_balance' => 'written'],
     ];
@@ -95,7 +95,7 @@ final class Functions
     /** The request the BSS sends for a built function, where it differs from the API document's wording. */
     public const SENDS = [
         'pwg' => ['sim_status' => 'QuerySIM', 'line_details' => 'GetServiceInfo', 'activate' => 'Activate', 'renew_plan' => 'Purchase',
-            'change_plan' => 'ChangePlan', 'billing_code' => 'ChangeBillingCode', 'suspend' => 'Hotline', 'restore' => 'RemoveHotline'],
+            'change_plan' => 'ChangePlan', 'billing_code' => 'ChangeBillingCode', 'suspend' => 'Hotline', 'restore' => 'RemoveHotline', 'e911' => 'AddWFC, UpdateE911Address'],
     ];
 
     public static function sends(string $carrier, string $key): ?string

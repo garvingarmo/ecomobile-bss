@@ -70,6 +70,15 @@ class LineController
         });
     }
 
+    public function wifiCalling(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        return $this->run(function () use ($line, $lines, $request) {
+            $lines->addWifiCalling($line, $this->by($request));
+
+            return 'Wi-Fi Calling added with the service address as the E911 address.';
+        });
+    }
+
     /** Testing only: what the expiry check does to an unpaid line (carrier suspend plan). */
     public function suspendUnpaid(Request $request, Line $line, LineService $lines): RedirectResponse
     {

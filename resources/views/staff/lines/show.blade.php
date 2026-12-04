@@ -54,6 +54,14 @@
                 </form>
             </x-section>
         @endif
+        @if (in_array($line->status, ['active', 'hotlined'], true))
+            <x-section title="Wi-Fi Calling" :lead="'E911 address: '.($line->customer?->address() ?? 'none on the account').'. Added with each plan; use this when the carrier did not add it.'">
+                <form method="post" action="{{ route('staff.lines.wifi-calling', $line) }}">
+                    @csrf
+                    <button class="btn ghost" type="submit" @disabled(! $line->customer?->address())>Add Wi-Fi Calling</button>
+                </form>
+            </x-section>
+        @endif
         @if (in_array($line->status, ['active', 'hotlined'], true) || ($line->status === 'suspended' && $line->attention))
             <details class="section edit-block" style="padding:0 18px">
                 <summary class="edit-summary">Non-payment suspension (for testing)</summary>

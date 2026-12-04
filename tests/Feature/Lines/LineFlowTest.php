@@ -157,6 +157,48 @@ class LineFlowTest extends StaffTestCase
         $this->assertSame(['suspended', '888'], [$line->fresh()->status, $line->fresh()->carrierPlan->code]);
     }
 
+    public function test_wifi_calling_is_added_when_the_carrier_did_not(): void
+    {
+        CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'e911'], ['changes' => true])->update(['enabled' => true]);
+        $line = $this->line();
+        $fake = new class('pwg') extends FakeSupplier
+        {
+            public array $wfc = [];
+
+            public function purchasePlan(string $msisdn, string $planCode, ?\App\Suppliers\Address $e911 = null): SupplierResult
+            {
+                return new SupplierResult(Outcome::Warning, 'tx', ['msisdn' => $msisdn],
+                    ['Purchase Plan Completed Successfully : Failed To Add WFC due to E911 address not provided.']);
+            }
+
+            public function addWifiCalling(string $msisdn, string $iccid, \App\Suppliers\Address $address): SupplierResult
+            {
+                $this->wfc[] = [$address->street1, $address->city, $address->state, $address->zip];
+
+                return parent::addWifiCalling($msisdn, $iccid, $address);
+            }
+        };
+        $this->app->instance(Suppliers::class, new class($fake) extends Suppliers
+        {
+            public function __construct(private readonly Supplier $fake) {}
+
+            public function get(string $code): Supplier
+            {
+                return $this->fake;
+            }
+        });
+        app(LineService::class)->topUp($line, $line->plan, 'test');
+        $this->assertSame([['1 Main St', 'Miami', 'FL', '33101']], $fake->wfc);
+        $this->assertTrue($line->events()->where('event', 'wifi_calling')->exists());
+        $this->assertNull($line->fresh()->attention);
+
+        // No complete service address: noted on the line, the renewal still counts.
+        $line->customer->update(['address1' => null]);
+        app(LineService::class)->topUp($line->fresh(), $line->plan, 'test');
+        $this->assertStringStartsWith('Wi-Fi Calling not added: the account has no complete service address', $line->fresh()->attention);
+        $this->assertCount(1, $fake->wfc);
+    }
+
     public function test_carrier_warnings_are_kept_in_the_history(): void
     {
         $line = app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test');
@@ -164,7 +206,7 @@ class LineFlowTest extends StaffTestCase
 
         $fake = new class('pwg') extends FakeSupplier
         {
-            public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+            public function purchasePlan(string $msisdn, string $planCode, ?\App\Suppliers\Address $e911 = null): SupplierResult
             {
                 return new SupplierResult(Outcome::Warning, 'tx', ['msisdn' => $msisdn], ['GENS-0420 plan already active']);
             }

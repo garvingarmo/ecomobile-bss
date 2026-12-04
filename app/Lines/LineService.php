@@ -13,6 +13,7 @@ use App\Models\LineEvent;
 use App\Models\Plan;
 use App\Models\ServiceZip;
 use App\Suppliers\ActivationRequest;
+use App\Suppliers\Address;
 use App\Suppliers\Supplier;
 use App\Suppliers\SupplierResult;
 use App\Suppliers\Suppliers;
@@ -74,16 +75,12 @@ class LineService
         }
 
         $code = $cp->billingCode;
-        $holder = Settings::get('activation.send_holder_to_carrier') ? array_filter([
-            'first_name' => $customer->first_name, 'last_name' => $customer->last_name, 'address1' => $customer->address1,
-            'address2' => $customer->address2, 'city' => $customer->city,
-        ]) : null;
-        // The service ZIP's state; the account holder's own state when the ZIP is not in the service area list.
-        $state = ServiceZip::where('zip', $zip)->value('state') ?? ($holder ? $customer->state : null);
+        $e911 = $this->e911($customer);
+        $state = ServiceZip::where('zip', $zip)->value('state') ?? $customer->state;
         // The billing code is the plan's own from the start, so starting the plan later is a plan change only.
         $result = $this->call($line, 'activate', 'Activate on plan '.$startPlan->code.($code ? ' with billing code '.$code->code : ''), $by,
             fn (Supplier $s) => $s->activate(new ActivationRequest($iccid, $zip, $startPlan->code, imei: $imei, label: 'line-'.$line->id,
-                billingCode: $code?->code, state: $state, holder: $holder ?: null)));
+                e911: $e911, billingCode: $code?->code, state: $state)));
 
         if ($result->ok()) {
             $msisdn = $result->data['msisdn'] ?? null;
@@ -95,6 +92,7 @@ class LineService
             if ($reservation) {
                 $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
             }
+            $this->wifiCalling($line, $result, $by);
             $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : '').($waiting ? ' on the activation plan '.$startPlan->code.', waiting for payment' : ''),
                 ['plan' => $plan->code, 'carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
             if ($waiting && $paid && $msisdn) {
@@ -241,8 +239,8 @@ class LineService
 
         // 2. The plan back at the carrier.
         if ($line->carrier_plan_id !== $cp->id) {
-            $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
-                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code));
+            $r = $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code, $this->e911($line->customer)));
             $line->update(['carrier_plan_id' => $cp->id]);
         }
 
@@ -253,6 +251,9 @@ class LineService
 
         $line->update(['status' => 'active', 'hotlined' => false, 'plan_id' => $plan->id, 'home_billing_code_id' => $codeId,
             'paid_through' => $this->periodEnd($plan), 'suspended_at' => null, 'attention' => null]);
+        if (isset($r)) {
+            $this->wifiCalling($line, $r, $by);
+        }
         $what = ($first ? 'Paid: '.$plan->name.' started' : 'Back in service on '.$plan->name).($same ? '' : ' (new plan)');
         $this->event($line, $first ? 'started' : 'restored', $what.' until '.$line->paid_through->format('M j, Y'),
             ['plan' => $plan->code, 'carrier_plan' => $cp->code, 'billing_code' => $line->billingCode?->code], $by);
@@ -263,9 +264,10 @@ class LineService
     private function renew(Line $line, string $by): string
     {
         $cp = $line->carrierPlan ?? $this->carrierPlan($line->plan, $line->carrier);
-        $this->step($line, 'renew_plan', 'Buy plan '.$cp->code, $by, fn (Supplier $s) => $s->purchasePlan((string) $line->msisdn, $cp->code));
+        $r = $this->step($line, 'renew_plan', 'Buy plan '.$cp->code, $by, fn (Supplier $s) => $s->purchasePlan((string) $line->msisdn, $cp->code, $this->e911($line->customer)));
         $from = $line->paid_through && $line->paid_through->isFuture() ? $line->paid_through : now();
         $line->update(['paid_through' => $this->periodEnd($line->plan, $from), 'attention' => null]);
+        $this->wifiCalling($line, $r, $by);
         $this->event($line, 'renewed', 'Renewed until '.$line->paid_through->format('M j, Y'), ['carrier_plan' => $cp->code], $by);
 
         return 'Renewed until '.$line->paid_through->format('M j, Y').'.';
@@ -277,12 +279,15 @@ class LineService
         $cp = $this->carrierPlan($plan, $line->carrier);
         $this->moveCode($line, $cp->billing_code_id, $by, urgent: false);
         if ($line->carrier_plan_id !== $cp->id) {
-            $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
-                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code));
+            $r = $this->step($line, 'change_plan', 'Change plan to '.$cp->code, $by,
+                fn (Supplier $s) => $s->changePlan((string) $line->msisdn, $line->iccid, $cp->code, $this->e911($line->customer)));
         }
         $old = $line->plan->name;
         $line->update(['plan_id' => $plan->id, 'carrier_plan_id' => $cp->id, 'home_billing_code_id' => $cp->billing_code_id,
             'paid_through' => $this->periodEnd($plan), 'attention' => null]);
+        if (isset($r)) {
+            $this->wifiCalling($line, $r, $by);
+        }
         $this->event($line, 'plan_changed', "Plan changed from {$old} to {$plan->name}", ['carrier_plan' => $cp->code, 'billing_code' => $line->billingCode?->code], $by);
 
         return "Plan changed to {$plan->name}.";
@@ -399,6 +404,49 @@ class LineService
         }
 
         return $mapping->carrierPlan;
+    }
+
+    /**
+     * The E911 address for Wi-Fi Calling: the account's service address (as the dealer portal does), when complete and
+     * Settings → Activation sends it. Null otherwise.
+     */
+    public function e911(?Customer $customer): ?Address
+    {
+        if ($customer === null || ! Settings::get('activation.send_holder_to_carrier')
+            || ! $customer->address1 || ! $customer->city || ! $customer->state || ! $customer->zip) {
+            return null;
+        }
+
+        return new Address($customer->address1, $customer->address2, $customer->city, $customer->state, $customer->zip);
+    }
+
+    /**
+     * After a carrier call that adds a plan: when the carrier says Wi-Fi Calling was not added (PWG warning "Failed To
+     * Add WFC..."), add it with the E911 address (AddWFC). Never stops the flow: a problem is noted on the line.
+     */
+    private function wifiCalling(Line $line, SupplierResult $result, string $by): void
+    {
+        $failed = collect($result->warnings)->first(fn ($w) => is_string($w) && stripos($w, 'WFC') !== false);
+        if ($failed === null) {
+            return;
+        }
+        try {
+            $this->addWifiCalling($line, $by);
+        } catch (LineProblem $e) {
+            $line->update(['attention' => 'Wi-Fi Calling not added: '.$e->getMessage()]);
+        }
+    }
+
+    /** Wi-Fi Calling with the account's service address as the E911 address (staff, or after a plan was added). */
+    public function addWifiCalling(Line $line, string $by): void
+    {
+        $address = $this->e911($line->customer);
+        if ($address === null) {
+            throw new LineProblem('the account has no complete service address for E911 (street, city, state, ZIP).');
+        }
+        $this->step($line, 'e911', 'Add Wi-Fi Calling with E911 address '.$address->street1.', '.$address->city.' '.$address->state, $by,
+            fn (Supplier $s) => $s->addWifiCalling((string) $line->msisdn, $line->iccid, $address));
+        $this->event($line, 'wifi_calling', 'Wi-Fi Calling added (E911: '.$line->customer->address().')', [], $by);
     }
 
     /** The carrier's plan for new lines waiting for payment (PWG 999), or null to activate on the plan directly. */

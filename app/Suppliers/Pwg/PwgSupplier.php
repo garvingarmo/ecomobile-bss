@@ -92,52 +92,79 @@ class PwgSupplier implements Supplier
     }
 
     /**
-     * Activate (PWG API doc 10/23/2023; fields as the dealer portal sends them: esn, planId, zip, state) with the plan's
-     * billing code (decision 30). data: msisdn (when PWG returns it), iccid, status. Written; first tried on the test line.
+     * Activate, as PWG's API document (10/23/2023, 3.6) has it: esn, planId, zip, BillingCode (decision 30) and the
+     * E911ADDRESS block. With the E911 address PWG adds Wi-Fi Calling when the plan has it; without it the line is
+     * activated with the warning "Failed To Add WFC..." (then AddWFC). PWG's Activate takes no name or IMEI.
+     * data: msisdn, iccid, status.
      */
     public function activate(ActivationRequest $request): SupplierResult
     {
-        $h = $request->holder ?? [];
         $raw = $this->client->change('Activate', array_filter([
-            'esn' => $request->iccid, 'imei' => $request->imei, 'planId' => $request->planCode,
-            'firstName' => $h['first_name'] ?? null, 'lastName' => $h['last_name'] ?? null,
-            'address1' => $h['address1'] ?? null, 'address2' => $h['address2'] ?? null, 'city' => $h['city'] ?? null,
-            'state' => $request->state, 'zip' => $request->zip,
-            'BillingCode' => $request->billingCode,
+            'esn' => $request->iccid, 'planId' => $request->planCode, 'zip' => $request->zip,
+            'BillingCode' => $request->billingCode, 'E911ADDRESS' => self::e911Block($request->e911),
         ], fn ($v) => $v !== null && $v !== ''));
 
         return $this->neutral($raw, fn (array $r) => [
-            'msisdn' => self::first($r, ['MDN', 'mdn', 'MSISDN', 'msisdn']),
-            'iccid' => self::first($r, ['SIM', 'sim', 'ESN', 'esn']) ?? $request->iccid,
+            'msisdn' => self::first($r, ['mdn', 'MDN', 'MSISDN', 'msisdn']),
+            'iccid' => self::first($r, ['esn', 'ESN', 'SIM', 'sim']) ?? $request->iccid,
             'status' => 'active',
         ]);
     }
 
-    /** Purchase (mdn, planId): a new period of the plan. */
-    public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+    /** Purchase (mdn, planId, E911ADDRESS): a new period of the plan (3.11). */
+    public function purchasePlan(string $msisdn, string $planCode, ?Address $e911 = null): SupplierResult
     {
-        $raw = $this->client->change('Purchase', ['mdn' => $msisdn, 'planId' => $planCode]);
+        $raw = $this->client->change('Purchase', array_filter(['mdn' => $msisdn, 'planId' => $planCode, 'E911ADDRESS' => self::e911Block($e911)]));
 
         return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'plan_code' => $planCode]);
     }
 
-    /** ChangePlan (mdn, sim, newplanID), e.g. to plan 888 "SUSPEND Plan" and back (decision 33). */
-    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult
+    /** ChangePlan (mdn, sim, newplanID, E911ADDRESS), e.g. to plan 888 "SUSPEND Plan" and back (3.12, decision 33). */
+    public function changePlan(string $msisdn, string $iccid, string $planCode, ?Address $e911 = null): SupplierResult
     {
-        $raw = $this->client->change('ChangePlan', ['mdn' => $msisdn, 'sim' => $iccid, 'newplanID' => $planCode]);
+        $raw = $this->client->change('ChangePlan', array_filter(['mdn' => $msisdn, 'sim' => $iccid, 'newplanID' => $planCode,
+            'E911ADDRESS' => self::e911Block($e911)]));
 
         return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'plan_code' => $planCode]);
     }
 
-    /** ChangeBillingCode (mdn, BillingCode): PWG letter of Nov 2023. Field names to confirm on the test line. */
+    /** ChangeBillingCode (mdn, billingcode): the PWG cost plan code (API document, ChangeBillingCode). */
     public function changeBillingCode(string $msisdn, string $code): SupplierResult
     {
-        $raw = $this->client->change('ChangeBillingCode', ['mdn' => $msisdn, 'BillingCode' => $code]);
+        $raw = $this->client->change('ChangeBillingCode', ['mdn' => $msisdn, 'billingcode' => $code]);
 
         return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'billing_code' => $code]);
     }
 
-    /** Hotline (mdn, hotlineNumber, hotlineChargeable): the number and Y/N from the carrier's settings. */
+    /** UpdateE911Address (mdn, esn, e911Address) (3.29). */
+    public function updateE911(string $msisdn, Address $address, ?string $iccid = null): SupplierResult
+    {
+        $raw = $this->client->change('UpdateE911Address', array_filter(['mdn' => $msisdn, 'esn' => $iccid, 'e911Address' => self::e911Block($address, lower: true)]));
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn]);
+    }
+
+    /** AddWFC (mdn, esn, e911Address) (3.28): Wi-Fi Calling when it was not added with the plan. */
+    public function addWifiCalling(string $msisdn, string $iccid, Address $address): SupplierResult
+    {
+        $raw = $this->client->change('AddWFC', ['mdn' => $msisdn, 'esn' => $iccid, 'e911Address' => self::e911Block($address, lower: true)]);
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'wifi_calling' => true]);
+    }
+
+    /** The E911 address block: STREET1... on Activate / Purchase / ChangePlan, street1... on AddWFC / UpdateE911Address. */
+    private static function e911Block(?Address $a, bool $lower = false): ?array
+    {
+        if ($a === null) {
+            return null;
+        }
+        $block = array_filter(['STREET1' => $a->street1, 'STREET2' => $a->street2, 'CITY' => $a->city, 'STATE' => $a->state, 'ZIP' => $a->zip],
+            fn ($v) => $v !== null && $v !== '');
+
+        return $lower ? array_change_key_case($block, CASE_LOWER) : $block;
+    }
+
+    /** Hotline (mdn, hotlineNumber, hotlineChargeable 0 = free): the number from the carrier's settings (3.9). */
     public function suspend(string $msisdn): SupplierResult
     {
         $c = \App\Models\Carrier::where('code', 'pwg')->first();
@@ -146,7 +173,7 @@ class PwgSupplier implements Supplier
             throw new \RuntimeException('PWG: set the hotline number in Carriers → PWG → Settings first.');
         }
 
-        $raw = $this->client->change('Hotline', ['mdn' => $msisdn, 'hotlineNumber' => $number, 'hotlineChargeable' => 'N']);
+        $raw = $this->client->change('Hotline', ['mdn' => $msisdn, 'hotlineNumber' => $number, 'hotlineChargeable' => '0']);   // 0 = free
 
         return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'status' => 'hotlined']);
     }
@@ -162,11 +189,6 @@ class PwgSupplier implements Supplier
     public function deactivate(string $msisdn): SupplierResult
     {
         throw NotConfirmedYet::notBuilt('pwg', 'Disconnect');
-    }
-
-    public function updateE911(string $msisdn, Address $address): SupplierResult
-    {
-        throw NotConfirmedYet::notBuilt('pwg', 'UpdateE911Address');
     }
 
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult

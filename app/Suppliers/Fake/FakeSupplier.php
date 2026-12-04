@@ -61,12 +61,12 @@ class FakeSupplier implements Supplier
     }
 
     /** A plan code ending in FAIL is refused; one ending in NOANSWER gets no answer. */
-    public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+    public function purchasePlan(string $msisdn, string $planCode, ?Address $e911 = null): SupplierResult
     {
         return $this->byCode($planCode, ['msisdn' => $msisdn, 'plan_code' => $planCode]);
     }
 
-    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult
+    public function changePlan(string $msisdn, string $iccid, string $planCode, ?Address $e911 = null): SupplierResult
     {
         return $this->byCode($planCode, ['msisdn' => $msisdn, 'plan_code' => $planCode]);
     }
@@ -100,9 +100,14 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'status' => 'deactivated']);
     }
 
-    public function updateE911(string $msisdn, Address $address): SupplierResult
+    public function updateE911(string $msisdn, Address $address, ?string $iccid = null): SupplierResult
     {
         return $this->ok(['msisdn' => $msisdn]);
+    }
+
+    public function addWifiCalling(string $msisdn, string $iccid, Address $address): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'wifi_calling' => true]);
     }
 
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult

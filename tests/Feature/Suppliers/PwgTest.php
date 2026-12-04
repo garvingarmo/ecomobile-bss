@@ -255,10 +255,23 @@ XML;
             return true;
         });
         $this->assertStringContainsString('<request type="ChangePlan"><mdn>9045550101</mdn><sim>8901260000000001236</sim><newplanID>888</newplanID></request>', $bodies[0]);
-        $this->assertStringContainsString('<request type="ChangeBillingCode"><mdn>9045550101</mdn><BillingCode>G01POOL500</BillingCode></request>', $bodies[1]);
+        $this->assertStringContainsString('<request type="ChangeBillingCode"><mdn>9045550101</mdn><billingcode>G01POOL500</billingcode></request>', $bodies[1]);
         $this->assertStringContainsString('<request type="Purchase"><mdn>9045550101</mdn><planId>511</planId></request>', $bodies[2]);
         $this->assertStringContainsString('<request type="RemoveHotline"><mdn>9045550101</mdn></request>', $bodies[3]);
         $this->assertSame(4, SupplierCall::where('state_changing', true)->count());
+
+        // With an E911 address: the block PWG's document shows (upper case on plan calls, lower case on AddWFC).
+        $a = new \App\Suppliers\Address('1 Main St', 'Apt 2', 'Miami', 'FL', '33101');
+        $pwg->changePlan('9045550101', '8901260000000001236', '511', $a);
+        $pwg->addWifiCalling('9045550101', '8901260000000001236', $a);
+        $bodies = [];
+        Http::assertSent(function (Request $r) use (&$bodies) {
+            $bodies[] = $r->body();
+
+            return true;
+        });
+        $this->assertStringContainsString('<newplanID>511</newplanID><E911ADDRESS><STREET1>1 Main St</STREET1><STREET2>Apt 2</STREET2><CITY>Miami</CITY><STATE>FL</STATE><ZIP>33101</ZIP></E911ADDRESS>', $bodies[4]);
+        $this->assertStringContainsString('<request type="AddWFC"><mdn>9045550101</mdn><esn>8901260000000001236</esn><e911Address><street1>1 Main St</street1><street2>Apt 2</street2><city>Miami</city><state>FL</state><zip>33101</zip></e911Address></request>', $bodies[5]);
 
         // Hotline needs the hotline number from the carrier's settings.
         $this->expectException(\RuntimeException::class);

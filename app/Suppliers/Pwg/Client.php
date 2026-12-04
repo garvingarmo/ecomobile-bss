@@ -50,15 +50,19 @@ class Client
         return $this->send($type, $fields, true);
     }
 
-    /** @param  array<string, string|null>  $fields */
+    /** @param  array<string, string|array|null>  $fields  an array value is a block of tags (e.g. E911ADDRESS) */
     public function xml(string $type, array $fields): string
     {
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $tags = function (array $fields) use (&$tags, $e): string {
+            $out = '';
+            foreach ($fields as $tag => $value) {
+                $out .= "<{$tag}>".(is_array($value) ? $tags($value) : $e($value ?? ''))."</{$tag}>";
+            }
 
-        $body = '';
-        foreach ($fields as $tag => $value) {
-            $body .= "<{$tag}>".$e($value ?? '')."</{$tag}>";
-        }
+            return $out;
+        };
+        $body = $tags($fields);
 
         return '<?xml version="1.0" encoding="utf-8"?>'
             .'<wholeSaleApi xmlns="'.self::NS.'" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'

@@ -22,10 +22,10 @@ interface Supplier
     public function lineInquiry(string $msisdn): SupplierResult;
 
     /** Buy / renew the plan on the line (a new plan period). data: msisdn, plan_code. */
-    public function purchasePlan(string $msisdn, string $planCode): SupplierResult;
+    public function purchasePlan(string $msisdn, string $planCode, ?Address $e911 = null): SupplierResult;
 
     /** Move the line to another of the carrier's plans (upgrade, downgrade, suspend plan). data: msisdn, plan_code. */
-    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult;
+    public function changePlan(string $msisdn, string $iccid, string $planCode, ?Address $e911 = null): SupplierResult;
 
     /** Move the line to another billing code (wholesale rate). data: msisdn, billing_code. */
     public function changeBillingCode(string $msisdn, string $code): SupplierResult;
@@ -37,7 +37,10 @@ interface Supplier
 
     public function deactivate(string $msisdn): SupplierResult;
 
-    public function updateE911(string $msisdn, Address $address): SupplierResult;
+    public function updateE911(string $msisdn, Address $address, ?string $iccid = null): SupplierResult;
+
+    /** Add Wi-Fi Calling with its E911 address (where the carrier does not add it with the plan). */
+    public function addWifiCalling(string $msisdn, string $iccid, Address $address): SupplierResult;
 
     /**
      * Add (positive) or remove (negative) units. $unit: data_mb, minutes, messages.

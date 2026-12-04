@@ -66,12 +66,12 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'SubscriberInquiry');
     }
 
-    public function purchasePlan(string $msisdn, string $planCode): SupplierResult
+    public function purchasePlan(string $msisdn, string $planCode, ?Address $e911 = null): SupplierResult
     {
         throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'purchase plan');
     }
 
-    public function changePlan(string $msisdn, string $iccid, string $planCode): SupplierResult
+    public function changePlan(string $msisdn, string $iccid, string $planCode, ?Address $e911 = null): SupplierResult
     {
         throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'change plan');
     }
@@ -96,9 +96,14 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'DeActivateSubscriber');
     }
 
-    public function updateE911(string $msisdn, Address $address): SupplierResult
+    public function updateE911(string $msisdn, Address $address, ?string $iccid = null): SupplierResult
     {
         throw NotConfirmedYet::for('321', 'UpdateE911Address');
+    }
+
+    public function addWifiCalling(string $msisdn, string $iccid, Address $address): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'add Wi-Fi Calling');
     }
 
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult
