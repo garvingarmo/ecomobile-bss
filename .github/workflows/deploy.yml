@@ -1,0 +1,54 @@
+# Updates bss.ecomobile.com after the tests pass on main (owner, Dec 4 2026). Same method as the dealer portal's likeprod:
+# it logs in as bssadmin with a key that can only run ops/deploy/bss-pull.sh (a forced command on the server), which
+# fast-forwards the BSS and refuses any update with a migration or new packages (those stay with the owner).
+# Secrets (repository Settings > Secrets and variables > Actions), added by the owner, never shown in chat:
+#   BSS_SSH_HOST, BSS_SSH_PORT, BSS_SSH_KNOWN_HOSTS (the server's host key line), BSS_SSH_KEY (private key)
+name: Deploy BSS
+
+on:
+  workflow_run:
+    workflows: ['tests']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-bss
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pull:
+    # only when the tests passed, for a push to main (or when started by hand)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update the BSS
+        env:
+          HOST: ${{ secrets.BSS_SSH_HOST }}
+          PORT: ${{ secrets.BSS_SSH_PORT }}
+          KNOWN_HOSTS: ${{ secrets.BSS_SSH_KNOWN_HOSTS }}
+          KEY: ${{ secrets.BSS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HOST" ] || [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ]; then echo "The BSS_SSH_* secrets are not set: nothing deployed"; exit 1; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/bss && chmod 600 ~/.ssh/bss
+          # the server's identity, written for the host and port used here (still checked strictly)
+          P="${PORT:-22}"; [ "$P" = "22" ] && H="$HOST" || H="[$HOST]:$P"
+          { printf '%s\n' "$KNOWN_HOSTS" | grep -oE '(ssh-ed25519|ecdsa-sha2-nistp[0-9]+|ssh-rsa) [A-Za-z0-9+/=]+' || true; } | sed "s|^|$H |" > ~/.ssh/known_hosts
+          if [ ! -s ~/.ssh/known_hosts ]; then echo "BSS_SSH_KNOWN_HOSTS has no host key: expected a line like  host ssh-ed25519 AAAA..."; exit 1; fi
+          # the server answers only with the forced pull script; retried only when the connection itself fails (exit 255)
+          for i in 1 2 3 4; do
+            rc=0
+            ssh -i ~/.ssh/bss -p "${PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "bssadmin@$HOST" main || rc=$?
+            [ "$rc" -ne 255 ] && exit "$rc"
+            echo "connection failed (attempt $i), retrying"; sleep $((i * 10))
+          done
+          exit 1
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/bss

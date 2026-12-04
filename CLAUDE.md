@@ -31,7 +31,11 @@ Existing lines stay on Telgoo5 (formerly VCare), reached by the portal directly;
 
 ## How changes reach the servers
 
-- The owner approves every production change. Deploys run from GitHub Actions; production waits for approval.
+- **The BSS updates itself** (owner, Dec 4 2026, like the portal's likeprod): after a push to `main` passes the tests,
+  `.github/workflows/deploy.yml` runs `ops/deploy/bss-pull.sh` on the server (forced command, fast-forward only). Check the
+  run (`gh api repos/garvingarmo/ecomobile-bss/actions/runs?branch=main`) instead of asking the owner to pull.
+  An update with a migration or composer change is **refused** by the script: the owner runs it (pull, `migrate
+  --pretend`, `--force`), so keep migrations in their own push and tell the owner. Setup and failures: docs/DEPLOY.md.
 - Table changes are Laravel migrations. Show `php artisan migrate --pretend` (the dry run) to the owner before
   running them on a shared environment.
 - **Every server command given to the owner starts with `cd /home/bssadmin/bss &&`** (owner, Dec 4 2026: a terminal
