@@ -31,8 +31,10 @@ No secrets in this file. Every server command is run by the owner.
   `tools/env-set.php` (never printed). Cron: `schedule:run` every minute as bssadmin.
 - Commands run as root and always start with `cd /home/bssadmin/bss &&` (never rely on the current folder):
   `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
-- Update: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
+- Update: automatic (docs/DEPLOY.md). By hand, only for an update with a migration: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
 - Checks: `artisan bss:health` (read-only), `artisan supplier:lookup pwg sim|line …` (read-only).
+- **Updates itself: Dec 4 2026.** After the tests pass on main, GitHub runs `bss-pull.sh` here (docs/DEPLOY.md). Updates
+  with a migration or composer change are refused by it and stay with the owner.
 - **First EcoMobile plan live: Dec 4 2026.** `ECO-1GB` "$10 Unlimited Talk & Text + 1GB" ($10.00, 30 days) on PWG 511,
   active (`plans:load database/data/ecomobile-plans.json`). The portal does not read BSS plans yet.
 - **PWG billing codes and plans live: Dec 4 2026.** Migration `create_carrier_billing_codes` ran; 10 PWG billing codes
