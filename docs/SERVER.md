@@ -29,6 +29,10 @@ No secrets in this file. Every server command is run by the owner.
 - Composer: `/home/bssadmin/bin/composer`, run as `php -d allow_url_fopen=1 …` (allow_url_fopen stays off for the sites).
 - Database `bssadmin_bss`, user `bssadmin_bss` (cPanel). `.env` is mode 600; its secrets were written with
   `tools/env-set.php` (never printed). Cron: `schedule:run` every minute as bssadmin.
+- `GOOGLE_MAPS_API_KEY` (address search on the customer form): the portal's key. The portal keeps it **encrypted** in its
+  `.env` (decrypted with the portal's APP_KEY in its AppServiceProvider); the BSS keeps it plain. Copied Dec 4 2026 by
+  decrypting it inside the portal and piping it into `tools/env-set.php` (never printed). The key allows
+  `bss.ecomobile.com/*` in Google Cloud (Credentials → the key → Websites). A new key: same two steps.
 - Commands run as root and always start with `cd /home/bssadmin/bss &&` (never rely on the current folder):
   `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin /opt/cpanel/ea-php85/root/usr/bin/php artisan …`
 - Update: automatic (docs/DEPLOY.md). By hand, only for an update with a migration: `cd /home/bssadmin/bss && runuser -u bssadmin -- env HOME=/home/bssadmin git pull --ff-only` (then `migrate --pretend`, then `migrate --force`).
