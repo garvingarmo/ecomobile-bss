@@ -4,6 +4,7 @@ namespace App\Carriers;
 
 use App\Jobs\ProcessCarrierRequest;
 use App\Models\Carrier;
+use App\Support\Settings;
 use App\Models\CarrierFunction;
 use App\Models\CarrierRequest;
 use App\Suppliers\ActivationRequest;
@@ -30,6 +31,9 @@ use Throwable;
  */
 class RequestQueue
 {
+    /** Functions that start a new line. */
+    public const ACTIVATIONS = ['activate', 'port_in'];
+
     public function __construct(private readonly Suppliers $suppliers) {}
 
     /**
@@ -50,6 +54,10 @@ class RequestQueue
         $enabled = CarrierFunction::where('carrier_id', $c->id)->where('function', $function)->value('enabled');
         if (! $enabled) {
             throw new InvalidArgumentException("{$function} is not switched on for carrier {$carrier}.");
+        }
+        // Activations and port-ins to a carrier that is paused or down: refused, unless the setting says queue (owner, Dec 4 2026).
+        if (in_array($function, self::ACTIVATIONS, true) && Settings::get('carriers.activations_when_down') === 'refuse') {
+            $refuseIfUnavailable = true;
         }
         if ($refuseIfUnavailable && ! $c->sending()) {
             throw new CarrierUnavailable("Carrier {$carrier} cannot take requests now ({$c->waitReason()}).");

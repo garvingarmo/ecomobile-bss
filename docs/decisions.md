@@ -71,6 +71,9 @@ porting and the wholesale line.
 | 24 | **PWG is the first aggregator connected directly** from the BSS (XML API, same login the portal's Validate SIM uses). 321 follows when its account and answers arrive. The supplier interface stays the same. |
 | 25 | **PHP 8.5** on the server (ea-php85, 8.5.13, the same as the portal). Redis installed on the VPS, listening on 127.0.0.1 only, with a password kept on the server; the BSS uses the Predis library (no PHP extension). |
 | 26 | **Staff accounts need only a valid email** (owner, Dec 4 2026): any domain, in-house or outsourced; sign-in is password + two-factor. No Microsoft sign-in (SSO) planned. |
+| 27 | **Activations while a carrier is paused or down are refused for now** (owner, Dec 4 2026): activate and port-in are refused at once with a reason, nothing is stored. Back-office setting Settings → Carriers (Refuse / Queue). Other requests (suspend, restore, changes) still wait in the queue. |
+| 28 | **The PWG login may use every API call PWG provides** (owner, Dec 4 2026), as long as calls come from the registered server IP. Activate, plan purchase, hotline, disconnect and the rest can be built and switched on per function. |
+| 29 | **Staff accounts unused for 60 days are switched off automatically** (owner, Dec 4 2026): checked daily; an account never used counts from its creation; the last active admin is never switched off. Days in Settings → Security (0 = off). |
 
 ## Hosting facts
 

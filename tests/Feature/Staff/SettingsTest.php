@@ -13,7 +13,7 @@ class SettingsTest extends StaffTestCase
     private function form(array $values, string $reason = 'owner decision'): array
     {
         $base = ['security__trusted_device_days' => 90, 'security__login_max_attempts' => 5,
-            'security__code_step_minutes' => 10, 'security__password_min_length' => 12];
+            'security__code_step_minutes' => 10, 'security__password_min_length' => 12, 'security__disable_unused_days' => 60];
 
         return array_merge($base, $values, ['reason' => $reason]);
     }

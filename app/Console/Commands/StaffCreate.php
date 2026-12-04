@@ -41,6 +41,12 @@ class StaffCreate extends Command
 
         $user = User::where('email', $email)->first();
 
+        if ($user === null && ($this->option('disable') || $this->option('enable') || $this->option('reset-password') || $this->option('reset-2fa'))) {
+            $this->error("No account with the email {$email}.");
+
+            return self::FAILURE;
+        }
+
         if ($user !== null && ($this->option('disable') || $this->option('enable'))) {
             $user->forceFill(['active' => (bool) $this->option('enable')])->save();
             if (! $user->active) {

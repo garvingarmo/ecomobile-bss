@@ -131,8 +131,8 @@ restriction to the provider's office, and their own accounts (never shared login
 - **Audit log** of every change (who, what, before / after, when, from which IP), append-only, never edited; kept **as
   long as possible** (owner, Dec 3 2026): no automatic deletion; revisit when it grows.
 - **Sensitive-access log** (**in place**): every look at codes, full answers, unmasked data, exports.
-- Monthly **access review**: the owner gets a list of users, their roles, last sign-in, unused accounts. Switching off
-  accounts unused for 60 days automatically *(owner: not decided yet)*.
+- Monthly **access review**: the owner gets a list of users, their roles, last sign-in, unused accounts. Accounts unused
+  for 60 days are switched off automatically (owner, Dec 4 2026; **in place**, Settings → Security).
 - Joiner / mover / leaver: accounts created only by Admin / Owner; switching a person off removes all sessions at once.
 
 **Break-glass**
@@ -183,5 +183,5 @@ audit log kept as long as possible · TSPs: PIN files e-mailed, RTR through a pa
 
 1. **Team names** (and which are outsourced), to create the groups.
 2. ~~Microsoft sign-in (SSO)~~: answered Dec 4 2026: no; staff accounts need only a valid email.
-3. **Unused accounts**: switch off automatically after 60 days?
+3. ~~Unused accounts~~: answered Dec 4 2026: yes, after 60 days (in place).
 4. **Money limit amounts** for each care role.

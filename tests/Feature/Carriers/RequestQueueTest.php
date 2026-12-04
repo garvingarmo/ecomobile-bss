@@ -7,6 +7,7 @@ use App\Carriers\RequestQueue;
 use App\Models\Carrier;
 use App\Models\CarrierFunction;
 use App\Models\CarrierRequest;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -50,6 +51,7 @@ class RequestQueueTest extends TestCase
 
     public function test_paused_carrier_stores_and_waits_then_sends_when_back(): void
     {
+        Settings::set('carriers.activations_when_down', 'queue', 'test', 'queue activations');
         $this->carrier()->update(['status' => 'paused']);
 
         $r = $this->activate('8901260000000001236')->fresh();
@@ -70,6 +72,26 @@ class RequestQueueTest extends TestCase
 
         $this->expectException(CarrierUnavailable::class);
         $this->queue->submit('321', 'activate', ['iccid' => '8901260000000001236', 'zip' => '32225', 'plan_code' => 'P'], 'test', refuseIfUnavailable: true);
+    }
+
+    public function test_by_default_activations_and_port_ins_are_refused_while_the_carrier_is_down_other_requests_wait(): void
+    {
+        $this->carrier()->update(['status' => 'paused']);
+        foreach (['activate' => ['iccid' => '8901260000000001236', 'zip' => '32225', 'plan_code' => 'P'], 'port_in' => ['msisdn' => '5550000009']] as $fn => $args) {
+            CarrierFunction::where('function', $fn)->update(['enabled' => true]);
+            try {
+                $this->queue->submit('321', $fn, $args, 'test');
+                $this->fail("{$fn} should be refused");
+            } catch (CarrierUnavailable $e) {
+                $this->assertStringContainsString('paused', $e->getMessage());
+            }
+        }
+        $this->assertSame(0, CarrierRequest::count());
+
+        $this->assertSame('waiting', $this->queue->submit('321', 'suspend', ['msisdn' => '5550000001'], 'test')->status);
+
+        $this->carrier()->update(['status' => 'live']);
+        $this->assertSame('done', $this->activate('8901260000000001237')->fresh()->status);   // live: sent as usual
     }
 
     public function test_only_switched_on_functions_and_known_carriers(): void
@@ -144,6 +166,7 @@ class RequestQueueTest extends TestCase
 
     public function test_repeated_failures_mark_the_carrier_down_and_requests_wait(): void
     {
+        Settings::set('carriers.activations_when_down', 'queue', 'test', 'queue activations');
         foreach (range(1, 5) as $i) {
             $this->activate('8901260000000009999', "line:x{$i}");
         }
@@ -172,6 +195,7 @@ class RequestQueueTest extends TestCase
 
     public function test_late_requests_expire_for_staff(): void
     {
+        Settings::set('carriers.activations_when_down', 'queue', 'test', 'queue activations');
         $this->carrier()->update(['status' => 'paused']);
         $r = $this->activate('8901260000000001236', 'line:z', [null, now()->addMinutes(5)])->fresh();
 

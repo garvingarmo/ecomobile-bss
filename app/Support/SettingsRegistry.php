@@ -11,6 +11,7 @@ final class SettingsRegistry
     public const GROUPS = [
         'security' => 'Security',
         'plans' => 'Plans and lifecycle',
+        'carriers' => 'Carriers',
     ];
 
     /** key => [group, label, type (int|bool|choice), default, min, max, help, choices (for choice)] */
@@ -23,6 +24,8 @@ final class SettingsRegistry
             'After the password, the code (or the two-factor set-up) must be done within this time.'],
         'security.password_min_length' => ['security', 'Minimum password length', 'int', 12, 10, 64,
             'For new passwords. Upper- and lower-case letters and a number are always required.'],
+        'security.disable_unused_days' => ['security', 'Switch off accounts unused for (days)', 'int', 60, 0, 365,
+            'A staff account with no sign-in for this many days is switched off (checked daily; an account never used counts from when it was made). The last active admin is never switched off. 0 turns this off. An admin can switch an account back on.'],
 
         // Plans and lifecycle: company defaults; a plan can set its own (owner, Dec 3 2026: all settings).
         'plans.tax_display' => ['plans', 'Prices are shown', 'choice', 'added', null, null,
@@ -42,6 +45,11 @@ final class SettingsRegistry
             'Charged when a deactivated line is reactivated (e.g. 500 = $5.00).'],
         'plans.reminder_days' => ['plans', 'Renewal reminder (days before)', 'int', 3, 0, 30,
             'A reminder is sent this many days before expiry (0 = none).'],
+
+        // Carriers (owner, Dec 4 2026).
+        'carriers.activations_when_down' => ['carriers', 'Activations when a carrier is paused or down', 'choice', 'refuse', null, null,
+            'Refuse: the activation or port-in is refused at once and the dealer can try again later. Queue: it waits and is sent when the carrier is back. Other requests (suspend, restore, changes) always wait in the queue.',
+            ['refuse' => 'Refuse', 'queue' => 'Queue until the carrier is back']],
     ];
 
     /** @return array<string, string> */

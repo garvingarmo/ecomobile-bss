@@ -21,3 +21,6 @@ Schedule::call(fn () => app(\App\Carriers\RequestQueue::class)->tick())
 // Queue worker without a resident process (cPanel): runs every minute for up to 55 seconds.
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')
     ->everyMinute()->name('queue-worker')->withoutOverlapping()->runInBackground();
+
+// Staff accounts with no sign-in for the days set in Settings → Security are switched off (owner, Dec 4 2026).
+Schedule::command('staff:disable-unused')->dailyAt('03:17')->name('staff-disable-unused')->withoutOverlapping();
