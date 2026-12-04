@@ -1,5 +1,5 @@
 {
-    "_about": "PWG billing codes (cost plans) and wholesale monthly rates, from the owner's screenshot of PWG's portal, Dec 4 2026. Load: php artisan billing-codes:load pwg database/data/pwg-billing-codes.json (dry run; --apply to save). Rules for Options 1-4 from PWG's rate sheet (owner's screenshot, Dec 4 2026); Plans 1-5 (G codes) from PWG contract section D, Government Program Pooled Rate Plans. Rule fields: pooled; talk, text, data = unlimited, included, shared, per_use or none; talk_included (minutes), text_included (texts), data_included (MB) for an included amount; rate_minute, rate_text, rate_mb in dollars = the price per use, or per unit over the included amount; shared_units and shared_overage (dollars a unit) for the services marked shared (PWG's MB + minutes units); min_arpu in dollars; tiers set the shared allowance when there is one, else the data allowance.",
+    "_about": "PWG billing codes (cost plans) and wholesale monthly rates, from the owner's screenshot of PWG's portal, Dec 4 2026. Load: php artisan billing-codes:load pwg database/data/pwg-billing-codes.json (dry run; --apply to save). Rules for Options 1-4 from PWG's rate sheet (owner's screenshot, Dec 4 2026); Plans 1-5 (G codes) from PWG contract section D, Government Program Pooled Rate Plans. Rule fields: pooled; talk, text, data = unlimited, included, shared, per_use or none; talk_included (minutes), text_included (texts), data_included (MB) for an included amount; rate_minute, rate_text, rate_mb in dollars = the price per use, or per unit over the included amount; shared_units and shared_overage (dollars a unit) for the services marked shared (PWG's MB + minutes units); min_arpu in dollars. Each Option 2 data size and each Option 3 tier is its own PWG billing code (owner, Dec 4 2026).",
     "codes": [
         {
             "code": "M01CASUAL",
@@ -18,30 +18,13 @@
             "code": "M02UVTXNOP",
             "name": "Option 2",
             "monthly_cost": "8.50",
-            "rules": "PWG rate sheet (30-day cycle): MRC $8.50, unlimited voice and text. Data: 1 GB $8.75, 2 GB $16.50, 3 GB $23.00. Not pooled. Overage $0.0095.",
+            "rules": "PWG rate sheet (30-day cycle), Option 2, 1 GB size: unlimited voice and text, 1 GB data. Not pooled. Overage $0.0095. PWG's portal shows $8.50 a month for this code; the rate sheet lists 1 GB at $8.75. The other Option 2 sizes (2 GB $16.50, 3 GB $23.00) are separate PWG billing codes, to be added when PWG gives their codes.",
             "pooled": false,
             "talk": "unlimited",
             "text": "unlimited",
             "data": "included",
             "data_included": 1024,
-            "rate_mb": "0.0095",
-            "tiers": [
-                {
-                    "units": 1024,
-                    "mrc": "8.75",
-                    "overage": "0.0095"
-                },
-                {
-                    "units": 2048,
-                    "mrc": "16.50",
-                    "overage": "0.0095"
-                },
-                {
-                    "units": 3072,
-                    "mrc": "23.00",
-                    "overage": "0.0095"
-                }
-            ]
+            "rate_mb": "0.0095"
         },
         {
             "code": "M03POOLVDU",

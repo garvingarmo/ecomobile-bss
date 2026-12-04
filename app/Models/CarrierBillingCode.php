@@ -13,11 +13,11 @@ class CarrierBillingCode extends Model
 
     protected $fillable = ['carrier_id', 'code', 'name', 'status', 'rules', 'pooled', 'talk_mode', 'talk_included', 'text_mode',
         'text_included', 'data_mode', 'data_included', 'shared_units', 'shared_overage_micros', 'rate_minute_micros',
-        'rate_text_micros', 'rate_mb_micros', 'min_arpu_cents', 'tiers'];
+        'rate_text_micros', 'rate_mb_micros', 'min_arpu_cents'];
 
     /** The rule fields, in the order they are shown and loaded. */
     public const RULE_FIELDS = ['pooled', 'talk_mode', 'talk_included', 'text_mode', 'text_included', 'data_mode', 'data_included',
-        'shared_units', 'shared_overage_micros', 'rate_minute_micros', 'rate_text_micros', 'rate_mb_micros', 'min_arpu_cents', 'tiers'];
+        'shared_units', 'shared_overage_micros', 'rate_minute_micros', 'rate_text_micros', 'rate_mb_micros', 'min_arpu_cents'];
 
     /** How a service is charged on this code. */
     public const MODES = [
@@ -37,7 +37,7 @@ class CarrierBillingCode extends Model
 
     protected function casts(): array
     {
-        return ['pooled' => 'boolean', 'tiers' => 'array'];
+        return ['pooled' => 'boolean'];
     }
 
     /** Services that count toward the shared allowance, e.g. ['talk', 'data']. */
@@ -50,12 +50,6 @@ class CarrierBillingCode extends Model
     public function sharedLabel(): string
     {
         return ucfirst(strtolower(implode(' + ', array_map(fn ($s) => self::SERVICES[$s]['label'], $this->sharedServices()))));
-    }
-
-    /** What the tiers set: the shared allowance when there is one, else the data allowance. */
-    public function tiersOn(): string
-    {
-        return $this->sharedServices() ? 'shared' : 'data';
     }
 
     /** One service in words: "Unlimited", "1 GB, then $0.0095 an MB", "$0.009 a minute", "In the shared allowance". */
@@ -103,9 +97,6 @@ class CarrierBillingCode extends Model
             if ($this->{$k.'_mode'} && $this->{$k.'_mode'} !== 'shared') {
                 $parts[] = strtolower($s['label']).' '.lcfirst($this->describe($k));
             }
-        }
-        if ($this->tiers) {
-            $parts[] = count($this->tiers).' tiers';
         }
         if ($this->min_arpu_cents !== null) {
             $parts[] = 'min ARPU '.\App\Support\Fmt::money($this->min_arpu_cents);

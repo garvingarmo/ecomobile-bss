@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
  * Billing code rules per service (owner, Dec 4 2026): voice, text and data are each unlimited, an included amount,
  * part of a shared allowance (e.g. PWG's MB + minutes "units"), pay per use or not available. The per-service rate
  * (micro-dollars) is the price per use, or per unit over that service's own included amount. The shared allowance
- * keeps its own amount and overage. Existing codes are converted; unit / unlimited_talk / unlimited_text go.
+ * keeps its own amount and overage. Existing codes are converted; unit / unlimited_talk / unlimited_text go. Tiers go too: each
+ * Option 2 data size and each Option 3 tier is its own PWG billing code (owner, Dec 4 2026).
  */
 return new class extends Migration
 {
@@ -47,7 +48,7 @@ return new class extends Migration
         }
 
         Schema::table('carrier_billing_codes', function (Blueprint $table) {
-            $table->dropColumn(['unit', 'unlimited_talk', 'unlimited_text']);
+            $table->dropColumn(['unit', 'unlimited_talk', 'unlimited_text', 'tiers']);
         });
     }
 
@@ -57,6 +58,7 @@ return new class extends Migration
             $table->string('unit', 10)->nullable()->after('pooled');
             $table->boolean('unlimited_talk')->default(false)->after('unit');
             $table->boolean('unlimited_text')->default(false)->after('unlimited_talk');
+            $table->json('tiers')->nullable()->after('min_arpu_cents');
         });
         foreach (DB::table('carrier_billing_codes')->get() as $c) {
             DB::table('carrier_billing_codes')->where('id', $c->id)->update([

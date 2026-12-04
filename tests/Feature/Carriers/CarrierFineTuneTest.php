@@ -33,7 +33,7 @@ class CarrierFineTuneTest extends StaffTestCase
         $this->assertSame(['unlimited', 'unlimited', 'included', 2048, 10000], [$m05->talk_mode, $m05->text_mode, $m05->data_mode, $m05->data_included, $m05->rate_mb_micros]);
         $this->assertSame(925, $m05->estimate(3000, 3000, 2148)['cents']);               // $8.25 + 100 MB over × $0.01
         $m03 = CarrierBillingCode::where('code', 'M03POOLVDU')->sole();
-        $this->assertSame([800, null, 650], [$m03->min_arpu_cents, $m03->tiers, $m03->shared_units]);   // one code per tier
+        $this->assertSame([800, 650], [$m03->min_arpu_cents, $m03->shared_units]);                // one PWG code per tier
 
         $this->staff('csr');
         $this->get("/carriers/pwg/billing-codes/{$g01->id}?minutes=500&texts=0&mb=50")->assertOk()

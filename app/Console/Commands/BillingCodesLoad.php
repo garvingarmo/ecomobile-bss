@@ -86,8 +86,6 @@ class BillingCodesLoad extends Command
             'rate_text_micros' => $micros($c['rate_text'] ?? null),
             'rate_mb_micros' => $micros($c['rate_mb'] ?? null),
             'min_arpu_cents' => isset($c['min_arpu']) ? (int) round(((float) $c['min_arpu']) * 100) : null,
-            'tiers' => isset($c['tiers']) ? array_map(fn ($t) => ['units' => (int) $t['units'], 'mrc_cents' => (int) round(((float) $t['mrc']) * 100),
-                'overage_micros' => $micros($t['overage'] ?? null)], $c['tiers']) : null,
         ];
     }
 }

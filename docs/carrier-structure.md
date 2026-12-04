@@ -258,8 +258,9 @@ its billing code when, from the line's usage, another code would cost less.
 5. **Report**: cost before / after per week, per code, per pool.
 
 **Rules confirmed by the owner (Dec 4 2026):**
-- Option 2 and Option 3 tiers are **chosen by EcoMobile**, and pooling is across the lines in a tier. The review picks
-  the tier as well as the code.
+- Option 2 and Option 3 tiers are **chosen by EcoMobile**, and pooling is across the lines in a tier. Each Option 2 data
+  size and each Option 3 tier is **its own PWG billing code** (owner, Dec 4 2026): `M02UVTXNOP` is the 1 GB size,
+  `M03POOLVDU` the 650-unit tier; the others are added when PWG gives their codes. Picking a tier is picking a code.
 - **Option 3 minimum ARPU $8.00**, averaged over all Option 3 lines: putting every line on the $7.25 tier is billed as
   $8.00 a line anyway. The review must keep the Option 3 average at or above $8.00 or count the shortfall as cost.
 - **Talk-and-text-only customers** (owner, Dec 4 2026): many plan 511 customers use no data although their plan includes

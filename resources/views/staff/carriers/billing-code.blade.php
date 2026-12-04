@@ -29,13 +29,6 @@
             'Monthly rate' => Fmt::money($code->costOn()).' per line',
             'Minimum ARPU' => $code->min_arpu_cents !== null ? Fmt::money($code->min_arpu_cents).' average across lines' : null,
         ], fn ($v) => $v !== null)" style="margin-top:16px" />
-        @if ($code->tiers)
-            <div class="block-label" style="margin-top:16px">Tiers (EcoMobile chooses)</div>
-            <div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table>
-                <thead><tr><th class="num">{{ $code->tiersOn() === 'shared' ? 'Shared units' : 'Data' }}</th><th class="num">Per month</th><th class="num">Overage</th></tr></thead>
-                <tbody>@foreach ($code->tiers as $t)<tr><td class="num">{{ $code->tiersOn() === 'shared' ? number_format($t['units']) : Fmt::data($t['units']) }}</td><td class="num">{{ Fmt::money($t['mrc_cents']) }}</td><td class="num">{{ $C::rate($t['overage_micros'] ?? null) }}</td></tr>@endforeach</tbody>
-            </table></div>
-        @endif
         @if ($code->rules)<p class="hint" style="margin-top:14px;white-space:pre-line">{{ $carrier->name }}: {{ $code->rules }}</p>@endif
     </x-section>
 
@@ -80,7 +73,7 @@
     </x-section>
 
     @if ($admin)
-        <x-section title="Edit" lead="A code that a plan uses cannot be retired: give those plans another code first. Tiers are set in the billing code file.">
+        <x-section title="Edit" lead="A code that a plan uses cannot be retired: give those plans another code first.">
             <form method="post" action="{{ route('staff.carriers.billing-codes.update', [$carrier, $code]) }}">
                 @csrf
                 @php
