@@ -19,15 +19,31 @@
     </x-head>
 
     @if ($problems && $plan->status !== 'retired')
-        <div class="msg warn"><b>Not ready to sell:</b> {{ implode(' ', $problems) }}</div>
+        <div class="msg bad"><b>Not ready to sell:</b> {{ implode(' ', $problems) }}</div>
+    @endif
+    @if ($warnings)
+        <div class="msg warn"><b>Check against the carrier:</b><ul class="msg-list">@foreach ($warnings as $w)<li>{{ $w }}</li>@endforeach</ul></div>
     @endif
 
     <div class="stats">
         <div class="stat"><div class="n">{{ $price ? Fmt::money($price['price']) : '–' }}</div><div class="l">per {{ $cycle }} · {{ $taxShown }}</div></div>
         <div class="stat"><div class="n text">{{ Fmt::allowance($plan) }}</div><div class="l">allowance</div></div>
         <div class="stat"><div class="n text">{{ $price ? Fmt::money($price['activation_fee']) : '–' }} activation · {{ $price ? Fmt::money($price['sim_fee']) : '–' }} SIM</div><div class="l">one-time fees</div></div>
-        <div class="stat"><div class="n text">{{ $plan->max_lines }} {{ $plan->max_lines === 1 ? 'line' : 'lines' }}</div><div class="l">per account</div></div>
+        <div class="stat"><div class="n text">{{ $wholesale !== null ? Fmt::money($wholesale).' wholesale' : 'No wholesale cost' }}</div><div class="l">{{ $margin !== null ? Fmt::money($margin).' a month before tax and fees' : 'a month, per line' }}</div></div>
     </div>
+
+    <x-section title="How dealers and customers see it" lead="The plan as the dealer portal and My Account show it. No carrier or internal name is ever shown.">
+        <div class="preview-wrap">
+            @include('staff.plans._preview')
+            <div class="preview-notes">
+                <x-facts :items="[
+                    'Shown in' => $names($plan->channels, \App\Models\Plan::CHANNELS) ?: 'Nowhere yet',
+                    'Listed' => (\App\Models\Plan::GROUPS[$plan->group] ?? $plan->group).' plans, position '.$plan->display_order,
+                    'Sold now' => $plan->status === 'active' && ! $problems ? 'Yes' : 'No ('.$plan->status.($problems ? ', not ready' : '').')',
+                ]" />
+            </div>
+        </div>
+    </x-section>
 
     <x-section title="Plan details">
         <x-facts cols="2" :items="[
@@ -47,6 +63,7 @@
             'Grace after expiry' => ($plan->grace_days ?? $S::get('plans.grace_days')).' days, '.($plan->grace_status ?? $S::get('plans.grace_status')).', then '.($plan->after_grace_status ?? $S::get('plans.after_grace_status')),
             'Discounts' => 'AutoPay '.Fmt::money($plan->autopay_discount_card_cents).' card, '.Fmt::money($plan->autopay_discount_bank_cents).' bank · up to '.$plan->advance_months_max.' '.($plan->advance_months_max === 1 ? 'month' : 'months').' ahead'.($plan->advance_discount_pct ? ', '.$plan->advance_discount_pct.' % off' : ''),
             'Tax' => ($plan->tax_mode ? ucfirst($plan->tax_mode) : 'Company setting').' · regulatory fee '.($plan->regulatory_fee ? 'yes' : 'no').($plan->tax_product_code ? ' · tax code '.$plan->tax_product_code : ''),
+            'Lines per account' => $plan->max_lines,
             'Customer notifications' => $plan->notifications ? 'On' : 'Off',
             'Fallback plan' => $plan->fallback?->name ?? 'None',
         ]" />

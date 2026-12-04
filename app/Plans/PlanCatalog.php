@@ -85,6 +85,7 @@ class PlanCatalog
             'name' => $p->name,
             'badge' => $p->badge,
             'description' => $p->description,
+            'summary' => \App\Support\Fmt::allowance($p),   // e.g. "Unlimited talk and text · 1 GB high speed, then 128 kbps"
             'group' => $p->group,
             'plan_type' => $p->plan_type,
             'account_type' => $p->account_type,

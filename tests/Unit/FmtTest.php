@@ -21,7 +21,7 @@ class FmtTest extends TestCase
 
     public function test_one_colour_per_meaning(): void
     {
-        $this->assertSame(['ok', 'ok', 'warn', 'warn', 'bad', 'bad', 'neutral'],
-            array_map([Fmt::class, 'tone'], ['live', 'active', 'draft', 'unconfirmed', 'retired', 'down', 'whatever']));
+        $this->assertSame(['ok', 'ok', 'warn', 'warn', 'bad', 'bad', 'warn', 'info', 'neutral'],
+            array_map([Fmt::class, 'tone'], ['live', 'active', 'draft', 'unconfirmed', 'retired', 'down', 'warn', 'info', 'whatever']));
     }
 }

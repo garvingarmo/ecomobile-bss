@@ -29,6 +29,10 @@ final class PlanForm
             'max_lines' => ['required', 'integer', 'min:1', 'max:50'],
             'networks' => ['required', 'array', 'min:1'], 'networks.*' => [Rule::in(array_keys(Plan::NETWORKS))],
             'talk_minutes' => $int, 'texts' => $int, 'data_mb' => $int, 'high_speed_mb' => $int, 'hotspot_mb' => $int,
+            // The form sends data as an amount + unit (MB or GB); files and older forms send *_mb.
+            'data_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'], 'high_speed_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'hotspot_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'data_unit' => ['nullable', 'in:MB,GB'], 'high_speed_unit' => ['nullable', 'in:MB,GB'], 'hotspot_unit' => ['nullable', 'in:MB,GB'],
             'after_high_speed' => ['nullable', 'string', 'max:40'],
             'cycle_type' => ['required', 'in:days,month'],
             'cycle_days' => ['required', 'integer', 'min:1', 'max:365'],
@@ -60,6 +64,15 @@ final class PlanForm
         foreach (['unlimited_talk', 'unlimited_text', 'unlimited_data', 'international', 'roaming', 'in_activation_wizard',
             'esim_allowed', 'physical_allowed', 'byod_only', 'auto_renew_allowed', 'autopay_allowed', 'notifications', 'regulatory_fee'] as $b) {
             $d[$b] = $request->boolean($b);
+        }
+        foreach (['data' => 'data_mb', 'high_speed' => 'high_speed_mb', 'hotspot' => 'hotspot_mb'] as $f => $col) {
+            if ($request->has($f.'_amount')) {
+                $amount = $request->input($f.'_amount');
+                $d[$col] = $amount === null || $amount === '' ? null : (int) round(((float) $amount) * ($request->input($f.'_unit') === 'MB' ? 1 : 1024));
+            }
+        }
+        if ($request->has('data_amount') && ($d['data_mb'] ?? null) === null && ($d['high_speed_mb'] ?? null) !== null) {
+            $d['data_mb'] = $d['high_speed_mb'];   // empty total = same as high speed
         }
         foreach (['talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'hotspot_mb', 'grace_days', 'fallback_plan_id', 'max_cycles_per_customer'] as $n) {
             $d[$n] = ($d[$n] ?? '') === '' || $d[$n] === null ? null : (int) $d[$n];

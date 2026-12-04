@@ -19,10 +19,16 @@ abstract class PlanTestCase extends StaffTestCase
         $this->svc = app(PlanService::class);
     }
 
-    protected function carrierPlan(string $carrier = 'pwg', string $code = '1910', string $status = 'live'): CarrierPlan
+    protected function carrierPlan(string $carrier = 'pwg', string $code = '1910', string $status = 'live', array $attrs = []): CarrierPlan
     {
-        return CarrierPlan::firstOrCreate(['carrier_id' => Carrier::where('code', $carrier)->value('id'), 'code' => $code],
-            ['name' => "Carrier plan {$code}", 'status' => $status]);
+        $carrierId = Carrier::where('code', $carrier)->value('id');
+        // PWG's cost is per line: its plans need a billing code (decision 30).
+        $billing = $carrier === 'pwg'
+            ? \App\Models\CarrierBillingCode::firstOrCreate(['carrier_id' => $carrierId, 'code' => 'G01POOL500'], ['name' => 'Plan 1'])->id
+            : null;
+
+        return CarrierPlan::firstOrCreate(['carrier_id' => $carrierId, 'code' => $code],
+            $attrs + ['name' => "Carrier plan {$code}", 'status' => $status, 'billing_code_id' => $billing]);
     }
 
     protected function plan(array $attrs = []): Plan

@@ -70,9 +70,9 @@ final class Fmt
         return match (strtolower((string) $status)) {
             'live', 'active', 'on', 'ok', 'success', 'done', 'in_stock', 'available', 'reachable', 'yes', 'sent', 'published' => 'ok',
             'draft', 'unconfirmed', 'onboarding', 'planned', 'paused', 'waiting', 'sending', 'hidden', 'warning', 'reserved',
-            'check', 'sandbox', 'not_published', 'manual', 'pending', 'restricted' => 'warn',
+            'check', 'sandbox', 'not_published', 'manual', 'pending', 'restricted', 'warn' => 'warn',
             'retired', 'off', 'failed', 'problem', 'down', 'unclear', 'expired', 'void', 'refused', 'bad', 'no', 'deactivated' => 'bad',
-            'used', 'unknown' => 'info',
+            'used', 'unknown', 'info' => 'info',
             default => 'neutral',
         };
     }

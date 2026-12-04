@@ -33,28 +33,69 @@ class PlanController
 
     public function index(Request $request): View
     {
-        $f = $request->validate(['status' => ['nullable', 'in:draft,active,hidden,retired,all'], 'group' => ['nullable', 'string', 'max:20'], 'q' => ['nullable', 'string', 'max:60']]);
+        $f = $request->validate([
+            'status' => ['nullable', 'in:draft,active,hidden,retired,all'], 'group' => ['nullable', 'string', 'max:20'],
+            'carrier' => ['nullable', 'string', 'max:20'], 'network' => ['nullable', 'string', 'max:10'],
+            'channel' => ['nullable', 'string', 'max:20'], 'q' => ['nullable', 'string', 'max:60'],
+        ]);
         $status = $f['status'] ?? 'all';
         $plans = Plan::query()
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($f['group'] ?? null, fn ($q, $v) => $q->where('group', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('code', 'like', "%{$v}%")->orWhere('name', 'like', "%{$v}%")->orWhere('internal_name', 'like', "%{$v}%")))
             ->orderByRaw("case status when 'active' then 0 when 'draft' then 1 when 'hidden' then 2 else 3 end")
-            ->orderBy('display_order')->orderBy('name')->get();
+            ->orderBy('display_order')->orderBy('name')->get()
+            ->filter(fn (Plan $p) => (empty($f['network']) || in_array($f['network'], $p->networks ?? [], true))
+                && (empty($f['channel']) || in_array($f['channel'], $p->channels ?? [], true)));
 
-        return view('staff.plans.index', ['plans' => $plans, 'f' => $f + ['status' => $status], 'pricing' => $this->pricing]);
+        $rows = $plans->map(fn (Plan $p) => $this->overview($p))
+            ->filter(fn ($r) => empty($f['carrier']) || $r['mappings']->contains(fn ($m) => $m->carrier->code === $f['carrier']))
+            ->values();
+
+        return view('staff.plans.index', ['rows' => $rows, 'f' => $f + ['status' => $status], 'carriers' => Carrier::orderBy('id')->get()]);
+    }
+
+    /** Side by side: up to 4 plans. */
+    public function compare(Request $request): View|RedirectResponse
+    {
+        $codes = array_slice(array_values(array_filter((array) $request->input('codes', []), 'is_string')), 0, 4);
+        if (count($codes) < 2) {
+            return redirect()->route('staff.plans')->withErrors(['codes' => 'Tick two to four plans to compare.']);
+        }
+        $plans = Plan::whereIn('code', $codes)->orderBy('display_order')->orderBy('name')->get();
+
+        return view('staff.plans.compare', ['rows' => $plans->map(fn (Plan $p) => $this->overview($p))]);
+    }
+
+    /**
+     * One plan at a glance: price, carriers with billing code and cost, readiness, warnings, wholesale and margin.
+     *
+     * @return array{plan: Plan, price: ?array, mappings: \Illuminate\Support\Collection, problems: list<string>, warnings: list<string>, wholesale: ?int, margin: ?int}
+     */
+    private function overview(Plan $plan): array
+    {
+        $price = $this->pricing->current($plan);
+        $mappings = $plan->activeMappings()->load('carrierPlan.billingCode');
+        // Wholesale a month for a line on this plan: the billing code's rate (cost per line), or the carrier plan's cost.
+        $costs = $mappings->map(fn ($m) => $m->carrierPlan->billingCode?->costOn() ?? $m->carrierPlan->costOn())->filter(fn ($c) => $c !== null);
+        $wholesale = $costs->isEmpty() ? null : (int) $costs->max();
+
+        return [
+            'plan' => $plan, 'price' => $price, 'mappings' => $mappings,
+            'problems' => $this->plans->problems($plan), 'warnings' => $this->plans->warnings($plan),
+            'wholesale' => $wholesale,
+            'margin' => $price && $wholesale !== null ? $price['price'] - $wholesale : null,
+        ];
     }
 
     public function show(Plan $plan): View
     {
+        // All mappings (ended ones too) for the Carriers table; the rest from the overview.
         return view('staff.plans.show', [
-            'plan' => $plan,
-            'price' => $this->pricing->current($plan),
-            'mappings' => $plan->mappings()->with(['carrier', 'carrierPlan'])->get(),
-            'problems' => $this->plans->problems($plan),
+            'mappings' => $plan->mappings()->with(['carrier', 'carrierPlan.billingCode'])->get(),
             'carrierPlans' => CarrierPlan::with('carrier')->where('status', '!=', 'retired')->orderBy('carrier_id')->orderBy('code')->get(),
             'carriers' => Carrier::orderBy('id')->get(),
-        ]);
+        ] + $this->overview($plan));
     }
 
     public function form(?Plan $plan = null): View

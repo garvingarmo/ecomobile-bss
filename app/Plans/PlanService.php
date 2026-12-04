@@ -212,8 +212,17 @@ class PlanService
             $p[] = 'No carrier mapping: at least one carrier is needed before the plan can be activated.';
         }
         foreach ($mappings as $m) {
-            if ($m->carrierPlan->status !== 'live') {
-                $p[] = "{$m->carrier->name}: carrier plan {$m->carrierPlan->code} is {$m->carrierPlan->status}.";
+            $cp = $m->carrierPlan;
+            if ($cp->status !== 'live') {
+                $p[] = "{$m->carrier->name}: carrier plan {$cp->code} is {$cp->status}.";
+            }
+            // A carrier whose cost is per line needs a billing code on the carrier plan (decision 30).
+            if (\App\Carriers\PlanFormats\PlanFormats::for($m->carrier)?->costPerLine()) {
+                if ($cp->billingCode === null) {
+                    $p[] = "{$m->carrier->name}: carrier plan {$cp->code} has no billing code.";
+                } elseif ($cp->billingCode->status !== 'live') {
+                    $p[] = "{$m->carrier->name}: billing code {$cp->billingCode->code} of plan {$cp->code} is {$cp->billingCode->status}.";
+                }
             }
         }
         if (empty($plan->channels)) {
@@ -224,6 +233,58 @@ class PlanService
         }
 
         return $p;
+    }
+
+    /** Talk or texts at or above this count are treated as unlimited when comparing with a carrier plan. */
+    public const UNLIMITED_FROM = 10000;
+
+    /**
+     * Where the plan promises more than a carrier plan it is sold on gives. Not blocking: staff decide.
+     *
+     * @return list<string>
+     */
+    public function warnings(Plan $plan): array
+    {
+        $w = [];
+        $unlimited = fn (bool $flag, ?int $n) => $flag || ($n !== null && $n >= self::UNLIMITED_FROM);
+        foreach ($plan->activeMappings() as $m) {
+            $cp = $m->carrierPlan;
+            $at = "{$m->carrier->name} {$cp->code}";
+            if ($plan->unlimited_talk && ! $unlimited((bool) $cp->unlimited_talk, $cp->talk_minutes)) {
+                $w[] = "Unlimited talk, but {$at} gives ".\App\Support\Fmt::number($cp->talk_minutes).' minutes.';
+            } elseif (! $plan->unlimited_talk && $plan->talk_minutes !== null && ! $unlimited((bool) $cp->unlimited_talk, $cp->talk_minutes) && $plan->talk_minutes > (int) $cp->talk_minutes) {
+                $w[] = number_format($plan->talk_minutes)." minutes, but {$at} gives ".\App\Support\Fmt::number($cp->talk_minutes).'.';
+            }
+            if ($plan->unlimited_text && ! $unlimited((bool) $cp->unlimited_text, $cp->texts)) {
+                $w[] = "Unlimited text, but {$at} gives ".\App\Support\Fmt::number($cp->texts).' texts.';
+            } elseif (! $plan->unlimited_text && $plan->texts !== null && ! $unlimited((bool) $cp->unlimited_text, $cp->texts) && $plan->texts > (int) $cp->texts) {
+                $w[] = number_format($plan->texts)." texts, but {$at} gives ".\App\Support\Fmt::number($cp->texts).'.';
+            }
+            if ($plan->unlimited_data && ! $cp->unlimited_data) {
+                $w[] = "Unlimited data, but {$at} gives ".\App\Support\Fmt::data($cp->data_mb).'.';
+            }
+            if (! $cp->unlimited_data && $plan->high_speed_mb !== null && $cp->high_speed_mb !== null && $plan->high_speed_mb > $cp->high_speed_mb) {
+                $w[] = \App\Support\Fmt::data($plan->high_speed_mb)." high speed, but {$at} gives ".\App\Support\Fmt::data($cp->high_speed_mb).'.';
+            }
+            if (! $cp->unlimited_data && ! $plan->unlimited_data && $plan->data_mb !== null && $cp->data_mb !== null && $plan->data_mb > $cp->data_mb) {
+                $w[] = \App\Support\Fmt::data($plan->data_mb)." data in total, but {$at} gives ".\App\Support\Fmt::data($cp->data_mb).'.';
+            }
+            $days = $plan->cycle_type === 'month' ? 31 : $plan->cycle_days;
+            if ($cp->validity_days !== null && $days > $cp->validity_days) {
+                $w[] = ($plan->cycle_type === 'month' ? 'A calendar month' : "{$plan->cycle_days} days").", but {$at} lasts {$cp->validity_days} days.";
+            }
+            if ($cp->hotspot_mb === 0 && ($plan->hotspot_mb === null || $plan->hotspot_mb > 0)) {
+                $w[] = 'Hotspot '.($plan->hotspot_mb === null ? 'not limited' : \App\Support\Fmt::data($plan->hotspot_mb)).", but {$at} blocks tethering.";
+            }
+            if ($plan->international && ! $cp->international) {
+                $w[] = "International, but {$at} has no international.";
+            }
+            if ($plan->esim_allowed && ! $plan->byod_only && $m->esim_route && ! $cp->esim_allowed) {
+                $w[] = "eSIM route is {$at}, but that carrier plan does not allow eSIM.";
+            }
+        }
+
+        return array_values(array_unique($w));
     }
 
     public function setStatus(Plan $plan, string $status, string $by, string $reason): void
