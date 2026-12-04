@@ -246,8 +246,11 @@ its billing code when, from the line's usage, another code would cost less.
 2. **Cost model per code**: each billing code's rules as data (MRC, per-unit rates, included units, pooled or not,
    overage, minimum ARPU). Pooled codes are worked out per pool: MRC x daily average subscriber count, and overage
    when the pool's average use per subscriber is over the cap (contract section D).
-3. **Weekly review**: for every line, the cheapest code given its usage, then the whole pools checked again (moving a
-   heavy user into a pool raises that pool's average). Result: a list of proposed moves with the saving.
+3. **Weekly review**: minimise the **total** cost across all pools and per-use codes, not each line on its own. A pool
+   costs MRC x lines + $0.005 x units over (cap x lines); a per-use code costs its rates. Light lines are often worth
+   keeping in, or moving into, a bigger pool because their unused units absorb heavy users' overage (owner, Dec 4 2026):
+   do **not** simply sort lines by usage into pools. Method: start from today's codes, try single-line moves and swaps,
+   keep each change that lowers the total, repeat until none does. Result: a list of proposed moves with the saving.
 4. **Moves**: staff approve the list (owner, Dec 4 2026: automatic only once the calculations are proven, then under a
    setting), then the BSS sends `ChangeBillingCode` per line,
    or PWG's bulk CSV, before Thursday night Eastern time; never twice for a line in a week. Every move is logged with
@@ -265,4 +268,9 @@ its billing code when, from the line's usage, another code would cost less.
   move a line to a per-use code only after N weeks with no data (setting, default 4); flag a per-use line from the daily
   CDRs as soon as it uses data and move it back to its pool at the next Thursday change; show each move's saving and its
   cost if the line used 1 GB.
+- **Mixing light and heavy users** (owner, Dec 4 2026). Per-unit cost of each pool: G01 $0.0060, G02 $0.0047,
+  G03 $0.0033, G04 $0.0031, G05 $0.0025, against overage $0.005. Example: one 5,000-unit user alone on G01 costs $25.50,
+  alone on G04 $15.50; with 7 light users (126 units) moved from G01 to G02 alongside: 8 x $3.50 = $28.00 for 5,882 units
+  (cap 6,000), against 7 x $3.00 + $15.50 = $36.50 before: $8.50 saved. Few customers pay $20 or more today, so this
+  matters more as heavier users grow.
 
