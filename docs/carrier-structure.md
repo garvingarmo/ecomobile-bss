@@ -241,15 +241,22 @@ total across pools: heavy users in a bigger pool, light users in a smaller one, 
 A carrier whose cost is per line (PWG billing codes) can be optimized: each week the BSS reviews every line and moves
 its billing code when, from the line's usage, another code would cost less.
 
-1. **Usage per line**: the BSS collects each line's usage for the cycle (PWG `QueryUsage` / balance calls, or PWG's
-   usage files / CDRs, which carry `BILLING_CODE`).
+1. **Usage per line**: from PWG's CDRs (owner, Dec 4 2026: PWG sends CDRs; they carry `BILLING_CODE`). Format and
+   delivery to confirm with a sample.
 2. **Cost model per code**: each billing code's rules as data (MRC, per-unit rates, included units, pooled or not,
    overage, minimum ARPU). Pooled codes are worked out per pool: MRC x daily average subscriber count, and overage
    when the pool's average use per subscriber is over the cap (contract section D).
 3. **Weekly review**: for every line, the cheapest code given its usage, then the whole pools checked again (moving a
    heavy user into a pool raises that pool's average). Result: a list of proposed moves with the saving.
-4. **Moves**: staff approve the list (later automatic, under a setting), then the BSS sends `ChangeBillingCode` per line,
+4. **Moves**: staff approve the list (owner, Dec 4 2026: automatic only once the calculations are proven, then under a
+   setting), then the BSS sends `ChangeBillingCode` per line,
    or PWG's bulk CSV, before Thursday night Eastern time; never twice for a line in a week. Every move is logged with
    the reason and saving.
 5. **Report**: cost before / after per week, per code, per pool.
+
+**Rules confirmed by the owner (Dec 4 2026):**
+- Option 2 and Option 3 tiers are **chosen by EcoMobile**, and pooling is across the lines in a tier. The review picks
+  the tier as well as the code.
+- **Option 3 minimum ARPU $8.00**, averaged over all Option 3 lines: putting every line on the $7.25 tier is billed as
+  $8.00 a line anyway. The review must keep the Option 3 average at or above $8.00 or count the shortfall as cost.
 
