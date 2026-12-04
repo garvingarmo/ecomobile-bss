@@ -292,4 +292,8 @@ its billing code when, from the line's usage, another code would cost less.
   Port-in and ChangeBillingCode, not on Purchase Plan or Change Plan. To ask PWG: can Purchase Plan / Change Plan carry
   `BillingCode` now, and is a code change made together with a plan change exempt from the once-a-week limit? If yes,
   the top-up restores the plan and the home code in one call (the safest flow for decision 32).
+- **Suspend plan (decision 33).** PWG plan 888 "SUSPEND Plan" ($0, hotlined) is the PWG plan of every suspended line;
+  the BSS keeps the customer's expected plan and changes the PWG plan back on payment. Each carrier with this flow names
+  its suspend plan (PWG: 888). To confirm: 888's billing code (M04SUSPEND?) and whether Change Plan to 888 and back moves
+  the billing code with it.
 
