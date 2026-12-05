@@ -17,8 +17,13 @@ class CarrierPagesTest extends StaffTestCase
 
     public function test_setup_is_a_dry_run_without_apply_and_never_overwrites(): void
     {
-        $this->assertSame(3, Carrier::count());
-        $this->assertSame(84, CarrierFunction::count());   // 3 carriers × 28 functions
+        $this->assertSame(4, Carrier::count());
+        $this->assertSame(112, CarrierFunction::count());   // 4 carriers × 28 functions
+        $apex = Carrier::where('code', 'apex')->sole();     // AT&T APEX (decision 43): onboarding, nothing switched on
+        $this->assertSame(['AT&T APEX', 'onboarding', ['att'], 'bss'], [$apex->name, $apex->status, $apex->networks, $apex->handled_by]);
+        $this->assertSame(0, CarrierFunction::where('carrier_id', $apex->id)->where('enabled', true)->count());
+        $this->assertSame('service-activation (async: poll by id)', CarrierFunction::where('carrier_id', $apex->id)->where('function', 'activate')->value('carrier_call'));
+        $this->assertSame(['live', 'uat'], $apex->environments()->orderBy('name')->pluck('name')->all());
         $pwg = Carrier::where('code', 'pwg')->first();
         $this->assertSame('live', $pwg->status);
         $this->assertTrue((bool) CarrierFunction::where('carrier_id', $pwg->id)->where('function', 'sim_status')->value('enabled'));

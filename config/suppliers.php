@@ -48,4 +48,21 @@ return [
         'driver' => 'fake',
     ],
 
+    // AT&T APEX (decision 43, docs/apex-api.md): direct with AT&T over a VPN; JWT bearer token from Microsoft's token
+    // service. Fake until AT&T gives VPN access and UAT credentials. Values only in the server's .env.
+    'apex' => [
+        'network' => 'att',
+        'handled_by' => 'bss',
+        'driver' => env('SUPPLIER_APEX_DRIVER', 'fake'),
+        'environment' => env('SUPPLIER_APEX_ENV', 'uat'),          // uat or live
+        'token_url' => env('SUPPLIER_APEX_TOKEN_URL', 'https://login.microsoftonline.com/e741d71c-c6b6-47b0-803c-0f3b32b07556/oauth2/v2.0/token'),
+        'client_id' => env('SUPPLIER_APEX_CLIENT_ID'),
+        'client_secret' => env('SUPPLIER_APEX_CLIENT_SECRET'),
+        'scope' => env('SUPPLIER_APEX_SCOPE'),
+        'fan' => env('SUPPLIER_APEX_FAN'),                           // EcoMobile's foundation account number
+        'timeout' => (int) env('SUPPLIER_APEX_TIMEOUT', 60),
+        'query_timeout' => (int) env('SUPPLIER_APEX_QUERY_TIMEOUT', 20),
+        'query_retries' => (int) env('SUPPLIER_APEX_QUERY_RETRIES', 1),
+    ],
+
 ];

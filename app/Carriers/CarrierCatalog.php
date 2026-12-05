@@ -79,6 +79,32 @@ final class CarrierCatalog
                     'network_tools' => ['confirmHLRRegistration, netIPInquiry'], 'plan_list' => ['getVendorPlans, getBillingCode'],
                 ],
             ],
+            'apex' => [
+                'name' => 'AT&T APEX', 'kind' => 'direct', 'networks' => ['att'], 'handled_by' => 'bss', 'status' => 'onboarding',
+                'environment' => 'uat',
+                'settings' => ['query_timeout' => 20, 'change_timeout' => 60, 'rate_per_second' => 5],
+                'notes' => 'AT&T Partner Exchange (APEX): AT&T Mobility business postpaid APIs, direct with AT&T, separate from BlueConnects. JSON REST, one API per function, OAuth 2.0 client credentials (JWT bearer). Reached only over a VPN or dedicated line. No prepaid concept: the BSS keeps the plan period (decision 43). Many changes are asynchronous (request ID, then poll). Study: docs/apex-api.md; questions: docs/apex-checklist.md.',
+                'environments' => [
+                    'uat' => ['base_url' => 'https://uat-att-<api>-eapi.nprd-gw.cloud.att.com/api/v1', 'credential_names' => 'SUPPLIER_APEX_CLIENT_ID, _CLIENT_SECRET, _SCOPE, _FAN (.env)', 'ip_registered' => false, 'verify_tls' => true, 'notes' => 'One base URL per API (docs/apex-api.md 2.2). VPN or dedicated line needed. Token: login.microsoftonline.com (client credentials).'],
+                    'live' => ['base_url' => 'https://att-<api>-eapi.gw.cloud.att.com/api/v1', 'credential_names' => 'SUPPLIER_APEX_CLIENT_ID, _CLIENT_SECRET, _SCOPE, _FAN (.env)', 'ip_registered' => false, 'verify_tls' => true, 'notes' => 'Production. Same VPN; credentials per environment.'],
+                ],
+                'functions' => [
+                    'line_details' => ['linedetails-subscriber-number, linedetails-sim, linedetails-imei, subscriber-list'],
+                    'activate' => ['service-activation (async: poll by id)'],
+                    'esim_profile' => ['resend-ota-profile (no QR or activation code in the specs)'],
+                    'renew_plan' => [null, false, false, 'No purchase or renewal: the BSS keeps the plan period (decision 43)'],
+                    'change_plan' => ['rate-plan-change (async)'], 'billing_code' => ['rate-plan-change (the rate plan code is the billing; to confirm)'],
+                    'features' => ['rate-plan-change featureCodes add / remove'],
+                    'suspend' => ['status-change mode S (no hotline in the specs)'], 'restore' => ['status-change mode R'],
+                    'deactivate' => ['status-change mode C'], 'reactivate' => ['status-change mode M (within 60 days of cancel)'],
+                    'change_sim' => ['line-config/device-change'], 'change_imei' => ['line-config/device-change'],
+                    'change_number' => ['number-change (by ZIP, area code / exchange, or line)'],
+                    'e911' => [null, false, false, 'No E911 address call in the specs: question for AT&T (WCAL feature, place-of-use address)'],
+                    'port_in' => ['port-eligibility, create-port, update-port, cancel-port, inquire-port'],
+                    'family_lines' => ['line-config/ban-move (lines share a BAN; no pool API)'],
+                    'voicemail' => ['line-config/reset-voicemail'],
+                ],
+            ],
         ];
     }
 }
