@@ -15,7 +15,7 @@
             <input id="password" type="password" name="password" autocomplete="current-password" required>
         </div>
         @if (\App\Support\Turnstile::siteKey())
-            <div class="cf-turnstile" data-sitekey="{{ \App\Support\Turnstile::siteKey() }}" data-action="staff_login" data-appearance="interaction-only"></div>
+            <div class="cf-turnstile" data-sitekey="{{ \App\Support\Turnstile::siteKey() }}" data-action="staff_login" data-appearance="interaction-only" data-callback="bssTurnstileReady"></div>
         @endif
         <button class="btn" type="submit">Continue</button>
     </form>

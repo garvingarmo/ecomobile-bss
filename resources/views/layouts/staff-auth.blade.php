@@ -8,6 +8,7 @@
     <link rel="icon" href="{{ asset('img/brand/ecomobile-mark.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    @if (\App\Support\Turnstile::siteKey())<link rel="preconnect" href="https://challenges.cloudflare.com">@endif
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/staff.css') }}?v={{ filemtime(public_path('css/staff.css')) }}">
 </head>
