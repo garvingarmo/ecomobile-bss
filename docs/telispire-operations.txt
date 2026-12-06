@@ -1,0 +1,240 @@
+# Telispire MdnServices: all 239 operations (from the public WSDL, Dec 6 2026). name | (no documentation in the WSDL) | inputs
+ChangePackagesOnMDN |  | username:string, password:string, MDN:string, removePackages:ArrayOfVbosPackage, addPackages:ArrayOfVbosPackage
+DeviceFinancing_AddDevice |  | username:string, password:string, accountNumber:string, MDN:string, applicationSettingsName:string, productId:int, amountFinanced:decimal, monthsFinanced:int, sendContractAlert:boolean, signature:string
+DeviceFinancing_CheckBalance |  | username:string, password:string, accountNumber:string
+DeviceFinancing_PayBalance |  | username:string, password:string, accountNumber:string, mdns:ArrayOfString
+DeviceFinancing_GetAvailableSpendingLimit |  | username:string, password:string, accountNumber:string
+GetPortHolidays |  | username:string, password:string, dateFrom:dateTime, dateTo:dateTime
+GetLastPayment |  | username:string, password:string, accountNumber:string
+GetCustomer |  | username:string, password:string, accountNumber:string
+ValidateUser |  | username:string, password:string
+GetMDNs |  | username:string, password:string
+Customer_SaveCustomField |  | username:string, password:string, accountNumber:string, customFieldName:string, customFieldValue:string
+ErrorMessage_Search |  | username:string, password:string, errorMessage:string
+Verizon_PortInquiry |  | username:string, password:string, mdn:string
+CIM_Update |  | username:string, password:string, accountNumber:string, nameOnCard:string, last4:string, expireMonth:int, expireYear:int, address1:string, address2:string, city:string, state:string, zip:string, CIMCustomerProfileId:string, CIMPaymentProfileId:string, excludeFromAccountUpdater:boolean
+Wireless_GetSharedName |  | username:string, password:string, accountNumber:string, mdn:string
+Wireless_UpdateSharedName |  | username:string, password:string, accountNumber:string, mdn:string, sharedName:string
+EndUserLogin |  | username:string, password:string, enduserUsername:string, enduserPassword:string
+VerizonSync |  | username:string, password:string, accountNumber:string, mdn:string
+Wireless_GetMMSPassword |  | username:string, password:string, wirelessId:int
+Wireless_ChangeContract |  | username:string, password:string, wirelessId:int, newContractId:int, newContractExpiresDate:dateTime
+Customer_UpdateSalesrep |  | username:string, password:string, accountNumber:string, newSalesrep:string
+Wireless_UpdateUsername |  | username:string, password:string, accountNumber:string, mdn:string, wirelessUsername:string
+Verizon_AddPromotion |  | username:string, password:string, accountNumber:string, mdn:string, gigabytes:int
+Verizon_UpdateDPFO |  | username:string, password:string, accountNumber:string, mdn:string, newResetDay:int, dataGBs:int, hotspotGBs:int
+TMO_GetDataBalanceMegabytes |  | username:string, password:string, accountNumber:string, mdn:string
+TMO_UpdateBundleExpirationDate |  | username:string, password:string, accountNumber:string, mdn:string, expirationDate:dateTime
+IccInventory_Get |  | username:string, password:string, icc:string
+TMO_QueryDevice |  | username:string, password:string, esn:string
+CreateCustomer_WithCreditCheck |  | username:string, password:string, deviceFinancingSettingId:int, contactInfo:NameAddressPhone, oldAccountNumber:string, dateOfBirth:dateTime, SSN:string
+Customer_CreditCheck |  | username:string, password:string, deviceFinancingSettingId:int, accountNumber:string, dateOfBirth:dateTime, SSN:string
+Customer_AddDeviceFinancing |  | username:string, password:string, deviceFinancingSettingId:int, accountNumber:string
+TMobile_CoverageCheck |  | username:string, password:string, zipcode:string
+TMobile_MSISDNSwap_Async |  | username:string, password:string, currentMSISDN:string, newZip:string, referenceNumber:string, callbackURL:string
+Customer_GetCustomFields |  | username:string, password:string, accountNumber:string
+Customer_Search |  | username:string, password:string, searchTerm:string, activeOnly:boolean
+Verizon_CallForwardingQuery |  | username:string, password:string, mdn:string
+Verizon_CallForwardingUpdate |  | username:string, password:string, mdn:string, forwardBusy:boolean, busyNumber:string, forwardImmediate:boolean, immediateNumber:string, forwardNoAnswer:boolean, noAnswerNumber:string
+Verizon_ResetVoicemail |  | username:string, password:string, mdn:string, referenceNumber:string, callbackURL:string
+Reprovision_ResetData |  | username:string, password:string, accountNumber:string, MDN:string
+Reprovision_ResetVoice |  | username:string, password:string, accountNumber:string, MDN:string
+Reprovision_ResetVoicemail |  | username:string, password:string, accountNumber:string, MDN:string
+Reprovision_ResetMMS |  | username:string, password:string, accountNumber:string, MDN:string
+Reprovision_BlockUnblockSMS |  | username:string, password:string, accountNumber:string, MDN:string
+Verizon_ValidateByod |  | username:string, password:string, ESN:string
+Trilight_GetResellerByMDN |  | username:string, password:string, MDN:string
+NetIp_AccountInquiry |  | username:string, password:string, wirelessId:int
+NetIp_AddMDN |  | username:string, password:string, wirelessId:int
+NetIp_RemoveMDN |  | username:string, password:string, wirelessId:int
+NetIp_Deactivate |  | username:string, password:string, wirelessId:int
+NetIp_Suspend |  | username:string, password:string, wirelessId:int
+NetIp_Restore |  | username:string, password:string, wirelessId:int
+NetIp_Recharge |  | username:string, password:string, wirelessId:int, amount:decimal
+NetIp_EnableUnlimited |  | username:string, password:string, wirelessId:int
+NetIp_DisableUnlimited |  | username:string, password:string, wirelessId:int
+NetIp_EnableUnlimitedPlus |  | username:string, password:string, wirelessId:int
+NetIp_DisableUnlimitedPlus |  | username:string, password:string, wirelessId:int
+Wireless_GetRecentChanges |  | username:string, password:string, mdn:string
+PendingDisconnect_Get |  | username:string, password:string, accountNumber:string, mdn:string
+PendingDisconnect_Add |  | username:string, password:string, accountNumber:string, mdn:string, dateToDisconnect:dateTime, disconnectReason:string, disconnectNote:string
+PendingDisconnect_Delete |  | username:string, password:string, accountNumber:string, mdn:string
+Verizon_ListPromotions |  | username:string, password:string, accountNumber:string, mdn:string
+Verizon_DeletePromotion |  | username:string, password:string, accountNumber:string, mdn:string, promotionId:string
+Customer_SaveCustomFields |  | username:string, password:string, accountNumber:string, customFields:ArrayOfCustomField
+Notes_GetCount |  | username:string, password:string, accountNumber:string, dateFrom:dateTime, noteSubtype:string
+Notes_Get |  | username:string, password:string, accountNumber:string, dateFrom:dateTime, dateTo:dateTime
+RMAs_GetCount |  | username:string, password:string, accountNumber:string, dateFrom:dateTime
+Verizon_GetWifiAddress |  | username:string, password:string, accountNumber:string, mdn:string
+Verizon_SaveWifiAddress |  | username:string, password:string, accountNumber:string, mdn:string, address1:string, address2:string, city:string, state:string, zip:string
+VerizonPrepaid_ActivateWearable |  | username:string, password:string, accountNumber:string, npanxx:string, esn:string, icc:string, hostWirelessId:int, activationPlanId:int, autopayPlanId:int, verizonAccount:string, referenceNumber:string, callbackURL:string
+VerizonPostpaid_ActivateWearable |  | username:string, password:string, accountNumber:string, npanxx:string, esn:string, icc:string, hostWirelessId:int, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+ATT_ValidateDevice |  | username:string, password:string, esn:string
+ATT_CoverageCheck |  | username:string, password:string, zip:string
+ATT_CallForwardingQuery |  | username:string, password:string, mdn:string
+ATT_CallForwardingUpdate |  | username:string, password:string, mdn:string, enableForwarding:boolean, forwardNumber:string
+ATTGateway_Activate |  | username:string, password:string, zip:string, esn:string, icc:string, vbosRatePlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+ATTPostPaid_Activate |  | username:string, password:string, accountNumber:string, zip:string, esn:string, icc:string, vbosRatePlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+ATTGateway_Port |  | username:string, password:string, MDN:string, esn:string, icc:string, vbosPlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string, hasErrors:boolean, errorMessage:string
+ATT_ActivatePort |  | username:string, password:string, MDN:string, esn:string, icc:string, accountNumber:string, vbosPlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, callbackURL:string, referenceNumber:string, hasErrors:boolean, errorMessage:string
+ATTMDNSwap |  | username:string, password:string, currentMDN:string, zip:string
+PortOutPin_Get |  | username:string, password:string, mdn:string
+ResellerAsync_Update |  | username:string, password:string, resellerAsyncUrl:string, resellerAsyncApiKey:string, updateOrg:boolean
+Wireless_SetResellerPricePlan |  | username:string, password:string, accountNumber:string, mdn:string, resellerPricePlan:string
+StackedPins_GetByMDN |  | username:string, password:string, mdn:string, hasError:boolean, errorMessage:string
+StackedPins_Delete |  | username:string, password:string, mdn:string, pin:string, hasError:boolean, errorMessage:string
+GetActivePackages |  | username:string, password:string, MDN:string
+GetActivePackages_ByAccount |  | username:string, password:string, accountNumber:string
+VerizonPostPaid_Activate |  | username:string, password:string, accountNumber:string, npanxx:string, esn:string, icc:string, vbosRatePlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+VerizonGateway_Activate |  | username:string, password:string, npanxx:string, esn:string, icc:string, vbosRatePlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+Verizon_ActivatePort2 |  | username:string, password:string, MDN:string, esn:string, icc:string, accountNumber:string, vbosPlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, hasErrors:boolean, errorMessage:string
+Verizon_ActivatePort2_Async |  | username:string, password:string, MDN:string, esn:string, icc:string, accountNumber:string, vbosPlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, callbackURL:string, referenceNumber:string, hasErrors:boolean, errorMessage:string
+Verizon_ActivatePort2AndAddFeatures |  | username:string, password:string, MDN:string, esn:string, icc:string, accountNumber:string, vbosPlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, addFeatures:ArrayOfString, removeFeatures:ArrayOfString, coastRefNum:string, hasErrors:boolean, errorMessage:string
+VerizonGateway_Port |  | username:string, password:string, MDN:string, esn:string, icc:string, vbosPlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string, hasErrors:boolean, errorMessage:string
+VerizonPostpaid_CreateAndActivateAndFeatureSwap |  | username:string, password:string, billCycle:string, npanxx:string, esn:string, icc:string, vbosRatePlan:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, addFeatures:ArrayOfString, removeFeatures:ArrayOfString, coastRefNum:string
+Verizon_LineInquiry |  | username:string, password:string, mdnOrEsn:string
+Verizon_DpfoLineInquiry |  | username:string, password:string, mdnOrEsn:string
+Verizon_GetMDNAndPackages |  | username:string, password:string, mdnOrEsn:string
+Verizon_ResetVMPassword |  | username:string, password:string, MDN:string, esn:string, newVMPassword:string, hasErrors:boolean, errorMessage:string
+Verizon_ResetVMPassword_Async |  | username:string, password:string, MDN:string, esn:string, newVMPassword:string, callbackURL:string, referenceNumber:string, hasErrors:boolean, errorMessage:string
+RestoreService_GetAmount |  | username:string, password:string, MDN:string
+RestoreService_WithCash |  | username:string, password:string, MDN:string
+RestoreService_WithCardOnFile |  | username:string, password:string, MDN:string, Homezip:string, testMode:boolean
+Port_IsReadyToSubmit |  | username:string, password:string, mdn:string
+Port_Submit |  | username:string, password:string, mdn:string, passcode:string
+Billing_GetBalance |  | username:string, password:string, wirelessMdn:string
+Billing_GetBalance_ByAccount |  | username:string, password:string, accountNumber:string
+MyGroup_Add |  | username:string, password:string, accountNumber:string, MDN:string, CallingCircleNumber:string, alias:string
+MyGroup_Delete |  | username:string, password:string, accountNumber:string, MDN:string, CallingCircleNumber:string
+MyGroup_Inquire |  | username:string, password:string, accountNumber:string, MDN:string, ShowEnded:boolean
+ESNSwap_ICC |  | username:string, password:string, MDN:string, newESN:string, newICC:string
+VerizonCoverage_Check |  | username:string, password:string, zipcode:string
+Verizon_ValidateDevice |  | username:string, password:string, esn:string, is4G:boolean
+Verizon_ValidateICC |  | username:string, password:string, icc:string
+ATT_ValidateICC |  | username:string, password:string, icc:string
+Autopay_Add |  | username:string, password:string, MDN:string, planId:int
+Autopay_Delete |  | username:string, password:string, MDN:string, planId:int
+Autopay_Swap |  | username:string, password:string, MDN:string, planIdToAdd:int, planIdToRemove:int
+StackedPin_GetByEndDate_WithIds_Fast |  | username:string, password:string, mdn:string
+VerizonMDNSwap_Async2 |  | username:string, password:string, currentMDN:string, referenceNumber:string, callbackURL:string
+VerizonPort_ActivatePrepaid_Async |  | username:string, password:string, pin:string, planId:string, mdn:string, esn:string, icc:string, port:Port, referenceNumber:string, callbackURL:string
+VerizonPort_ActivatePrepaid_Async2 |  | username:string, password:string, accountNumber:string, pin:string, planId:string, mdn:string, esn:string, icc:string, port:Port, referenceNumber:string, callbackURL:string
+WirelessCustomer_ListByMDN |  | username:string, password:string, MDN:string
+ICCSwap_Async |  | username:string, password:string, MDN:string, newICC:string, useESim:boolean, newESN:string, referenceNumber:string, callbackURL:string
+VerizonPrepaid_ChangeMode |  | username:string, password:string, MDN:string, newESN:string, newICC:string, newPlanId:int
+VerizonPostpaid_ChangeMode |  | username:string, password:string, MDN:string, newESN:string, newICC:string, rateplanPackage:VbosPackage, promoPackage:VbosPackage, smsPackage:VbosPackage, mmsPackage:VbosPackage, smartphonePackage:VbosPackage, m2mPackage:VbosPackage, rimPackage:VbosPackage, miscCarrierPackages:ArrayOfVbosPackage, miscNonCarrierPackages:ArrayOfVbosPackage
+VerizonPostpaid_ChangeMode_Async |  | username:string, password:string, MDN:string, newESN:string, newICC:string, rateplanPackage:VbosPackage, promoPackage:VbosPackage, smsPackage:VbosPackage, mmsPackage:VbosPackage, smartphonePackage:VbosPackage, m2mPackage:VbosPackage, rimPackage:VbosPackage, miscCarrierPackages:ArrayOfVbosPackage, miscNonCarrierPackages:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+Wireless_SetCash |  | username:string, password:string, accountNumber:string, MDN:string, cash:decimal
+AddCustomerNote |  | username:string, password:string, None:
+PayEarly_GetAmount |  | username:string, password:string, mdn:string
+PayEarly_WithCardOnFile |  | username:string, password:string, mdn:string, homeZip:string, testMode:boolean
+PayEarly_WithCash |  | username:string, password:string, mdn:string
+Wireless_BlockData |  | username:string, password:string, mdn:string, autopayHistoryId:int
+Wireless_UnblockData |  | username:string, password:string, mdn:string
+TMO_ActivatePrepaid |  | username:string, password:string, activationZipCode:string, imei:string, icc:string, useESim:boolean, activationPlanId:int, autopayPlanId:int, cycleDay:int
+TMO_ActivatePrepaidByAccountnumber |  | username:string, password:string, activationZipCode:string, imei:string, icc:string, useESim:boolean, activationPlanId:int, autopayPlanId:int, cycleDay:int, accountNumber:string
+TMobile_ValidatePort2 |  | username:string, password:string, msisdn:string
+TMO_ResetVMPassword |  | username:string, password:string, MDN:string, newPassword:string
+TMO_ResetVMPasswordRandom |  | username:string, password:string, MDN:string
+TMO_Port_ActivatePrepaid |  | username:string, password:string, activationZipCode:string, activationPlanId:int, autopayPlanId:int, cycleDay:int, msisdn:string, imei:string, icc:string, useESim:boolean, port:Port
+Autopay_SwapAndReplenish |  | username:string, password:string, mdn:string, newPlanId:int, retainOldAutopay:boolean
+GetIVRLineInformation |  | username:string, password:string, mdn:string
+GetWirelessByESN |  | username:string, password:string, ESN:string
+Verizon_PortInInquiry |  | username:string, password:string, MDN:string
+Verizon_ListPortOut |  | username:string, password:string
+Verizon_GetPortOutDetail |  | username:string, password:string, mdn:string
+Verizon_UpdatePortOut |  | username:string, password:string, MDN:string, responseType:string, reasonCode:string
+Verizon_ListPortIn |  | username:string, password:string
+Verizon_UpdatePortIn |  | username:string, password:string, vpir:VerizonPortInResponse
+VerizonPort_ActivatePrepaid_Async3 |  | username:string, password:string, activationPlanId:int, autopayPlanId:int, mdn:string, esn:string, icc:string, port:Port, cycleDay:int, verizonAccount:string, referenceNumber:string, callbackURL:string
+Wireless_SetBalance |  | username:string, password:string, accountNumber:string, MDN:string, peakMinutes:int, sms:int, kilobytes:int, cash:decimal, endDate:dateTime, planId:int
+TMO_ValidateICC |  | username:string, password:string, icc:string
+CustomerProfile_Update |  | username:string, password:string, cp:CustomerProfile
+AutopayPlan_List |  | username:string, password:string, mdn:string
+GetUsageSummary |  | username:string, password:string, mdn:string, dateFrom:dateTime, dateTo:dateTime
+Verizon_CancelPortIn |  | username:string, password:string, mdn:string
+TMOPostPaid_Activate |  | username:string, password:string, accountNumber:string, activationZipcode:string, esn:string, icc:string, useESim:boolean, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpData:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string
+TMO_ActivatePort |  | username:string, password:string, MDN:string, esn:string, icc:string, useESim:boolean, accountNumber:string, activationZipCode:string, contractExpires:dateTime, warrantyExpires:dateTime, wirelessUsername:string, port:Port, vpRateplan:VbosPackage, vpSMS:VbosPackage, vpSmartPhone:VbosPackage, vp4G:VbosPackage, vpM2M:VbosPackage, vpRim:VbosPackage, vpMiscCarrier:ArrayOfVbosPackage, vpMiscNonCarrier:ArrayOfVbosPackage, referenceNumber:string, callbackURL:string, hasErrors:boolean, errorMessage:string
+TMO_SetThrottle |  | username:string, password:string, MDN:string, throttlefeature:string, dataLimit:int
+PinDetails_Get |  | username:string, password:string, pin:string
+PinPlanSummary_Get |  | username:string, password:string, planId:int
+TMO_CancelDeviceLocation |  | username:string, password:string, MDN:string
+Wireless_Delete |  | username:string, password:string, accountNumber:string, mdn:string
+TMO_CancelPort |  | username:string, password:string, accountNumber:string, mdn:string
+VerizonPrepaid_Activate_Async |  | username:string, password:string, npanxx:string, esn:string, icc:string, activationPlanId:int, autopayPlanId:int, cycleDay:int, verizonAccount:string, referenceNumber:string, callbackURL:string
+VerizonPrepaid_Activate_Async2 |  | username:string, password:string, accountNumber:string, npanxx:string, esn:string, icc:string, activationPlanId:int, autopayPlanId:int, verizonAccount:string, referenceNumber:string, callbackURL:string
+VerizonPrepaid_ActivateMDNNoPin2_NextMDN |  | username:string, password:string, npanxx:string, esn:string, icc:string, featurePlanId:string
+GetWireless |  | username:string, password:string, id:int
+CallRecords_List |  | username:string, password:string, accountNumber:string, MDN:string, dateFrom:dateTime, dateTo:dateTime, direction:string, callType:string, hideDataCalls:boolean, paging:int
+CallRecords_GenerateFile |  | username:string, password:string, accountNumber:string, MDN:string, dateFrom:dateTime, dateTo:dateTime, direction:string, callType:string, hideDataCalls:boolean
+CallRecords_ListFiles |  | username:string, password:string, accountNumber:string
+CallRecords_DeleteFile |  | username:string, password:string, fileName:string
+GetWirelessByMDN |  | username:string, password:string, mdn:string
+GetWirelessByICC |  | username:string, password:string, ICC:string
+GetWirelessByMDN_IsDataBlocked |  | username:string, password:string, mdn:string
+GetWirelessByMDN_DataStatus |  | username:string, password:string, mdn:string
+Replenish |  | username:string, password:string, mdn:string, pin:string
+Replenish_NoPin |  | username:string, password:string, mdn:string, featurePlanId:string
+Replenish_NoPin2 |  | username:string, password:string, mdn:string, PlanId:int
+ReplenishWithStackedPin |  | username:string, password:string, mdn:string, pin:string
+ReplenishWithStackedPin_MarkAsUsed |  | username:string, password:string, mdn:string, pin:string
+AddPackageToMDN |  | username:string, password:string, MDN:string, package:VbosPackage
+AddPackageToWirelessId |  | username:string, password:string, wirelessId:int, package:VbosPackage
+AddOrChangePackageOnMDN |  | username:string, password:string, MDN:string, package:VbosPackage
+AddPackageToMDN_ValidatePackage |  | username:string, password:string, MDN:string, package:VbosPackage
+EndPackageOnMDN_ValidatePackage |  | username:string, password:string, MDN:string, package:VbosPackage
+EndPackageOnMDN |  | username:string, password:string, MDN:string, package:VbosPackage
+EndPackageOnMDN2 |  | username:string, password:string, MDN:string, packageName:string
+EndPackageOnAccount |  | username:string, password:string, accountNumber:string, packageName:string
+EndPackageOnWirelessId |  | username:string, password:string, wirelessId:int, packageName:string
+PopupAlert_Create |  | username:string, password:string, accountNumber:string, description:string, endDate:dateTime, displayToEndUser:boolean, message:string
+PopupAlerts_List |  | username:string, password:string, accountNumber:string
+ChangePackageOnMDN |  | username:string, password:string, MDN:string, oldPackage:VbosPackage, newPackage:VbosPackage
+ChangePackageOnMDN_Async_V2 |  | username:string, password:string, MDN:string, oldPackage:VbosPackage, newPackage:VbosPackage, referenceNumber:string, callbackURL:string
+ChangePackageOnMDNById |  | username:string, password:string, MDN:string, oldPackageId:int, newPackageId:int
+ChangePackageOnAccount |  | username:string, password:string, accountNumber:string, oldPackage:VbosPackage, newPackage:VbosPackage
+AddPackageToAccount |  | username:string, password:string, accountNumber:string, newPackage:VbosPackage
+ChangePackageOnMDN_Async |  | username:string, password:string, MDN:string, oldPackage:VbosPackage, newPackage:VbosPackage, coastRefNum:string
+SuspendMDN |  | username:string, password:string, MDN:string
+SuspendMDN_Async |  | username:string, password:string, MDN:string, callbackURL:string, referenceNumber:string
+MilitarySuspendMDN |  | username:string, password:string, MDN:string, callbackURL:string, referenceNumber:string
+RestoreMDN |  | username:string, password:string, MDN:string
+RestoreMDN_Async |  | username:string, password:string, MDN:string, callbackURL:string, referenceNumber:string, resetDPFO:boolean
+DisconnectMDN |  | username:string, password:string, MDN:string
+DisconnectMDN_Async |  | username:string, password:string, MDN:string, callbackURL:string, referenceNumber:string, disconnectReason:string
+SuspendMDN2 |  | username:string, password:string, MDN:string
+RestoreMDN2 |  | username:string, password:string, MDN:string
+DisconnectMDN2 |  | username:string, password:string, MDN:string
+ReconnectMDN |  | username:string, password:string, MDN:string, newESN:string, newICC:string
+ReconnectMDN_Async |  | username:string, password:string, MDN:string, newESN:string, newICC:string, callbackURL:string, referenceNumber:string
+VerizonMDNSwap |  | username:string, password:string, currentMDN:string
+VerizonMDNSwap_Async |  | username:string, password:string, currentMDN:string, coastRefNum:string
+VerizonMDNSwap_Async3 |  | username:string, password:string, currentMDN:string, newNpaNxxOrZip:string, referenceNumber:string, callbackURL:string
+AddPort |  | username:string, password:string, port:Port
+ESNSwap |  | username:string, password:string, MDN:string, newESN:string
+ESNSwap_Async |  | username:string, password:string, MDN:string, newESN:string, referenceNumber:string, callbackURL:string
+CreateCustomer |  | username:string, password:string, None:
+VerizonPrepaid_AddFeatures |  | username:string, password:string, MDN:string, features:ArrayOfString
+VerizonPrepaid_RemoveFeatures |  | username:string, password:string, MDN:string, features:ArrayOfString
+VerizonPrepaid_SwapFeatures |  | username:string, password:string, MDN:string, addFeature:string, removeFeature:string
+Verizon_SwapFeatures |  | username:string, password:string, MDN:string, addFeatures:ArrayOfString, removeFeatures:ArrayOfString, mpnPoolName:string, ipAddress:string
+Verizon_SwapFeatures_Async |  | username:string, password:string, MDN:string, addFeatures:ArrayOfString, removeFeatures:ArrayOfString, mpnPoolName:string, ipAddress:string, callbackURL:string, referenceNumber:string
+StackedPin_MarkAsUsed |  | username:string, password:string, pin:string
+StackedPin_GetByEndDate |  | username:string, password:string, mdn:string
+StackedPin_GetByEndDate_WithIds |  | username:string, password:string, mdn:string
+StackedPin_GetByMinutes |  | username:string, password:string, mdn:string
+StackedPin_GetByCash |  | username:string, password:string, mdn:string
+StackedPin_GetByCash_WithIds |  | username:string, password:string, mdn:string
+StackedPin_GetByData |  | username:string, password:string, mdn:string
+StackedPin_GetByData_WithIds |  | username:string, password:string, mdn:string
+Verizon_SubmitPortValidation |  | username:string, password:string, MDN:string
+Verizon_SubmitPortValidation_Async |  | username:string, password:string, MDN:string, callbackURL:string, referenceNumber:string
+Verizon_CheckPortValidationResults |  | username:string, password:string, refNumber:string
+VerizonPort_ActivatePrepaid |  | username:string, password:string, pin:string, planId:string, mdn:string, esn:string, icc:string, port:Port
+Verizon_Hotline |  | username:string, password:string, mdn:string, hotlineNumber:string
+Verizon_HotlineWithType |  | username:string, password:string, mdn:string, hotlineNumber:string, hotlineType:string
+Verizon_HotlineWithType_Async |  | username:string, password:string, mdn:string, hotlineNumber:string, hotlineType:string, callbackURL:string, referenceNumber:string
+GetBalance |  | username:string, password:string, wirelessMdn:string
+GetBalance_3 |  | username:string, password:string, wirelessMdn:string
+GetBalance_2 |  | username:string, password:string, wirelessMdn:string
+GetBalanceAndActivationDate |  | username:string, password:string, wirelessMdn:string
