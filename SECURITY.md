@@ -48,7 +48,7 @@ Review of Dec 6 2026. **Done** = in the code and tested; **server** = the owner 
 | CSRF; session renewed at sign-in, ended on password change | Done: Laravel CSRF; session renewed at sign-in; a password change ends the account's other sessions (Dec 6) and forgets remembered computers |
 | Input validated by format; bound SQL; escaped output and XML | Done: MDN, ICCID, IMEI, ZIP checked before any carrier call; raw SQL only with fixed text or bound values; Blade escapes; PWG XML built with escaping |
 | TLS checking on outgoing calls | Done for 321, Google, Cloudflare and APEX. **Exception**: PWG's API certificate does not verify (accepted by the owner Dec 3 2026: PWG accepts only the server's registered IP); `SUPPLIER_PWG_VERIFY_TLS=true` turns it on once PWG fixes it. To ask PWG |
-| Security headers | Done (Dec 6, `App\Http\Middleware\SecurityHeaders`): HSTS over HTTPS, nosniff, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, a CSP with `frame-ancestors 'none'`. Open: the CSP still allows inline scripts (small page scripts); move them to files with nonces |
+| Security headers | Done (Dec 6, `App\Http\Middleware\SecurityHeaders`): HSTS over HTTPS, nosniff, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, a CSP with `frame-ancestors 'none'` and **no inline scripts** (page scripts in `public/js/staff.js`, confirmations as `data-confirm`; a test keeps inline scripts out). Google Maps / Places addresses as Google documents them for its Maps JavaScript (incl. `'unsafe-eval'` and `blob:`). Inline styles are still allowed |
 
 ## 6. Software
 
@@ -62,7 +62,7 @@ Review of Dec 6 2026. **Done** = in the code and tested; **server** = the owner 
 
 | Rule | BSS |
 |---|---|
-| Daily security alert | **Open**: add BSS items to `ops/ecomobile-alert.sh` (refused staff sign-ins, Turnstile refusals, `sensitive_access` looks, urgent line alerts) |
+| Daily security alert | Done in the BSS (Dec 6): `php artisan security:digest` (read-only; last 24 hours: refused sign-ins, Turnstile refusals or missing keys, looks at SIM codes / PINs, settings and carrier changes, urgent line alerts; exit code 1 = needs a look). **Open**: call it from `ops/ecomobile-alert.sh` (portal repository) as bssadmin |
 | Backups off the server | Covered by WHM's daily account backups (the `bssadmin` account and its database) to Google Cloud Storage |
 | Cloudflare proxy | **Open**: the standard puts the BSS behind Cloudflare after the portal, one site at a time |
 

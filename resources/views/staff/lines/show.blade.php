@@ -40,7 +40,7 @@
         </x-section>
         @if ($line->status === 'active')
             <x-section title="Suspend" lead="At the customer's request, e.g. a lost or stolen phone: the line is hotlined. The plan, balances, renewals and payments carry on.">
-                <form method="post" action="{{ route('staff.lines.suspend', $line) }}" class="inline-form" onsubmit="return confirm('Suspend this line (hotline)?')">
+                <form method="post" action="{{ route('staff.lines.suspend', $line) }}" class="inline-form" data-confirm="Suspend this line (hotline)?">
                     @csrf
                     <select name="reason" aria-label="Reason" required><option value="">Reason…</option>@foreach (\App\Lines\LineService::HOTLINE_REASONS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select>
                     <button class="btn ghost" type="submit">Suspend line</button>
@@ -48,7 +48,7 @@
             </x-section>
         @elseif ($line->status === 'hotlined')
             <x-section title="Suspended by request" lead="The line is hotlined at the customer's request. The plan and renewals carry on.">
-                <form method="post" action="{{ route('staff.lines.unsuspend', $line) }}" onsubmit="return confirm('Remove the hotline?')">
+                <form method="post" action="{{ route('staff.lines.unsuspend', $line) }}" data-confirm="Remove the hotline?">
                     @csrf
                     <button class="btn" type="submit">Remove hotline</button>
                 </form>
@@ -65,7 +65,7 @@
                 ]" />
                 <div class="inline-form" style="margin-top:14px;flex-wrap:wrap;gap:8px">
                     @foreach (['add' => 'Add Wi-Fi Calling', 'remove' => 'Remove Wi-Fi Calling', 'check' => 'Check at '.$line->carrier->name] as $act => $label)
-                        <form method="post" action="{{ route('staff.lines.wifi-calling', $line) }}" @if ($act === 'remove') onsubmit="return confirm('Remove Wi-Fi Calling from this line?')" @endif>
+                        <form method="post" action="{{ route('staff.lines.wifi-calling', $line) }}" @if ($act === 'remove') data-confirm="Remove Wi-Fi Calling from this line?" @endif>
                             @csrf<input type="hidden" name="action" value="{{ $act }}">
                             <button class="btn {{ $act === 'add' ? '' : 'ghost' }} sm" type="submit" @disabled($act === 'add' && ! $e911)>{{ $label }}</button>
                         </form>
@@ -91,7 +91,7 @@
             <details class="section edit-block" style="padding:0 18px">
                 <summary class="edit-summary">Non-payment suspension (for testing)</summary>
                 <p class="hint">Normally automatic: when the plan expires unpaid, the line moves to {{ $line->carrier->name }} plan {{ $suspendPlan ?: '(not set)' }}, hotlined; the customer keeps {{ $line->plan->name }} and a top-up brings it back.</p>
-                <form method="post" action="{{ route('staff.lines.suspend-unpaid', $line) }}" onsubmit="return confirm('Suspend this line for non-payment now (suspend plan)?')" style="padding-bottom:16px">
+                <form method="post" action="{{ route('staff.lines.suspend-unpaid', $line) }}" data-confirm="Suspend this line for non-payment now (suspend plan)?" style="padding-bottom:16px">
                     @csrf
                     <button class="btn ghost" type="submit" @disabled($suspendPlan === '')>{{ $line->status === 'suspended' ? 'Retry' : 'Suspend for non-payment now' }}</button>
                 </form>
