@@ -139,8 +139,11 @@ Route::middleware(['auth', 'staff'])->group(function () {
 
         // Back-office settings (admin): one page per group.
         Route::get('/settings/integrations', [\App\Http\Controllers\Staff\IntegrationController::class, 'index'])->name('staff.integrations');
-        Route::post('/settings/integrations/{key}', [\App\Http\Controllers\Staff\IntegrationController::class, 'save'])->name('staff.integrations.save');
+        Route::post('/settings/integrations/api-clients/new', [\App\Http\Controllers\Staff\IntegrationController::class, 'newChannel'])->name('staff.integrations.channel.new');
         Route::post('/settings/integrations/api-clients/{channel}', [\App\Http\Controllers\Staff\IntegrationController::class, 'channel'])->whereNumber('channel')->name('staff.integrations.channel');
+        Route::get('/settings/integrations/{key}', [\App\Http\Controllers\Staff\IntegrationController::class, 'show'])->where('key', '[a-z0-9_]+')->name('staff.integrations.show');
+        Route::post('/settings/integrations/{key}', [\App\Http\Controllers\Staff\IntegrationController::class, 'save'])->where('key', '[a-z0-9_]+')->name('staff.integrations.save');
+        Route::post('/settings/integrations/{key}/keys', [\App\Http\Controllers\Staff\IntegrationController::class, 'keys'])->where('key', '[a-z0-9_]+')->name('staff.integrations.keys');
         Route::get('/settings/{group}', [SettingsController::class, 'show'])->name('staff.settings');
         Route::post('/settings/{group}', [SettingsController::class, 'save'])->name('staff.settings.save');
     });

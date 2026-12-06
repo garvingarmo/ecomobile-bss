@@ -8,24 +8,84 @@ use App\Models\Integration;
 use App\Models\SettingChange;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
+use App\Staff\TwoFactor;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Settings → Integrations (admin, owner Dec 6 2026): status, secrets (set / not set and the server command, never the
- * value), plain settings that override .env, and each integration's information. Every change is logged with a reason.
+ * Settings → Integrations (admin, owner Dec 6 2026): a list, then one page per integration with its keys (entered on
+ * the page, stored encrypted, never shown again; the authenticator code is asked for each save), plain settings that
+ * override .env, information, and API clients. Every change is logged with a reason, never with a key's value.
  */
 class IntegrationController
 {
     public function index(): View
     {
-        return view('staff.settings-integrations', [
-            'integrations' => Integrations::all(),
-            'rows' => Integration::all()->keyBy('key'),
-            'channels' => Channel::orderBy('code')->get(),
-            'history' => SettingChange::where('key', 'like', 'integration.%')->orderByDesc('id')->limit(50)->get(),
+        return view('staff.settings-integrations', ['integrations' => Integrations::all()]);
+    }
+
+    public function show(string $key): View
+    {
+        $def = Integrations::get($key) ?? abort(404);
+
+        return view('staff.settings-integration', [
+            'key' => $key, 'i' => $def,
+            'row' => Integration::where('key', $key)->first(),
+            'channels' => $key === 'api_clients' ? Channel::orderBy('code')->get() : collect(),
+            'history' => SettingChange::where('key', 'like', "integration.{$key}.%")->orderByDesc('id')->limit(50)->get(),
         ]);
+    }
+
+    /** Keys entered on the page: encrypted, never shown again; needs the authenticator code and a reason. */
+    public function keys(Request $request, string $key, TwoFactor $twoFactor): RedirectResponse
+    {
+        $def = Integrations::get($key) ?? abort(404);
+        abort_if($def['secrets'] === [], 404);
+        $envs = array_keys($def['secrets']);
+        $data = $request->validate([
+            'keys' => ['array'], 'keys.*' => ['nullable', 'string', 'max:4096', 'regex:/^\S+$/'],
+            'remove' => ['array'], 'remove.*' => [Rule::in(['1'])],
+            'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ], ['keys.*.regex' => 'A key has no spaces or line breaks.']);
+        $keys = array_filter(array_intersect_key((array) ($data['keys'] ?? []), array_flip($envs)), fn ($v) => $v !== null && $v !== '');
+        $remove = array_keys(array_intersect_key((array) ($data['remove'] ?? []), array_flip($envs)));
+        if ($keys === [] && $remove === []) {
+            return back()->withErrors(['keys' => 'Enter a key, or tick Remove.']);
+        }
+        if (! $twoFactor->check($request->user(), (string) $data['code'])) {
+            Log::warning('Integration keys refused: wrong authenticator code', ['integration' => $key, 'by' => $request->user()->email]);
+
+            return back()->withErrors(['code' => 'That code is not right. Use the current code from your authenticator app.']);
+        }
+
+        $row = Integration::firstOrNew(['key' => $key]);
+        $secrets = (array) ($row->secrets ?? []);
+        $meta = (array) ($row->secrets_meta ?? []);
+        $by = mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150);
+        $was = fn (string $env) => isset($meta[$env]) ? 'entered on the page ('.$meta[$env]['length'].' characters)'
+            : ((string) env($env) !== '' ? 'in .env' : 'not set');
+        foreach ($keys as $env => $value) {
+            SettingChange::create(['key' => "integration.{$key}.{$env}", 'old_value' => $was($env),
+                'new_value' => 'entered on the page ('.strlen($value).' characters)', 'by' => $by, 'reason' => $data['reason']]);
+            $secrets[$env] = $value;
+            $meta[$env] = ['length' => strlen($value), 'by' => $by, 'at' => now()->toIso8601String()];
+        }
+        foreach (array_diff($remove, array_keys($keys)) as $env) {
+            if (isset($meta[$env])) {
+                SettingChange::create(['key' => "integration.{$key}.{$env}", 'old_value' => $was($env),
+                    'new_value' => 'removed from the page ('.((string) env($env) !== '' ? 'uses .env' : 'not set').')', 'by' => $by, 'reason' => $data['reason']]);
+                unset($secrets[$env], $meta[$env]);
+            }
+        }
+        $row->fill(['secrets' => $secrets ?: null, 'secrets_meta' => $meta ?: null, 'updated_by' => $by])->save();
+        Integrations::forget();
+        Integrations::apply();
+        Log::warning('Integration keys changed', ['integration' => $key, 'keys' => array_merge(array_keys($keys), $remove), 'by' => $request->user()->email]);
+
+        return redirect()->route('staff.integrations.show', $key)->with('ok', 'Keys saved for '.$def['name'].'.');
     }
 
     public function save(Request $request, string $key): RedirectResponse
@@ -76,9 +136,10 @@ class IntegrationController
         $row->fill(['settings' => array_filter($new['settings'], fn ($v) => $v !== null),
             'info' => array_filter($new['info'], fn ($v) => $v !== null), 'updated_by' => mb_substr($by, 0, 150)])->save();
         Integrations::forget();
+        Integrations::apply();
         Log::warning('Integration changed', ['integration' => $key, 'fields' => $changed, 'by' => $request->user()->email]);
 
-        return redirect()->to(route('staff.integrations').'#'.$key)->with('ok', $def['name'].' saved.');
+        return redirect()->route('staff.integrations.show', $key)->with('ok', $def['name'].' saved.');
     }
 
     /** Switch an API client on or off (its key stays; creating a key is a server command). */
@@ -91,6 +152,33 @@ class IntegrationController
             'new_value' => $channel->active ? 'on' : 'off', 'by' => mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150), 'reason' => $data['reason']]);
         Log::warning('API client switched', ['channel' => $channel->code, 'active' => $channel->active, 'by' => $request->user()->email]);
 
-        return redirect()->to(route('staff.integrations').'#api_clients')->with('ok', "API client {$channel->name} switched ".($channel->active ? 'on.' : 'off.'));
+        return redirect()->route('staff.integrations.show', 'api_clients')->with('ok', "API client {$channel->name} switched ".($channel->active ? 'on.' : 'off.'));
+    }
+
+    /**
+     * A new API client, or a new secret for one (owner: no server login). The secret is shown once, on this answer
+     * only (never stored in clear, never in the session or a log); the page is not cached.
+     */
+    public function newChannel(Request $request, TwoFactor $twoFactor): Response|RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'regex:/^[a-z][a-z0-9_-]{1,29}$/'], 'name' => ['required', 'string', 'max:100'],
+            'auth_code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ], ['code.regex' => 'Code: 2-30 lowercase letters, digits, _ or -, starting with a letter.']);
+        if (! $twoFactor->check($request->user(), (string) $data['auth_code'])) {
+            return back()->withInput($request->only('code', 'name'))->withErrors(['auth_code' => 'That code is not right. Use the current code from your authenticator app.']);
+        }
+        $channel = Channel::where('code', $data['code'])->first();
+        $rotate = $channel !== null;
+        $secret = Str::random(64);
+        $channel ??= new Channel(['code' => $data['code'], 'key_id' => 'bss_'.Str::lower(Str::random(24))]);
+        $channel->fill(['name' => $data['name'], 'secret' => $secret, 'active' => true])->save();
+        SettingChange::create(['key' => "integration.api_clients.{$channel->code}", 'old_value' => $rotate ? 'key '.$channel->key_id : null,
+            'new_value' => $rotate ? 'new secret' : 'created, key '.$channel->key_id,
+            'by' => mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150), 'reason' => $data['reason']]);
+        Log::warning($rotate ? 'API client secret replaced' : 'API client created', ['channel' => $channel->code, 'by' => $request->user()->email]);
+
+        return response()->view('staff.settings-integration-secret', ['channel' => $channel, 'secret' => $secret, 'rotate' => $rotate])
+            ->header('Cache-Control', 'no-store, private');
     }
 }

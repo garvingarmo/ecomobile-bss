@@ -17,19 +17,77 @@ class IntegrationsTest extends StaffTestCase
         $this->post('/settings/integrations/pwg', ['reason' => 'test change'])->assertForbidden();
     }
 
-    public function test_the_page_shows_each_integration_and_whether_keys_are_set_never_their_values(): void
+    public function test_the_list_links_to_one_page_per_integration_and_never_shows_key_values(): void
     {
         config(['suppliers.pwg.token' => 'super-secret-token-123', 'suppliers.pwg.username' => null,
             'services.google_maps.key' => 'AIza-secret-maps-key']);
         $this->staff('admin');
 
-        $page = $this->get('/settings/integrations')->assertOk();
-        foreach (['PWG', '321 Communications', 'AT&amp;T APEX', 'BlueConnects', 'Google Maps', 'Cloudflare Turnstile', 'API clients'] as $name) {
-            $page->assertSee($name, false);
+        $list = $this->get('/settings/integrations')->assertOk();
+        foreach (['pwg', '321', 'apex', 'bc', 'google_maps', 'turnstile', 'api_clients'] as $key) {
+            $list->assertSee(route('staff.integrations.show', $key));
+            $this->get("/settings/integrations/{$key}")->assertOk();
         }
-        $page->assertSee('Set (22 characters)')->assertSee('Not set')->assertSee('SUPPLIER_PWG_TOKEN')
-            ->assertSee('tools/env-set.php SUPPLIER_PWG_TOKEN')->assertSee('Integrations', false);
-        $page->assertDontSee('super-secret-token-123')->assertDontSee('AIza-secret-maps-key');
+        $list->assertSee('AT&amp;T APEX', false)->assertDontSee('super-secret-token-123')->assertDontSee('Support email');
+
+        $this->get('/settings/integrations/pwg')->assertSee('Set (22 characters)')->assertSee('Not set')->assertSee('SUPPLIER_PWG_TOKEN')
+            ->assertSee('Authenticator code')->assertSee('Support email')->assertDontSee('super-secret-token-123')->assertDontSee('321 Communications');
+        $this->get('/settings/integrations/google_maps')->assertDontSee('AIza-secret-maps-key');
+        $this->get('/settings/integrations/nope')->assertNotFound();
+    }
+
+    public function test_a_key_entered_on_the_page_is_encrypted_used_and_never_shown(): void
+    {
+        $user = $this->staff('admin', ['name' => 'Owner']);
+        $code = fn () => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret);
+        config(['services.turnstile.secret_key' => null]);
+
+        $this->post('/settings/integrations/turnstile/keys', ['keys' => ['TURNSTILE_SECRET_KEY' => '0x4AAA-the-secret'], 'code' => '000000', 'reason' => 'new widget'])
+            ->assertSessionHasErrors('code');
+        $this->assertSame(0, Integration::count());
+        $this->post('/settings/integrations/turnstile/keys', ['keys' => ['TURNSTILE_SECRET_KEY' => 'has space'], 'code' => $code(), 'reason' => 'new widget'])
+            ->assertSessionHasErrors('keys.TURNSTILE_SECRET_KEY');
+
+        \Illuminate\Support\Facades\Cache::flush();   // a code is single-use: allow the current one again in this test
+        $this->post('/settings/integrations/turnstile/keys', ['keys' => ['TURNSTILE_SECRET_KEY' => '0x4AAA-the-secret'], 'code' => $code(), 'reason' => 'new widget'])
+            ->assertRedirect(route('staff.integrations.show', 'turnstile'))->assertSessionHas('ok');
+
+        $this->assertSame('0x4AAA-the-secret', config('services.turnstile.secret_key'));
+        $raw = \Illuminate\Support\Facades\DB::table('integrations')->where('key', 'turnstile')->value('secrets');
+        $this->assertStringNotContainsString('0x4AAA', $raw);   // encrypted at rest
+        $this->assertStringNotContainsString('0x4AAA', json_encode(\Illuminate\Support\Facades\Cache::get(Integrations::CACHE_KEY)));
+        $change = SettingChange::where('key', 'integration.turnstile.TURNSTILE_SECRET_KEY')->sole();
+        $this->assertSame(['not set', 'entered on the page (17 characters)'], [$change->old_value, $change->new_value]);
+
+        config(['services.turnstile.secret_key' => null]);   // a new request: applied from the database again
+        Integrations::apply();
+        $this->assertSame('0x4AAA-the-secret', config('services.turnstile.secret_key'));
+
+        $page = $this->get('/settings/integrations/turnstile')->assertSee('Set (17 characters)')->assertSee('Entered here by Owner');
+        $page->assertDontSee('0x4AAA-the-secret');
+
+        // Remove: back to .env (empty here).
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->post('/settings/integrations/turnstile/keys', ['remove' => ['TURNSTILE_SECRET_KEY' => '1'], 'code' => $code(), 'reason' => 'back to .env'])
+            ->assertSessionHasNoErrors();
+        $this->assertNull(Integration::where('key', 'turnstile')->sole()->secrets);
+        $this->assertSame(2, SettingChange::where('key', 'integration.turnstile.TURNSTILE_SECRET_KEY')->count());
+    }
+
+    public function test_an_api_client_is_created_from_the_page_and_its_secret_shown_once(): void
+    {
+        $user = $this->staff('admin');
+        $code = app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret);
+
+        $this->post('/settings/integrations/api-clients/new', ['code' => 'portal', 'name' => 'Dealer portal', 'auth_code' => '000000', 'reason' => 'connect portal'])
+            ->assertSessionHasErrors('auth_code');
+        $res = $this->post('/settings/integrations/api-clients/new', ['code' => 'portal', 'name' => 'Dealer portal', 'auth_code' => $code, 'reason' => 'connect portal'])
+            ->assertOk()->assertSee('Secret (shown once)');
+        $c = Channel::where('code', 'portal')->sole();
+        $this->assertStringContainsString('no-store', $res->headers->get('Cache-Control'));
+        $res->assertSee($c->secret)->assertSee($c->key_id);
+        $this->get('/settings/integrations/api_clients')->assertSee('Dealer portal')->assertDontSee($c->secret);
+        $this->assertStringNotContainsString($c->secret, (string) SettingChange::sole()->new_value);
     }
 
     public function test_a_plain_setting_overrides_env_and_is_logged_with_a_reason(): void
@@ -39,7 +97,7 @@ class IntegrationsTest extends StaffTestCase
             'settings' => ['verify_tls' => '1', 'timeout' => '45', 'base_url' => ''],
             'info' => ['support_name' => 'PWG support', 'support_email' => 'support@example.test', 'notes' => 'Account manager: Sam'],
             'reason' => 'PWG fixed the certificate',
-        ])->assertRedirect(route('staff.integrations').'#pwg')->assertSessionHas('ok', 'PWG saved.');
+        ])->assertRedirect(route('staff.integrations.show', 'pwg'))->assertSessionHas('ok', 'PWG saved.');
 
         $row = Integration::where('key', 'pwg')->sole();
         $this->assertSame(['verify_tls' => '1', 'timeout' => '45'], $row->settings);   // empty = as in .env, not saved
@@ -58,7 +116,7 @@ class IntegrationsTest extends StaffTestCase
             'reason' => 'again'])->assertSessionHas('ok', 'Nothing changed.');
         $this->assertSame(5, SettingChange::where('key', 'like', 'integration.%')->count());
 
-        $this->get('/settings/integrations')->assertSee('PWG fixed the certificate')->assertSee('PWG support');
+        $this->get('/settings/integrations/pwg')->assertSee('PWG fixed the certificate')->assertSee('PWG support');
     }
 
     public function test_values_and_the_reason_are_checked(): void
@@ -85,7 +143,8 @@ class IntegrationsTest extends StaffTestCase
     {
         $c = Channel::create(['code' => 'portal', 'name' => 'Dealer portal', 'key_id' => 'k_test', 'secret' => 'never-shown-secret', 'active' => true]);
         $this->staff('admin');
-        $this->get('/settings/integrations')->assertSee('Dealer portal')->assertSee('1 active')->assertDontSee('never-shown-secret');
+        $this->get('/settings/integrations')->assertSee('1 active');
+        $this->get('/settings/integrations/api_clients')->assertSee('Dealer portal')->assertDontSee('never-shown-secret');
 
         $this->post("/settings/integrations/api-clients/{$c->id}", ['active' => 0])->assertSessionHasErrors('reason');
         $this->post("/settings/integrations/api-clients/{$c->id}", ['active' => 0, 'reason' => 'portal key leaked'])

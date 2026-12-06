@@ -23,8 +23,10 @@ Existing lines stay on Telgoo5 (formerly VCare), reached by the portal directly;
 - **EcoMobile security standard** (owner, Dec 6 2026: one standard for every project): `SECURITY.md` says how the BSS
   keeps to it and what is still open. Read it before changing sign-in, the API, carrier calls, logs or the server.
 - Never ask the owner to paste secrets (keys, passwords, tokens) in chat. Never print credentials or secret values in
-  commands, output or logs. Secrets live only in the server's `.env` (mode 600, owned by bssadmin; set with
-  `tools/env-set.php`) and GitHub secrets; Google Secret Manager once the BSS moves to Google Cloud.
+  commands, output or logs. Secrets live in the server's `.env` (mode 600, owned by bssadmin; set with
+  `tools/env-set.php`), GitHub secrets, and (owner, Dec 6 2026) integration keys entered in Settings → Integrations:
+  encrypted with APP_KEY in `integrations.secrets`, write-only (never shown again), authenticator code for each save,
+  logged with only their length. Google Secret Manager once the BSS moves to Google Cloud.
 - Aggregator API keys (e.g. 321's `client-api-key`) are never in code, git, chat or logs.
 - **Confidential names**: "Telgoo5", "VCare" and the aggregator names (PWG, BlueConnects, 321, APEX) never appear in anything a
   dealer or customer can see (API messages meant for them, emails, SMS, downloads). Dealers see only the network

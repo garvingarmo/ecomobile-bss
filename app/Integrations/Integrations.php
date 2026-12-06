@@ -4,12 +4,15 @@ namespace App\Integrations;
 
 use App\Models\Integration;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * The integrations the BSS uses (Settings → Integrations, owner Dec 6 2026). Secrets stay in the server's .env
- * (security standard): the page only says whether each is set and gives the command to set it. Plain settings can be
- * changed on the page; they override .env (empty = as in .env) and every change is logged with a reason.
+ * The integrations the BSS uses (Settings → Integrations, owner Dec 6 2026). Each has its own page. Keys can be entered
+ * on the page (owner, Dec 6 2026: no server login): stored encrypted with APP_KEY, never shown again, saving one needs
+ * the authenticator code. A key entered on the page overrides .env; removing it falls back to .env. Plain settings
+ * override .env the same way (empty = as in .env). Every change is logged with a reason, never with a key's value.
  */
 final class Integrations
 {
@@ -95,29 +98,62 @@ final class Integrations
         return self::all()[$key] ?? null;
     }
 
-    /** Applies the saved plain settings over the config (.env). Called once per request; cached. */
+    /**
+     * Applies the page's values over the config (.env): plain overrides, and keys entered on the page. Called once per
+     * request. The cache holds plain values and the keys still encrypted (never a key in clear text).
+     */
     public static function apply(): void
     {
         try {
-            $overrides = Cache::remember(self::CACHE_KEY, 300, function () {
-                $out = [];
+            $saved = Cache::remember(self::CACHE_KEY, 300, function () {
+                $plain = [];
+                $sealed = [];
                 foreach (Integration::all() as $row) {
                     foreach ((array) $row->settings as $field => $value) {
                         $def = self::all()[$row->key]['plain'][$field] ?? null;
                         if ($def !== null && $value !== null && $value !== '') {
-                            $out[$def[0]] = self::cast($def[2], $value);
+                            $plain[$def[0]] = self::cast($def[2], $value);
                         }
+                    }
+                    if ($row->getRawOriginal('secrets')) {
+                        $sealed[$row->key] = $row->getRawOriginal('secrets');
                     }
                 }
 
-                return $out;
+                return ['plain' => $plain, 'sealed' => $sealed];
             });
         } catch (Throwable) {
             return;   // before the migration, or the database is down: .env as is
         }
-        if ($overrides) {
-            config($overrides);
+        $config = $saved['plain'] ?? [];
+        foreach ($saved['sealed'] ?? [] as $key => $cipher) {
+            try {
+                $values = json_decode(Crypt::decryptString($cipher), true, flags: JSON_THROW_ON_ERROR);
+            } catch (Throwable) {
+                Log::error('Integration keys could not be read (APP_KEY changed?): .env is used', ['integration' => $key]);
+
+                continue;
+            }
+            foreach ((array) $values as $env => $value) {
+                $path = self::all()[$key]['secrets'][$env][0] ?? null;
+                if ($path !== null && is_string($value) && $value !== '') {
+                    $config[$path] = $value;
+                }
+            }
         }
+        if ($config) {
+            config($config);
+        }
+    }
+
+    /** Where a key comes from: 'page', 'env' or null (not set). */
+    public static function secretSource(?Integration $row, string $env, string $path): ?string
+    {
+        if ($row !== null && isset(((array) $row->secrets_meta)[$env])) {
+            return 'page';
+        }
+
+        return (string) config($path) !== '' ? 'env' : null;
     }
 
     public static function forget(): void
@@ -167,11 +203,5 @@ final class Integrations
         }
 
         return $missing ? ['warn', 'Not set'] : ['ok', 'On'];
-    }
-
-    /** The server command that sets one .env value without showing it (tools/env-set.php). */
-    public static function command(string $env): string
-    {
-        return 'cd /home/bssadmin/bss && read -rs K && printf \'%s\n\' "$K" | runuser -u bssadmin -- /opt/cpanel/ea-php85/root/usr/bin/php tools/env-set.php '.$env.'; unset K';
     }
 }
