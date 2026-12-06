@@ -29,6 +29,8 @@ final class Turnstile
         }
         $token = (string) $request->input('cf-turnstile-response', '');
         if ($token === '') {
+            Log::warning('Turnstile refused', ['action' => $action, 'ip' => $request->ip(), 'codes' => ['no-token']]);
+
             return false;
         }
         try {

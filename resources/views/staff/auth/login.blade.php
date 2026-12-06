@@ -21,5 +21,6 @@
     </form>
     @if (\App\Support\Turnstile::siteKey())
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+        <script src="{{ asset('js/turnstile-wait.js') }}?v={{ @filemtime(public_path('js/turnstile-wait.js')) }}"></script>
     @endif
 @endsection
