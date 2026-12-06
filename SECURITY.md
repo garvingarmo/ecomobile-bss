@@ -28,7 +28,7 @@ Review of Dec 6 2026. **Done** = in the code and tested; **server** = the owner 
 
 | Rule | BSS |
 |---|---|
-| Secrets only in `.env` / GitHub secrets | Done: carrier logins (PWG, later APEX), Google key, Turnstile secret, deploy key. Settings → Integrations shows only "Set (N characters)" / "Not set" and the `read -rs` command; its saved overrides and information are plain values only (validated: no keys accepted there) |
+| Secrets only in `.env` / GitHub secrets | Done: carrier logins (PWG, later APEX), Google key, Turnstile secret, deploy key. Settings → Integrations shows only "Set (N characters)" / "Not set" and the `read -rs` command; its saved overrides are plain values only; the page asks never to put keys in the notes |
 | Logs mask secrets and customer secrets | Done: the carrier call log masks logins, PUKs, PINs (`App\Suppliers\CallLog::mask`); the full answer is kept encrypted and shown only with a logged reason; the account PIN is encrypted and shown only with a logged reason; staff passwords hashed, two-factor secrets encrypted |
 
 ## 4. Customer and dealer data
