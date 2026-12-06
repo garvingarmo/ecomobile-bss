@@ -22,7 +22,7 @@ Review of Dec 6 2026. **Done** = in the code and tested; **server** = the owner 
 | Own Unix account | Done: `bssadmin` |
 | Own database user, rights on its own database only | **Open (server)**: the audit found `portaladmin` with all rights on the BSS database. The BSS gets its own user (e.g. `bssadmin_bss`) with rights on `bssadmin_bss` only, `portaladmin`'s rights there are removed, and the portal reaches the BSS only through its API (`routes/api.php`) |
 | `.env` mode 600, owned by bssadmin, not in git | Done in git (`.gitignore`); **server**: check below |
-| `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`, logs 640 | **Server**: check below |
+| `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`, logs 640 | Done (checked Dec 6). New log files are created 640 (`config/logging.php`); the Dec 4 file was 644: chmod once |
 
 ## 3. Secrets
 
