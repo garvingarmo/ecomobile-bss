@@ -10,7 +10,7 @@
 
     <x-section flush>
         <div class="table-scroll"><table>
-            <thead><tr><th>Integration</th><th>Kind</th><th>Status</th><th>Keys</th><th></th></tr></thead>
+            <thead><tr><th>Integration</th><th>Kind</th><th>Status</th><th>Keys</th><th>Last test</th><th></th></tr></thead>
             <tbody>
             @foreach ($integrations as $key => $i)
                 @php
@@ -22,6 +22,7 @@
                     <td>{{ $i['kind'] }}</td>
                     <td>{!! Fmt::badge($tone, $label) !!}</td>
                     <td>{{ $i['secrets'] ? $set.' of '.count($i['secrets']).' set' : '–' }}</td>
+                    <td>@php($t = \App\Integrations\IntegrationTester::last($key))@if ($t){!! Fmt::badge($t['tone'], $t['title']) !!}<span class="sub">{{ \Illuminate\Support\Carbon::parse($t['at'])->diffForHumans() }}</span>@else – @endif</td>
                     <td><a class="btn ghost sm" href="{{ route('staff.integrations.show', $key) }}">Open</a></td>
                 </tr>
             @endforeach

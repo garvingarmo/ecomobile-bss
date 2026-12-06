@@ -32,7 +32,9 @@ class IntegrationsTest extends StaffTestCase
 
         $this->get('/settings/integrations/pwg')->assertSee('Set (22 characters)')->assertSee('Not set')->assertSee('SUPPLIER_PWG_TOKEN')
             ->assertSee('Authenticator code')->assertSee('Support email')->assertDontSee('super-secret-token-123')->assertDontSee('321 Communications');
-        $this->get('/settings/integrations/google_maps')->assertDontSee('AIza-secret-maps-key');
+        // The Maps key is a browser key (it is in every customer form page, limited to bss.ecomobile.com): the Test
+        // button carries it; nothing else does.
+        $this->assertSame(1, substr_count($this->get('/settings/integrations/google_maps')->getContent(), 'AIza-secret-maps-key'));
         $this->get('/settings/integrations/nope')->assertNotFound();
     }
 
@@ -151,5 +153,52 @@ class IntegrationsTest extends StaffTestCase
             ->assertSessionHas('ok', 'API client Dealer portal switched off.');
         $this->assertFalse($c->fresh()->active);
         $this->assertSame(['on', 'off', 'portal key leaked'], [SettingChange::sole()->old_value, SettingChange::sole()->new_value, SettingChange::sole()->reason]);
+    }
+
+    public function test_the_test_button_checks_each_integration_read_only(): void
+    {
+        $this->staff('admin');
+        \Illuminate\Support\Facades\Http::fake([
+            'login.microsoftonline.com/*' => \Illuminate\Support\Facades\Http::response(['access_token' => 'tok-never-shown', 'expires_in' => 3599]),
+            'challenges.cloudflare.com/*' => \Illuminate\Support\Facades\Http::sequence()
+                ->push(['success' => false, 'error-codes' => ['invalid-input-response']])
+                ->push(['success' => false, 'error-codes' => ['invalid-input-secret']]),
+        ]);
+
+        // A carrier on test answers: no call.
+        config(['suppliers.pwg.driver' => 'fake']);
+        $this->post('/settings/integrations/pwg/test')->assertRedirect(route('staff.integrations.show', 'pwg'));
+        $this->get('/settings/integrations/pwg')->assertSee('Test answers: no call made');
+        config(['suppliers.pwg.driver' => 'live', 'suppliers.pwg.pin' => null]);
+        $this->post('/settings/integrations/pwg/test');
+        $this->get('/settings/integrations/pwg')->assertSee('Keys missing')->assertSee('PIN.');
+
+        // APEX: token request; the token itself is never shown.
+        config(['suppliers.apex.client_id' => 'id', 'suppliers.apex.client_secret' => 'apex-secret-x', 'suppliers.apex.scope' => 'api://x/.default']);
+        $this->post('/settings/integrations/apex/test');
+        $this->get('/settings/integrations/apex')->assertSee('Token received')->assertDontSee('tok-never-shown')->assertDontSee('apex-secret-x');
+
+        // Turnstile: a dummy answer says whether the secret is known.
+        config(['services.turnstile.secret_key' => 'ts-secret', 'services.turnstile.site_key' => 'site']);
+        $this->post('/settings/integrations/turnstile/test');
+        $this->get('/settings/integrations/turnstile')->assertSee('Secret key accepted');
+        $this->post('/settings/integrations/turnstile/test');
+        $this->get('/settings/integrations/turnstile')->assertSee('Secret key refused');
+        $this->get('/settings/integrations')->assertSee('Secret key refused')->assertSee('Token received');
+
+        // Google Maps: the browser runs the search and reports.
+        $this->get('/settings/integrations/google_maps')->assertSee('data-maps-test', false);
+        $this->post('/settings/integrations/google_maps/test', ['tone' => 'ok', 'detail' => 'Google answered with 5 address suggestions.']);
+        $this->get('/settings/integrations/google_maps')->assertSee('Address search works');
+
+        // No test where there is nothing to test.
+        $this->get('/settings/integrations/bc')->assertDontSee('Test BlueConnects');
+        $this->post('/settings/integrations/bc/test')->assertNotFound();
+    }
+
+    public function test_csr_cannot_run_a_test(): void
+    {
+        $this->staff('csr');
+        $this->post('/settings/integrations/turnstile/test')->assertForbidden();
     }
 }

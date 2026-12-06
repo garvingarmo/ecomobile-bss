@@ -12,6 +12,27 @@
     </x-head>
     @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
 
+    @if (\App\Integrations\IntegrationTester::testable($key))
+        @php
+            $last = \App\Integrations\IntegrationTester::last($key);
+            $inBrowser = in_array($key, \App\Integrations\IntegrationTester::IN_BROWSER, true);
+        @endphp
+        <x-section title="Test" lead="{{ $inBrowser ? 'Runs an address search from this page, as the customer form does.' : 'A read-only check: a lookup or a key check. Nothing is changed.' }}">
+            <x-slot:actions>
+                <form method="post" action="{{ route('staff.integrations.test', $key) }}" @if ($inBrowser) data-maps-test data-key="{{ config('services.google_maps.key') }}" @endif>@csrf
+                    @if ($inBrowser)<input type="hidden" name="tone"><input type="hidden" name="detail">@endif
+                    <button class="btn" type="submit">Test {{ $i['name'] }}</button>
+                </form>
+            </x-slot:actions>
+            @if ($last)
+                <p>{!! Fmt::badge($last['tone'], $last['title']) !!} <span class="sub" style="display:inline">{{ Fmt::dateTime(\Illuminate\Support\Carbon::parse($last['at'])) }}, {{ $last['by'] }}</span></p>
+                <p class="wrap" style="margin:6px 0 0">{{ $last['detail'] }}</p>
+            @else
+                <p class="empty">Not tested yet.</p>
+            @endif
+        </x-section>
+    @endif
+
     @if ($i['secrets'])
         <x-section title="Keys" lead="Entered here, a key is stored encrypted and never shown again; it replaces the one in the server's .env. Leave a box empty to keep the key as it is. Saving asks for the code from your authenticator app.">
             <form method="post" action="{{ route('staff.integrations.keys', $key) }}" autocomplete="off">

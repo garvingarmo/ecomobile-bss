@@ -4,6 +4,8 @@
  * - data-confirm="Question?" on a form asks before it is sent.
  * - bssPlaces: the address search on the customer form (Google Places through eco-places.js, as in the dealer
  *   portal): picking a suggestion fills street, city, state and ZIP.
+ * - form[data-maps-test]: the Google Maps Test button (Settings > Integrations). The key only works from these pages,
+ *   so the browser runs one address search and the form sends the result (never the key) back.
  */
 (function () {
     'use strict';
@@ -38,4 +40,40 @@
             el('zip').value = g('postal_code') || el('zip').value;
         });
     };
+
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || !form.hasAttribute || !form.hasAttribute('data-maps-test') || form.getAttribute('data-done')) { return; }
+        e.preventDefault();
+        var button = form.querySelector('button');
+        if (button) { button.disabled = true; button.textContent = 'Testing…'; }
+        var finished = false;
+        var finish = function (tone, detail) {
+            if (finished) { return; }
+            finished = true;
+            form.querySelector('[name=tone]').value = tone;
+            form.querySelector('[name=detail]').value = String(detail).slice(0, 300);
+            form.setAttribute('data-done', '1');
+            form.submit();
+        };
+        var key = form.getAttribute('data-key');
+        if (!key) { finish('bad', 'No API key is set.'); return; }
+        setTimeout(function () { finish('bad', 'No answer from Google within 15 seconds.'); }, 15000);
+        window.gm_authFailure = function () { finish('bad', 'Google refused the key (not valid, or bss.ecomobile.com is not allowed for it).'); };
+        var run = function () {
+            google.maps.importLibrary('places').then(function (places) {
+                return places.AutocompleteSuggestion.fetchAutocompleteSuggestions({input: '1600 Pennsylvania Ave', includedRegionCodes: ['us']});
+            }).then(function (r) {
+                var n = (r && r.suggestions) ? r.suggestions.length : 0;
+                finish(n ? 'ok' : 'bad', n ? 'Google answered with ' + n + ' address suggestions.' : 'Google answered with no suggestions.');
+            }).catch(function (err) { finish('bad', 'Google refused the search: ' + (err && err.message ? err.message : err)); });
+        };
+        if (window.google && google.maps && google.maps.importLibrary) { run(); return; }
+        window.bssMapsTestReady = run;
+        var s = document.createElement('script');
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&loading=async&libraries=places&callback=bssMapsTestReady';
+        s.async = true;
+        s.onerror = function () { finish('bad', 'The Google Maps script could not load.'); };
+        document.head.appendChild(s);
+    }, false);
 })();

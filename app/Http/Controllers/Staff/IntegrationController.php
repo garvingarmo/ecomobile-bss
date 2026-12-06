@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Staff;
 
+use App\Integrations\IntegrationTester;
 use App\Integrations\Integrations;
 use App\Models\Channel;
 use App\Models\Integration;
@@ -37,6 +38,25 @@ class IntegrationController
             'channels' => $key === 'api_clients' ? Channel::orderBy('code')->get() : collect(),
             'history' => SettingChange::where('key', 'like', "integration.{$key}.%")->orderByDesc('id')->limit(50)->get(),
         ]);
+    }
+
+    /** The Test button: a read-only check; the result shows on the page and is kept 30 days. */
+    public function test(Request $request, string $key, IntegrationTester $tester): RedirectResponse
+    {
+        Integrations::get($key) ?? abort(404);
+        $by = $request->user()->name;
+        if (in_array($key, IntegrationTester::IN_BROWSER, true)) {
+            // Tested by the page itself (staff.js); it reports its result here.
+            $data = $request->validate(['tone' => ['required', Rule::in(['ok', 'bad'])], 'detail' => ['required', 'string', 'max:300']]);
+            $result = ['tone' => $data['tone'], 'title' => $data['tone'] === 'ok' ? 'Address search works' : 'Address search failed', 'detail' => $data['detail']];
+        } else {
+            abort_unless(IntegrationTester::testable($key), 404);
+            $result = $tester->run($key);
+        }
+        IntegrationTester::remember($key, $result, $by);
+        Log::info('Integration tested', ['integration' => $key, 'result' => $result['title'], 'by' => $request->user()->email]);
+
+        return redirect()->route('staff.integrations.show', $key);
     }
 
     /** Keys entered on the page: encrypted, never shown again; needs the authenticator code and a reason. */
