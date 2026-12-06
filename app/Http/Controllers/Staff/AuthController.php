@@ -38,6 +38,12 @@ class AuthController
                 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.']);
         }
 
+        if (! \App\Support\Turnstile::passes($request, 'staff_login')) {
+            RateLimiter::hit($key, 60);
+
+            return back()->withInput($request->only('email'))->withErrors(['email' => 'The security check did not pass. Try again.']);
+        }
+
         $user = User::where('email', strtolower($data['email']))->first();
         if ($user === null || ! $user->active || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key, 60);
@@ -152,6 +158,11 @@ class AuthController
 
         $user->forceFill(['password' => $request->input('password'), 'must_change_password' => false])->save();
         $request->session()->regenerate();
+        // Every other session of this account ends (security standard, section 5).
+        if (config('session.driver') === 'database') {
+            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)
+                ->where('id', '!=', $request->session()->getId())->delete();
+        }
         $forgotten = $this->devices->forgetAll($user);
 
         return redirect()->route('staff.home')->with('ok', 'Password changed.'.($forgotten ? ' Your remembered computers were forgotten: the next sign-in asks for a code.' : ''))

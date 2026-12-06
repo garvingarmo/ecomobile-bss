@@ -40,4 +40,11 @@ return [
         'key' => env('GOOGLE_MAPS_API_KEY'),
     ],
 
+    // Cloudflare Turnstile on the staff sign-in (security standard, section 5). The site key is public; the secret
+    // stays in .env. The widget must allow the hostname bss.ecomobile.com.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
 ];

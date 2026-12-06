@@ -14,6 +14,12 @@
             <label for="password">Password</label>
             <input id="password" type="password" name="password" autocomplete="current-password" required>
         </div>
+        @if (\App\Support\Turnstile::siteKey())
+            <div class="cf-turnstile" data-sitekey="{{ \App\Support\Turnstile::siteKey() }}" data-action="staff_login" data-appearance="interaction-only"></div>
+        @endif
         <button class="btn" type="submit">Continue</button>
     </form>
+    @if (\App\Support\Turnstile::siteKey())
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    @endif
 @endsection

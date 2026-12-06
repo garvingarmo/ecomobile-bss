@@ -53,7 +53,8 @@ class SimInventory
             'status' => $sim->status->value,
             'usable' => $sim->status === SimStatus::InStock,
             'supplier' => $sim->supplier,
-            'handled_by' => config("suppliers.{$sim->supplier}.handled_by", 'bss'),
+            // Neutral words (security standard, section 4): "bss" or "current" (today's activation system), never its name.
+            'handled_by' => config("suppliers.{$sim->supplier}.handled_by", 'bss') === 'bss' ? 'bss' : 'current',
         ];
     }
 

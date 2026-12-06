@@ -45,7 +45,7 @@ class SimInventoryTest extends TestCase
             'status' => 'in_stock', 'usable' => true, 'supplier' => '321', 'handled_by' => 'bss'],
             $this->inventory->lookup('8901260000000001236'));
 
-        $this->assertSame('telgoo5', $this->inventory->lookup('8901260000000001244')['handled_by']);
+        $this->assertSame('current', $this->inventory->lookup('8901260000000001244')['handled_by']);
 
         // Found when the dealer types it without the check digit.
         $this->assertTrue($this->inventory->lookup('890126000000000123')['found']);

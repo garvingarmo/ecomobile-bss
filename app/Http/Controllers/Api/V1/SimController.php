@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * SIM look-up for SIM validation: is it ours, which network, physical or eSIM, can it be used, and who activates it
- * ("handled_by": bss or telgoo5). The portal never shows "supplier" or "handled_by" to dealers.
+ * ("handled_by": bss or current). The portal never shows "supplier" or "handled_by" to dealers.
  */
 class SimController
 {
