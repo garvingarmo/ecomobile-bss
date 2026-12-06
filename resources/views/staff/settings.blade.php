@@ -2,7 +2,7 @@
 @section('title', 'Settings: '.$title)
 @section('content')
     <x-head :title="$title" lead="Settings take effect at once. Every change needs a reason and is kept in the history below.">
-        <x-slot:tabs>@foreach (\App\Support\SettingsRegistry::GROUPS as $g => $t)<x-tab :href="route('staff.settings', $g)" :on="$g === $group">{{ $t }}</x-tab>@endforeach</x-slot:tabs>
+        <x-slot:tabs>@include('staff._settings-tabs', ['current' => $group])</x-slot:tabs>
     </x-head>
 
 

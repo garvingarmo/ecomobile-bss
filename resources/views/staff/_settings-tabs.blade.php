@@ -1,0 +1,1 @@
+@foreach (\App\Support\SettingsRegistry::GROUPS as $g => $t)<x-tab :href="route('staff.settings', $g)" :on="$g === $current">{{ $t }}</x-tab>@endforeach<x-tab :href="route('staff.integrations')" :on="$current === 'integrations'">Integrations</x-tab>

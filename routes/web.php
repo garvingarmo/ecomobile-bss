@@ -138,6 +138,9 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/service-area/{zip}/toggle', [ServiceAreaController::class, 'toggle'])->where('zip', '\d{5}')->name('staff.service-area.toggle');
 
         // Back-office settings (admin): one page per group.
+        Route::get('/settings/integrations', [\App\Http\Controllers\Staff\IntegrationController::class, 'index'])->name('staff.integrations');
+        Route::post('/settings/integrations/{key}', [\App\Http\Controllers\Staff\IntegrationController::class, 'save'])->name('staff.integrations.save');
+        Route::post('/settings/integrations/api-clients/{channel}', [\App\Http\Controllers\Staff\IntegrationController::class, 'channel'])->whereNumber('channel')->name('staff.integrations.channel');
         Route::get('/settings/{group}', [SettingsController::class, 'show'])->name('staff.settings');
         Route::post('/settings/{group}', [SettingsController::class, 'save'])->name('staff.settings.save');
     });

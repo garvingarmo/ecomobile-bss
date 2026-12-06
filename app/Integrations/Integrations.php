@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Integrations;
+
+use App\Models\Integration;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
+
+/**
+ * The integrations the BSS uses (Settings → Integrations, owner Dec 6 2026). Secrets stay in the server's .env
+ * (security standard): the page only says whether each is set and gives the command to set it. Plain settings can be
+ * changed on the page; they override .env (empty = as in .env) and every change is logged with a reason.
+ */
+final class Integrations
+{
+    public const CACHE_KEY = 'integrations.overrides';
+
+    /** Information fields kept for every integration. Never passwords or keys. */
+    public const INFO = [
+        'account' => ['Account / reference', 'text'],
+        'support_name' => ['Support contact', 'text'],
+        'support_email' => ['Support email', 'email'],
+        'support_phone' => ['Support phone', 'text'],
+        'portal_url' => ['Their portal', 'url'],
+        'notes' => ['Notes', 'textarea'],
+    ];
+
+    /**
+     * key => name, kind, used_for, carrier (code, for carriers), secrets (ENV => [config path, label]),
+     * plain (field => [config path, label, type, ENV, choices|null, help]).
+     */
+    public static function all(): array
+    {
+        $timeouts = fn (string $c, string $e) => [
+            'timeout' => ["suppliers.{$c}.timeout", 'Change timeout (seconds)', 'int', "SUPPLIER_{$e}_TIMEOUT", null, 'How long a change waits for an answer.'],
+            'query_timeout' => ["suppliers.{$c}.query_timeout", 'Lookup timeout (seconds)', 'int', "SUPPLIER_{$e}_QUERY_TIMEOUT", null, null],
+        ];
+        $driver = fn (string $c, string $e) => ["suppliers.{$c}.driver", 'Connection', 'choice', "SUPPLIER_{$e}_DRIVER",
+            ['fake' => 'Test answers (no calls)', 'live' => 'Live'], 'Test answers never reach the carrier. In production a live carrier refuses test answers.'];
+
+        return [
+            'pwg' => [
+                'name' => 'PWG', 'kind' => 'Carrier', 'carrier' => 'pwg',
+                'used_for' => 'T-Mobile lines: SIM check, activation, plans, suspension, Wi-Fi Calling (XML API).',
+                'secrets' => ['SUPPLIER_PWG_CLEC_ID' => ['suppliers.pwg.clec_id', 'CLEC ID'], 'SUPPLIER_PWG_USERNAME' => ['suppliers.pwg.username', 'Username'],
+                    'SUPPLIER_PWG_TOKEN' => ['suppliers.pwg.token', 'Token'], 'SUPPLIER_PWG_PIN' => ['suppliers.pwg.pin', 'PIN']],
+                'plain' => ['driver' => $driver('pwg', 'PWG'),
+                    'base_url' => ['suppliers.pwg.base_url', 'API address', 'url', 'SUPPLIER_PWG_BASE_URL', null, null],
+                    'verify_tls' => ['suppliers.pwg.verify_tls', 'Check the certificate', 'bool', 'SUPPLIER_PWG_VERIFY_TLS', null,
+                        "Off today: PWG's certificate does not verify (accepted Dec 3 2026). Turn on once PWG fixes it."]] + $timeouts('pwg', 'PWG'),
+            ],
+            '321' => [
+                'name' => '321 Communications', 'kind' => 'Carrier', 'carrier' => '321',
+                'used_for' => 'T-Mobile lines (JSON API). Onboarding.',
+                'secrets' => ['SUPPLIER_321_CLIENT_ID' => ['suppliers.321.client_id', 'Client ID'], 'SUPPLIER_321_API_KEY' => ['suppliers.321.api_key', 'API key']],
+                'plain' => ['driver' => $driver('321', '321'),
+                    'base_url' => ['suppliers.321.base_url', 'API address', 'url', 'SUPPLIER_321_BASE_URL', null, null]] + $timeouts('321', '321'),
+            ],
+            'apex' => [
+                'name' => 'AT&T APEX', 'kind' => 'Carrier', 'carrier' => 'apex',
+                'used_for' => 'AT&T lines, direct with AT&T (JSON APIs over a VPN). Onboarding: docs/apex-api.md.',
+                'secrets' => ['SUPPLIER_APEX_CLIENT_ID' => ['suppliers.apex.client_id', 'Client ID'], 'SUPPLIER_APEX_CLIENT_SECRET' => ['suppliers.apex.client_secret', 'Client secret'],
+                    'SUPPLIER_APEX_SCOPE' => ['suppliers.apex.scope', 'Scope']],
+                'plain' => ['driver' => $driver('apex', 'APEX'),
+                    'environment' => ['suppliers.apex.environment', 'Environment', 'choice', 'SUPPLIER_APEX_ENV', ['uat' => 'UAT (test)', 'live' => 'Production'], null],
+                    'fan' => ['suppliers.apex.fan', 'Foundation account number (FAN)', 'digits8', 'SUPPLIER_APEX_FAN', null, "EcoMobile's AT&T foundation account, 8 digits."],
+                    'token_url' => ['suppliers.apex.token_url', 'Token address', 'url', 'SUPPLIER_APEX_TOKEN_URL', null, null]] + $timeouts('apex', 'APEX'),
+            ],
+            'bc' => [
+                'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',
+                'used_for' => 'AT&T lines, reached through the current activation system today. No direct connection from the BSS yet.',
+                'secrets' => [], 'plain' => [],
+            ],
+            'google_maps' => [
+                'name' => 'Google Maps', 'kind' => 'Address search',
+                'used_for' => 'Address search on the customer form (Places). The key must allow bss.ecomobile.com in Google Cloud.',
+                'secrets' => ['GOOGLE_MAPS_API_KEY' => ['services.google_maps.key', 'API key']], 'plain' => [],
+            ],
+            'turnstile' => [
+                'name' => 'Cloudflare Turnstile', 'kind' => 'Bot check',
+                'used_for' => 'Invisible check on the staff sign-in. The widget "EcoMobile BSS" must allow bss.ecomobile.com.',
+                'secrets' => ['TURNSTILE_SECRET_KEY' => ['services.turnstile.secret_key', 'Secret key']],
+                'plain' => ['site_key' => ['services.turnstile.site_key', 'Site key (public)', 'text', 'TURNSTILE_SITE_KEY', null, 'Shown in the page; not a secret.']],
+            ],
+            'api_clients' => [
+                'name' => 'API clients', 'kind' => 'BSS API',
+                'used_for' => 'Systems allowed to call the BSS API (dealer portal, My Account, self-activation). Each has its own signed key.',
+                'secrets' => [], 'plain' => [],
+            ],
+        ];
+    }
+
+    public static function get(string $key): ?array
+    {
+        return self::all()[$key] ?? null;
+    }
+
+    /** Applies the saved plain settings over the config (.env). Called once per request; cached. */
+    public static function apply(): void
+    {
+        try {
+            $overrides = Cache::remember(self::CACHE_KEY, 300, function () {
+                $out = [];
+                foreach (Integration::all() as $row) {
+                    foreach ((array) $row->settings as $field => $value) {
+                        $def = self::all()[$row->key]['plain'][$field] ?? null;
+                        if ($def !== null && $value !== null && $value !== '') {
+                            $out[$def[0]] = self::cast($def[2], $value);
+                        }
+                    }
+                }
+
+                return $out;
+            });
+        } catch (Throwable) {
+            return;   // before the migration, or the database is down: .env as is
+        }
+        if ($overrides) {
+            config($overrides);
+        }
+    }
+
+    public static function forget(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    public static function cast(string $type, mixed $value): mixed
+    {
+        return match ($type) {
+            'int' => (int) $value,
+            'bool' => filter_var($value, FILTER_VALIDATE_BOOL),
+            default => (string) $value,
+        };
+    }
+
+    /** The value in .env (before any override), as text. */
+    public static function envValue(string $env): ?string
+    {
+        $v = env($env);
+
+        return $v === null ? null : (is_bool($v) ? ($v ? 'true' : 'false') : (string) $v);
+    }
+
+    /** Status for the list: [tone, label]. */
+    public static function status(string $key): array
+    {
+        $i = self::all()[$key];
+        $missing = collect($i['secrets'])->filter(fn ($d) => ! config($d[0]))->count();
+        if (isset($i['carrier'])) {
+            if ($i['plain'] === []) {
+                return ['neutral', 'Not connected from the BSS'];
+            }
+            if (config("suppliers.{$i['carrier']}.driver") !== 'live') {
+                return ['neutral', 'Test answers'];
+            }
+
+            return $missing ? ['bad', 'Keys missing'] : ['ok', 'Live connection'];
+        }
+        if ($key === 'api_clients') {
+            $n = \App\Models\Channel::where('active', true)->count();
+
+            return [$n ? 'ok' : 'neutral', $n.' active'];
+        }
+        if ($key === 'turnstile') {
+            return config('services.turnstile.site_key') && ! $missing ? ['ok', 'On'] : ['warn', 'Off: keys missing'];
+        }
+
+        return $missing ? ['warn', 'Not set'] : ['ok', 'On'];
+    }
+
+    /** The server command that sets one .env value without showing it (tools/env-set.php). */
+    public static function command(string $env): string
+    {
+        return 'cd /home/bssadmin/bss && read -rs K && printf \'%s\n\' "$K" | runuser -u bssadmin -- /opt/cpanel/ea-php85/root/usr/bin/php tools/env-set.php '.$env.'; unset K';
+    }
+}
