@@ -12,7 +12,7 @@ Review of Dec 6 2026. **Done** = in the code and tested; **server** = the owner 
 | Rule | BSS |
 |---|---|
 | The owner runs every server command; dry run first, then go | Done: every change is shown as a dry run (`migrate --pretend`, loaders without `--apply`) |
-| GitHub only through a restricted key | Done: `github-bss-deploy` can run only `bin/bss-pull.sh` (fast-forward; refuses migrations, new packages and changed files). **Server**: confirm the `authorized_keys` line starts with `restrict,command=` (read-only command below) |
+| GitHub only through a restricted key | Done: `github-bss-deploy` can run only `bin/bss-pull.sh` (fast-forward; refuses migrations, new packages and changed files). Its `authorized_keys` line is `restrict,command="/home/bssadmin/bin/bss-pull.sh" ... github-bss-deploy` (Dec 6; tested with an update run) |
 | No full shell, no root key in GitHub | Done |
 
 ## 2. Accounts and separation
@@ -20,8 +20,8 @@ Review of Dec 6 2026. **Done** = in the code and tested; **server** = the owner 
 | Rule | BSS |
 |---|---|
 | Own Unix account | Done: `bssadmin` |
-| Own database user, rights on its own database only | **Open (server)**: the audit found `portaladmin` with all rights on the BSS database. The BSS gets its own user (e.g. `bssadmin_bss`) with rights on `bssadmin_bss` only, `portaladmin`'s rights there are removed, and the portal reaches the BSS only through its API (`routes/api.php`) |
-| `.env` mode 600, owned by bssadmin, not in git | Done in git (`.gitignore`); **server**: check below |
+| Own database user, rights on its own database only | Done (checked Dec 6): the BSS uses `bssadmin_bss`, with rights on `bssadmin_bss` only; only it and the cPanel account `bssadmin` can reach that database; `portaladmin` has no rights on it. The portal reaches the BSS only through its API (`routes/api.php`). Separate: the portal's account still has an old database `portaladmin_ecomobilebss` (not used by the BSS): to remove once confirmed unused |
+| `.env` mode 600, owned by bssadmin, not in git | Done (checked Dec 6: `-rw------- bssadmin`) |
 | `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`, logs 640 | Done (checked Dec 6). New log files are created 640 (`config/logging.php`); the Dec 4 file was 644: chmod once |
 
 ## 3. Secrets
