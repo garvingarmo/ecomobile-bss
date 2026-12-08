@@ -221,4 +221,22 @@ class IntegrationsTest extends StaffTestCase
         $this->post('/settings/integrations/telispire/test');
         $this->get('/settings/integrations/telispire')->assertSee('Sign-in refused')->assertSee('Invalid username or password');
     }
+
+    public function test_api_client_allowed_ips_are_set_with_a_reason_and_checked(): void
+    {
+        $c = Channel::create(['code' => 'portal', 'name' => 'Dealer portal', 'key_id' => 'k_ip', 'secret' => 's', 'active' => true]);
+        $this->staff('admin');
+        $this->get('/settings/integrations/api_clients')->assertSee('Any IP address');
+
+        $this->post("/settings/integrations/api-clients/{$c->id}/ips", ['allowed_ips' => "203.0.113.10\nnot-an-ip", 'reason' => 'portal server'])
+            ->assertSessionHasErrors('allowed_ips');
+        $this->post("/settings/integrations/api-clients/{$c->id}/ips", ['allowed_ips' => "203.0.113.10\n2001:db8::/32", 'reason' => 'portal server'])
+            ->assertSessionHas('ok');
+        $this->assertSame(['203.0.113.10', '2001:db8::/32'], $c->fresh()->allowed_ips);
+        $this->assertSame('portal server', SettingChange::where('key', 'integration.api_clients.portal.allowed_ips')->sole()->reason);
+        $this->get('/settings/integrations/api_clients')->assertSee('203.0.113.10, 2001:db8::/32');
+
+        $this->post("/settings/integrations/api-clients/{$c->id}/ips", ['allowed_ips' => '', 'reason' => 'back to any'])->assertSessionHas('ok');
+        $this->assertNull($c->fresh()->allowed_ips);
+    }
 }

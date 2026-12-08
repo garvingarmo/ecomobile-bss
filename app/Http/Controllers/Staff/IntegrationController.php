@@ -174,6 +174,28 @@ class IntegrationController
         return redirect()->route('staff.integrations.show', $key)->with('ok', $def['name'].' saved.');
     }
 
+    /** The IP addresses an API client's key may be used from (one per line; ranges as CIDR; empty = any). */
+    public function channelIps(Request $request, Channel $channel): RedirectResponse
+    {
+        $data = $request->validate(['allowed_ips' => ['nullable', 'string', 'max:2000'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $list = array_values(array_unique(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string) ($data['allowed_ips'] ?? ''))))));
+        foreach ($list as $ip) {
+            [$addr, $bits] = array_pad(explode('/', $ip, 2), 2, null);
+            $v4 = filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
+            $v6 = filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+            if ((! $v4 && ! $v6) || ($bits !== null && (! ctype_digit($bits) || (int) $bits > ($v4 ? 32 : 128)))) {
+                return back()->withErrors(['allowed_ips' => "Not an IP address or range: {$ip}"])->withInput();
+            }
+        }
+        $old = implode(', ', (array) ($channel->allowed_ips ?? [])) ?: 'any';
+        $channel->update(['allowed_ips' => $list ?: null]);
+        SettingChange::create(['key' => "integration.api_clients.{$channel->code}.allowed_ips", 'old_value' => $old,
+            'new_value' => implode(', ', $list) ?: 'any', 'by' => mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150), 'reason' => $data['reason']]);
+        Log::warning('API client IP addresses changed', ['channel' => $channel->code, 'by' => $request->user()->email]);
+
+        return redirect()->route('staff.integrations.show', 'api_clients')->with('ok', "API client {$channel->name}: ".($list ? 'allowed only from '.implode(', ', $list).'.' : 'allowed from any IP address.'));
+    }
+
     /** Switch an API client on or off (its key stays; creating a key is a server command). */
     public function channel(Request $request, Channel $channel): RedirectResponse
     {

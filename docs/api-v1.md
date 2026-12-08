@@ -9,7 +9,9 @@ codes, never an aggregator's name.
 
 One key per calling system (Settings → Integrations → API clients; the secret is shown once). Headers:
 `X-Key-Id`, `X-Timestamp` (Unix seconds, within 5 minutes), `X-Signature` = hex HMAC-SHA256 with the secret of
-`timestamp \n METHOD \n /api/v1/path?query \n sha256(raw body)`. A signature is accepted once. See
+`timestamp \n METHOD \n /api/v1/path?query \n sha256(raw body)`. A signature is accepted once. Each key can be
+limited to the caller's server IP addresses (Settings → Integrations → API clients → Allowed from); from any other
+address the key is refused (401). See
 `app/Channels/Signature.php`. Unsigned or wrong: 401.
 
 ## Errors

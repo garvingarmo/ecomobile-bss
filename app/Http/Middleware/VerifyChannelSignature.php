@@ -32,6 +32,11 @@ class VerifyChannelSignature
         if ($channel === null) {
             return $this->refuse('Unknown key.');
         }
+        if (! $channel->allowsIp($request->ip())) {
+            \Illuminate\Support\Facades\Log::warning('API key used from an IP address not allowed', ['channel' => $channel->code, 'ip' => $request->ip()]);
+
+            return $this->refuse('This key is not allowed from this IP address.');
+        }
 
         $path = '/'.ltrim($request->getPathInfo(), '/');
         // The query exactly as sent: getQueryString() re-sorts parameters, which would break any client that doesn't.

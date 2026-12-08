@@ -101,13 +101,21 @@
                 <p class="empty">No API clients yet.</p>
             @else
                 <div class="table-scroll"><table>
-                    <thead><tr><th>Client</th><th>Key ID</th><th>Status</th><th>Last used</th><th></th></tr></thead>
+                    <thead><tr><th>Client</th><th>Key ID</th><th>Status</th><th>Allowed from</th><th>Last used</th><th></th></tr></thead>
                     <tbody>
                     @foreach ($channels as $c)
                         <tr>
                             <td><b>{{ $c->name }}</b><span class="sub code">{{ $c->code }}</span></td>
                             <td class="code">{{ $c->key_id }}</td>
                             <td>{!! Fmt::badge($c->active ? 'ok' : 'neutral', $c->active ? 'On' : 'Off') !!}</td>
+                            <td>@if ($c->allowed_ips){{ implode(', ', $c->allowed_ips) }}@else {!! Fmt::badge('warn', 'Any IP address') !!} @endif
+                                <details class="edit-block" style="margin-top:6px"><summary class="edit-summary">Change</summary>
+                                    <form method="post" action="{{ route('staff.integrations.channel.ips', $c) }}" style="margin-top:6px">@csrf
+                                        <textarea name="allowed_ips" rows="2" placeholder="One per line, e.g. 203.0.113.10 or 203.0.113.0/28. Empty: any." aria-label="Allowed IP addresses">{{ old('allowed_ips', implode("\n", (array) $c->allowed_ips)) }}</textarea>
+                                        @error('allowed_ips')<div class="err">{{ $message }}</div>@enderror
+                                        <input type="text" name="reason" placeholder="Reason" minlength="3" maxlength="255" required aria-label="Reason" style="margin-top:6px">
+                                        <button class="btn sm" type="submit" style="margin-top:6px">Save</button>
+                                    </form></details></td>
                             <td>{{ $c->last_used_at ? $c->last_used_at->diffForHumans() : 'never' }}</td>
                             <td><form method="post" action="{{ route('staff.integrations.channel', $c) }}" class="inline-form" data-confirm="{{ $c->active ? 'Switch this API client off? Its calls will be refused.' : 'Switch this API client on?' }}">@csrf
                                 <input type="hidden" name="active" value="{{ $c->active ? 0 : 1 }}">

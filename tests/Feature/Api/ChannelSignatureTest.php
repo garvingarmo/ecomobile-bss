@@ -103,4 +103,19 @@ class ChannelSignatureTest extends TestCase
         $this->assertSame(Channel::where('code', 'myaccount')->value('key_id'), substr(strtok(file_get_contents($out), "\n"), 11));
         unlink($out);
     }
+
+    public function test_a_key_with_allowed_ips_is_refused_from_any_other_address(): void
+    {
+        Channel::first()->update(['allowed_ips' => ['203.0.113.10', '198.51.100.0/28']]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.55']);
+        $this->ping('/api/v1/ping', $this->headers('GET', '/api/v1/ping'))->assertUnauthorized()
+            ->assertJsonPath('error.message', 'This key is not allowed from this IP address.');
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
+        $this->ping('/api/v1/ping', $this->headers('GET', '/api/v1/ping', time: time() + 1))->assertOk();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7']);   // inside the range
+        $this->ping('/api/v1/ping', $this->headers('GET', '/api/v1/ping', time: time() + 2))->assertOk();
+    }
 }

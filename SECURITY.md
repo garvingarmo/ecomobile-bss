@@ -83,3 +83,5 @@ ls -l /home/bssadmin/bss/storage/logs/ | head
 mysql -e "SELECT User, Host, Db FROM mysql.db WHERE Db LIKE 'bssadmin\_%'"
 grep -E '^DB_(DATABASE|USERNAME)=' /home/bssadmin/bss/.env
 ```
+
+- API clients (Dec 8 2026): each key can be limited to its caller's IP addresses (single or CIDR ranges); a key used from another address is refused and logged. Set the dealer portal's server IP on the `portal` client.
