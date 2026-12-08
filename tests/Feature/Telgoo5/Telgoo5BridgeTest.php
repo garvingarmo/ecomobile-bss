@@ -264,7 +264,11 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertSame('ok', (new IntegrationTester)->run('telgoo5')['tone']);
         $this->assertSame('1', Http::recorded()->last()[0]['token_id']);
 
-        config(['services.telgoo5.agent_id' => '']);
-        $this->assertStringContainsString('Agent ID', (new IntegrationTester)->run('telgoo5')['detail']);
+        config(['services.telgoo5.agent_id' => '']);   // not needed to log in; reminded
+        $t = (new IntegrationTester)->run('telgoo5');
+        $this->assertSame('ok', $t['tone']);
+        $this->assertStringContainsString('Agent ID', $t['detail']);
+        config(['services.telgoo5.password' => '']);
+        $this->assertStringContainsString('Password', (new IntegrationTester)->run('telgoo5')['detail']);
     }
 }

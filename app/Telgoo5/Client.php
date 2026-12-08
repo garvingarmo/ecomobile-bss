@@ -59,7 +59,8 @@ class Client
     /** The log-in alone (Integrations Test button). @return array{ok: bool, message: string} */
     public function test(): array
     {
-        if ($m = $this->missing()) {
+        // the log-in needs only these four (Telgoo5 authenticate); the Agent ID is needed from the first real call
+        if ($m = array_values(array_diff($this->missing(), ['Agent ID']))) {
             return ['ok' => false, 'message' => 'Not set: '.implode(', ', $m).'.'];
         }
         try {
@@ -67,7 +68,8 @@ class Client
                 Cache::forget(self::TOKEN_KEY);
                 [$token, $why] = $this->authenticate();
 
-                return $token !== null ? ['ok' => true, 'message' => 'Telgoo5 accepted the log-in and gave a token.'] : ['ok' => false, 'message' => $why];
+                return $token !== null ? ['ok' => true, 'message' => 'Telgoo5 accepted the log-in (authenticate) and gave a token.'
+                    .(in_array('Agent ID', $this->missing(), true) ? ' Still to set before the bridge can work: Agent ID.' : '')] : ['ok' => false, 'message' => 'Log-in refused: '.$why];
             });
         } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
             return ['ok' => false, 'message' => 'Telgoo5 is busy with other requests. Try again in a minute.'];
