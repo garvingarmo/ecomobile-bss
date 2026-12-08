@@ -156,4 +156,9 @@
         auto.addEventListener('change', function () { try { localStorage.setItem(key, auto.checked ? '1' : '0'); } catch (e) { /* storage off */ } arm(); });
         arm();
     }
+
+    // Print buttons (eSIM QR).
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-print]')) { window.print(); }
+    });
 })();

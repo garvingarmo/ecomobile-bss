@@ -72,6 +72,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/lines', [LineController::class, 'index'])->name('staff.lines');
         Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
         Route::get('/port-ins', [LineController::class, 'portIns'])->name('staff.port-ins');
+        Route::post('/lines/{line}/esim', [LineController::class, 'esim'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.esim');
         Route::post('/lines/{line}/port/check', [LineController::class, 'portCheck'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.check');
     });
     Route::middleware('staff.role:admin')->group(function () {

@@ -64,6 +64,16 @@
         </x-section>
     @endif
 
+    @if (\App\Inventory\EsimQr::isEsim($line) && ! in_array($line->status, ['failed', 'deactivated'], true))
+        <x-section title="eSIM" lead="The QR the customer scans to install the eSIM. Each look is recorded with who and why.">
+            <form method="post" action="{{ route('staff.lines.esim', $line) }}" target="_blank" class="inline-form">
+                @csrf
+                <input type="text" name="reason" required minlength="5" maxlength="200" placeholder="Why (e.g. customer reinstalling the eSIM)" aria-label="Why the QR is needed" style="min-width:320px">
+                <button class="btn" type="submit">Show eSIM QR</button>
+            </form>
+        </x-section>
+    @endif
+
     <x-section title="Line">
         <x-facts cols="2" :items="[
             'Plan (paid for)' => $line->plan->name.' · '.$line->plan->code,

@@ -124,6 +124,19 @@ class LineController
         return back()->with('ok', 'Number saved.');
     }
 
+    /** The eSIM QR (printable): logged with who and why; never cached by the browser. */
+    public function esim(Request $request, Line $line, \App\Inventory\EsimQr $qr): \Illuminate\Http\Response|RedirectResponse
+    {
+        $reason = (string) $request->input('reason', '');
+        try {
+            $data = $qr->forLine($line, $this->by($request), $reason);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['line' => $e->getMessage()]);
+        }
+
+        return response()->view('staff.lines.esim', ['line' => $line->load('customer'), 'qr' => $data])->header('Cache-Control', 'no-store, private');
+    }
+
     /** Port-ins: open ones first (needs a fix on top), then the last finished ones. */
     public function portIns(Request $request): View
     {

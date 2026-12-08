@@ -385,3 +385,17 @@ details.fold[open] > summary::before { content: '▾ '; }
 
 /* The hidden attribute always wins (grids and fields set their own display). */
 [hidden] { display: none !important; }
+
+/* eSIM QR (printable) */
+.esim-card { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
+.esim-qr svg { width: 260px; height: 260px; background: #fff; padding: 8px; border-radius: 8px; }
+.esim-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 20px; }
+.esim-steps h3 { margin: 0 0 6px; font-size: 15px; }
+.esim-steps ol { margin: 0; padding-left: 20px; line-height: 1.6; }
+@media (max-width: 720px) { .esim-card, .esim-steps { grid-template-columns: 1fr; } }
+@media print {
+    .side, .mobilebar, .menu-toggle, .foot, .crumb, .head-actions, .msg { display: none !important; }
+    .app, main, .main { display: block !important; margin: 0 !important; padding: 0 !important; }
+    body { background: #fff !important; }
+    .section { border: 0 !important; box-shadow: none !important; }
+}
