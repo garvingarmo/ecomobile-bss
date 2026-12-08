@@ -105,6 +105,27 @@ final class CarrierCatalog
                     'voicemail' => ['line-config/reset-voicemail'],
                 ],
             ],
+            'telispire' => [
+                'name' => 'Telispire', 'kind' => 'mvna', 'networks' => ['vzw'], 'handled_by' => 'bss', 'status' => 'onboarding',
+                'environment' => 'live',
+                'settings' => ['query_timeout' => 20, 'change_timeout' => 60, 'rate_per_second' => 5],
+                'notes' => 'Aggregator on the Verizon network (owner, Dec 6 2026). SOAP web service (MdnServices), username and password in every request. Prepaid (Telispire keeps the clock) or Gateway / VBOS (we do): to confirm. Study: docs/telispire-api.md.',
+                'environments' => [
+                    'live' => ['base_url' => 'https://wirelessprovisioning.com/desktopmodules/telispire.webservices/mdnservices.asmx', 'credential_names' => 'SUPPLIER_TELISPIRE_USERNAME, _PASSWORD (Settings > Integrations or .env)', 'ip_registered' => false, 'verify_tls' => true, 'notes' => 'No test system seen: question for Telispire.'],
+                ],
+                'functions' => [
+                    'sim_status' => ['Verizon_ValidateICC'], 'device_check' => ['Verizon_ValidateDevice, Verizon_ValidateByod'], 'coverage' => ['VerizonCoverage_Check'],
+                    'line_details' => ['Verizon_LineInquiry, GetWirelessByMDN, Verizon_GetMDNAndPackages'], 'usage' => ['GetBalance_3, GetUsageSummary, CallRecords_List'],
+                    'activate' => ['VerizonPrepaid_Activate_Async2 or VerizonGateway_Activate (to confirm)'],
+                    'renew_plan' => ['Replenish_NoPin2 (prepaid account only; to confirm)'], 'change_plan' => ['ChangePackageOnMDN, VerizonPrepaid_ChangeMode'],
+                    'features' => ['VerizonPrepaid_AddFeatures, VerizonPrepaid_RemoveFeatures, Verizon_SwapFeatures'],
+                    'suspend' => ['Verizon_Hotline, SuspendMDN'], 'restore' => ['RestoreMDN (hotline removal: to confirm)'], 'deactivate' => ['DisconnectMDN'],
+                    'reactivate' => ['ReconnectMDN'], 'change_sim' => ['ICCSwap_Async, ESNSwap_ICC'], 'change_imei' => ['ESNSwap_ICC'],
+                    'change_number' => ['VerizonMDNSwap_Async'], 'e911' => ['Verizon_SaveWifiAddress (+ Wi-Fi Calling feature code: to confirm)'],
+                    'port_in' => ['Verizon_SubmitPortValidation, VerizonPort_ActivatePrepaid_Async3, Verizon_PortInInquiry, Verizon_CancelPortIn'],
+                    'voicemail' => ['Verizon_ResetVMPassword'],
+                ],
+            ],
         ];
     }
 }

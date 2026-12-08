@@ -24,7 +24,7 @@ class IntegrationsTest extends StaffTestCase
         $this->staff('admin');
 
         $list = $this->get('/settings/integrations')->assertOk();
-        foreach (['pwg', '321', 'apex', 'bc', 'google_maps', 'turnstile', 'api_clients'] as $key) {
+        foreach (['pwg', '321', 'apex', 'telispire', 'bc', 'google_maps', 'turnstile', 'api_clients'] as $key) {
             $list->assertSee(route('staff.integrations.show', $key));
             $this->get("/settings/integrations/{$key}")->assertOk();
         }
@@ -200,5 +200,25 @@ class IntegrationsTest extends StaffTestCase
     {
         $this->staff('csr');
         $this->post('/settings/integrations/turnstile/test')->assertForbidden();
+    }
+
+    public function test_telispire_sign_in_check_sends_a_soap_validate_user(): void
+    {
+        $this->staff('admin');
+        config(['suppliers.telispire.username' => 'eco-user', 'suppliers.telispire.password' => 'pa<ss&word']);
+        $ok = '<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>'
+            .'<ValidateUserResponse xmlns="urn:telispire:MdnServices"><ValidateUserResult>OK</ValidateUserResult></ValidateUserResponse></soap:Body></soap:Envelope>';
+        $fault = '<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>'
+            .'<soap:Fault><faultcode>soap:Server</faultcode><faultstring>Invalid username or password</faultstring></soap:Fault></soap:Body></soap:Envelope>';
+        \Illuminate\Support\Facades\Http::fake(['wirelessprovisioning.com/*' => \Illuminate\Support\Facades\Http::sequence()
+            ->push($ok, 200, ['Content-Type' => 'text/xml'])->push($fault, 500, ['Content-Type' => 'text/xml'])]);
+
+        $this->post('/settings/integrations/telispire/test');
+        $this->get('/settings/integrations/telispire')->assertSee('Signed in')->assertDontSee('pa&lt;ss&amp;word', false)->assertDontSee('eco-user');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->hasHeader('SOAPAction', '"urn:telispire:MdnServices/ValidateUser"')
+            && str_contains($r->body(), '<password>pa&lt;ss&amp;word</password>') && str_contains($r->body(), '<ValidateUser xmlns="urn:telispire:MdnServices">'));
+
+        $this->post('/settings/integrations/telispire/test');
+        $this->get('/settings/integrations/telispire')->assertSee('Sign-in refused')->assertSee('Invalid username or password');
     }
 }

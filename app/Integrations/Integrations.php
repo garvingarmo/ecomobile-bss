@@ -69,6 +69,13 @@ final class Integrations
                     'fan' => ['suppliers.apex.fan', 'Foundation account number (FAN)', 'digits8', 'SUPPLIER_APEX_FAN', null, "EcoMobile's AT&T foundation account, 8 digits."],
                     'token_url' => ['suppliers.apex.token_url', 'Token address', 'url', 'SUPPLIER_APEX_TOKEN_URL', null, null]] + $timeouts('apex', 'APEX'),
             ],
+            'telispire' => [
+                'name' => 'Telispire', 'kind' => 'Carrier', 'carrier' => 'telispire',
+                'used_for' => 'Verizon lines (SOAP web service). Onboarding: docs/telispire-api.md.',
+                'secrets' => ['SUPPLIER_TELISPIRE_USERNAME' => ['suppliers.telispire.username', 'Username'], 'SUPPLIER_TELISPIRE_PASSWORD' => ['suppliers.telispire.password', 'Password']],
+                'plain' => ['driver' => $driver('telispire', 'TELISPIRE'),
+                    'base_url' => ['suppliers.telispire.base_url', 'API address', 'url', 'SUPPLIER_TELISPIRE_BASE_URL', null, null]] + $timeouts('telispire', 'TELISPIRE'),
+            ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',
                 'used_for' => 'AT&T lines, reached through the current activation system today. No direct connection from the BSS yet.',

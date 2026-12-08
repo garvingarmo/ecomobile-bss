@@ -65,4 +65,18 @@ return [
         'query_retries' => (int) env('SUPPLIER_APEX_QUERY_RETRIES', 1),
     ],
 
+    // Telispire (docs/telispire-api.md): aggregator on the Verizon network. SOAP, username and password in each
+    // request. Onboarding: only the sign-in check (Integrations Test button) so far. Values only in .env / Integrations.
+    'telispire' => [
+        'network' => 'vzw',
+        'handled_by' => 'bss',
+        'driver' => env('SUPPLIER_TELISPIRE_DRIVER', 'fake'),
+        'base_url' => env('SUPPLIER_TELISPIRE_BASE_URL', 'https://wirelessprovisioning.com/desktopmodules/telispire.webservices/mdnservices.asmx'),
+        'username' => env('SUPPLIER_TELISPIRE_USERNAME'),
+        'password' => env('SUPPLIER_TELISPIRE_PASSWORD'),
+        'timeout' => (int) env('SUPPLIER_TELISPIRE_TIMEOUT', 60),
+        'query_timeout' => (int) env('SUPPLIER_TELISPIRE_QUERY_TIMEOUT', 20),
+        'query_retries' => (int) env('SUPPLIER_TELISPIRE_QUERY_RETRIES', 1),
+    ],
+
 ];

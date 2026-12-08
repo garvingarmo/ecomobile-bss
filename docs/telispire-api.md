@@ -80,5 +80,6 @@ must be lined up with ours. **Ask Telispire which mode our account has**, and th
 ## Next steps
 
 - Owner: ask Telispire the questions above; enter the username and password later in Settings → Integrations (never in chat).
-- Then: add `telispire` to the carrier catalog (onboarding, network `verizon`), its Integrations entry with a Test button
-  (`ValidateUser`), and a SOAP client + supplier like PWG's, starting with the read-only operations.
+- Done Dec 8 2026: `telispire` in the carrier catalog (onboarding, network `vzw`), Settings → Integrations → Telispire
+  (username, password, Test button = `ValidateUser`), `App\Suppliers\Telispire\Client` (SOAP 1.1).
+- Then: a supplier like PWG's, starting with the read-only operations, once Telispire answers the questions.

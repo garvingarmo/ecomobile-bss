@@ -23,7 +23,7 @@ final class IntegrationTester
 
     public static function testable(string $key): bool
     {
-        return in_array($key, ['pwg', '321', 'apex', 'turnstile', 'google_maps'], true);
+        return in_array($key, ['pwg', '321', 'apex', 'telispire', 'turnstile', 'google_maps'], true);
     }
 
     /** @return array{tone: string, title: string, detail: string} */
@@ -33,6 +33,7 @@ final class IntegrationTester
             return match ($key) {
                 'pwg', '321' => $this->carrier($key),
                 'apex' => $this->apex(),
+                'telispire' => $this->telispire(),
                 'turnstile' => $this->turnstile(),
                 default => ['tone' => 'neutral', 'title' => 'No test', 'detail' => 'This integration has no test.'],
             };
@@ -112,6 +113,33 @@ final class IntegrationTester
         }
 
         return ['tone' => 'bad', 'title' => 'Token refused', 'detail' => 'HTTP '.$r->status().': '.mb_substr((string) ($r->json('error_description') ?? $r->json('error') ?? 'no detail'), 0, 300)];
+    }
+
+    /** Telispire: the sign-in check (ValidateUser). Read-only; works before the connection is set to Live. */
+    private function telispire(): array
+    {
+        $c = config('suppliers.telispire');
+        $missing = collect(['username' => 'Username', 'password' => 'Password'])->filter(fn ($l, $k) => (string) ($c[$k] ?? '') === '');
+        if ($missing->isNotEmpty()) {
+            return ['tone' => 'bad', 'title' => 'Keys missing', 'detail' => 'Not set: '.$missing->join(', ').'.'];
+        }
+        try {
+            $r = (new \App\Suppliers\Telispire\Client($c))->call('ValidateUser');
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            return ['tone' => 'bad', 'title' => 'No answer', 'detail' => 'Telispire could not be reached: '.mb_substr($e->getMessage(), 0, 200)];
+        }
+        if ($r['fault'] !== null) {
+            $login = preg_match('/invalid|password|user|credential|authori[sz]|denied|login/i', $r['fault']);
+
+            return ['tone' => 'bad', 'title' => $login ? 'Sign-in refused' : 'Telispire refused the check', 'detail' => 'HTTP '.$r['http'].': '.$r['fault']];
+        }
+        $answer = (string) ($r['values']['ValidateUserResult'] ?? '');
+        if ($r['http'] !== 200 || preg_match('/invalid|fail|false|denied|error|locked|expired/i', $answer)) {
+            return ['tone' => 'bad', 'title' => 'Sign-in refused', 'detail' => 'HTTP '.$r['http'].'. Telispire answered: '.($answer !== '' ? mb_substr($answer, 0, 200) : '(nothing)')];
+        }
+
+        return ['tone' => 'ok', 'title' => 'Signed in', 'detail' => 'Telispire accepted the username and password'.($answer !== '' ? ' (answer: '.mb_substr($answer, 0, 120).')' : '').'.'
+            .(config('suppliers.telispire.driver') !== 'live' ? ' Line requests are not built yet.' : '')];
     }
 
     /** Turnstile: send a dummy answer with the secret; Cloudflare says whether the secret is valid. */

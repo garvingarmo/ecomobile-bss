@@ -17,8 +17,11 @@ class CarrierPagesTest extends StaffTestCase
 
     public function test_setup_is_a_dry_run_without_apply_and_never_overwrites(): void
     {
-        $this->assertSame(4, Carrier::count());
-        $this->assertSame(112, CarrierFunction::count());   // 4 carriers × 28 functions
+        $this->assertSame(5, Carrier::count());
+        $this->assertSame(140, CarrierFunction::count());   // 5 carriers × 28 functions
+        $telispire = Carrier::where('code', 'telispire')->sole();   // Verizon (Dec 6 2026): onboarding, nothing switched on
+        $this->assertSame(['onboarding', ['vzw']], [$telispire->status, $telispire->networks]);
+        $this->assertSame(0, CarrierFunction::where('carrier_id', $telispire->id)->where('enabled', true)->count());
         $apex = Carrier::where('code', 'apex')->sole();     // AT&T APEX (decision 43): onboarding, nothing switched on
         $this->assertSame(['AT&T APEX', 'onboarding', ['att'], 'bss'], [$apex->name, $apex->status, $apex->networks, $apex->handled_by]);
         $this->assertSame(0, CarrierFunction::where('carrier_id', $apex->id)->where('enabled', true)->count());
