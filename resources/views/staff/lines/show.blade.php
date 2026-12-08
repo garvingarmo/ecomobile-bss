@@ -90,13 +90,15 @@
 
     @if ($admin && in_array($line->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true))
         <x-section title="Top up" :lead="$line->status === 'pending_payment'
-            ? 'Payment is taken in the portal. The line waits on the activation plan: the top-up moves it to the plan (the plan period starts today), then the hotline comes off.'
+            ? 'The payment is added to the account wallet and the period is taken from it. The line waits on the activation plan: the top-up moves it to the plan (the plan period starts today), then the hotline comes off.'
             : ($line->status === 'suspended'
-            ? 'Payment is taken in the portal. Returning: the billing code goes back first and must be confirmed, then the plan, then the hotline comes off. The same plan gets back the home code; another plan gets that plan\'s code.'
-            : 'Payment is taken in the portal. The same plan renews it; another plan changes the plan (and the billing code to that plan\'s code) from today.'.($line->status === 'hotlined' ? ' The customer\'s suspension stays on.' : ''))">
+            ? 'The payment is added to the account wallet and the period is taken from it. Returning: the billing code goes back first and must be confirmed, then the plan, then the hotline comes off. The same plan gets back the home code; another plan gets that plan\'s code.'
+            : 'The payment is added to the account wallet and the period is taken from it. The same plan renews it; another plan changes the plan (and the billing code to that plan\'s code) from today.'.($line->status === 'hotlined' ? ' The customer\'s suspension stays on.' : ''))">
             <form method="post" action="{{ route('staff.lines.top-up', $line) }}" class="inline-form">
                 @csrf
                 <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $line->plan_id)>{{ $p->name }}{{ $p->id === $line->plan_id ? ' (same plan)' : '' }}</option>@endforeach</select>
+                <select name="method" aria-label="Paid by"><option value="cash">Cash</option><option value="card">Card at the store</option><option value="other">Other</option></select>
+                <span class="hint">Wallet {{ Fmt::money((int) $line->customer?->wallet_cents) }}; only what it is short of is taken as a payment.</span>
                 <button class="btn" type="submit">{{ match ($line->status) { 'suspended' => 'Top up and restore', 'pending_payment' => 'Top up and start the plan', default => 'Top up' } }}</button>
             </form>
         </x-section>

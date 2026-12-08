@@ -64,9 +64,20 @@ again to follow them.
 
 - `GET /lines/{number}` → `{"line": {number, status, network, plan, plan_name, paid_through, hotlined, wifi_calling,
   iccid, imei, account, activated_at, port: {status, message}, attention}}`
-- `POST /lines/{number}/top-up` `{reference, plan}` (paid by you): the same plan renews; another plan changes the plan
-  from today; a suspended line comes back; a line waiting for payment starts its plan. The same reference again returns
-  the first answer (never topped up twice). → `{ok, message, line}`.
+- `POST /lines/{number}/top-up` `{reference, amount_cents?, plan?}` (paid by you). The money goes into the **account
+  wallet** (docs/accounts-design.md):
+  - `amount_cents` only: credited. An active line renews by itself at its renewal date from the wallet; a line waiting
+    for payment or suspended comes back now if the wallet holds its price (`applied: true`), otherwise the money waits.
+  - `plan`: apply that plan now (renew if it is the line's plan, otherwise change plan from today; restore a suspended
+    line). Without `amount_cents`, what the wallet is short of the plan's price is taken as paid.
+  - The same reference again returns the first answer (never credited twice).
+  → `{ok, applied, message, wallet_cents, line}`; 502 when the network refused (the money stays in the wallet).
+- `GET /accounts/{account}` → `{"account": {account, status, type, name, business_name, wallet_cents, autopay,
+  lines: [line fields + renewal_cents]}}`. `renewal_cents`: the next period's price with the multi-line discount and tax.
+
+Orders: `customer.email` and `customer.phone` are optional. `dealer` and `store` are kept on a new account (commissions).
+Paid orders credit each line's payment to the account wallet and take its first period when the plan starts; a line
+that does not activate takes nothing.
 
 ## Not yet
 

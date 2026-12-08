@@ -71,7 +71,7 @@ final class OrderWatch
             $line->refresh();
             if ($line->status === 'pending_payment' && $line->msisdn && $order->paid) {
                 try {
-                    $this->lines->topUp($line, $line->plan, $by);
+                    $this->lines->topUpFromWallet($line, $line->plan, $by);
                 } catch (LineProblem) {
                     // kept in the line's attention; tried again later
                 }

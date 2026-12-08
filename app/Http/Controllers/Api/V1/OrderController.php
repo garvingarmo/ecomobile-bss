@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Api\Idempotent;
 use App\Api\Neutral;
+use App\Customers\CustomerForm;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Orders\OrderService;
@@ -37,16 +38,22 @@ class OrderController
             if ($form instanceof JsonResponse) {
                 return $form;
             }
+            CustomerForm::$contactOptional = true;
             try {
                 $order = $orders->submit($form, $channel->name.' (API)', $addTo);
             } catch (ValidationException $e) {
+                CustomerForm::$contactOptional = false;
                 $errors = $e->errors();
                 $message = $errors['order'][0] ?? $errors['lines'][0] ?? 'Please fix the highlighted fields. Nothing was activated or charged.';
                 unset($errors['order']);
 
                 return Neutral::error('refused', $message, $errors);
             }
+            CustomerForm::$contactOptional = false;
             $order->update(['channel' => $channel->code, 'reference' => $reference, 'dealer_ref' => mb_substr((string) $request->input('dealer'), 0, 40) ?: null]);
+            if ($order->customerRecord && ! $addTo && $request->filled('dealer')) {   // the selling dealer and store, for commissions
+                $order->customerRecord->update(['dealer_ref' => mb_substr((string) $request->input('dealer'), 0, 40), 'store_ref' => mb_substr((string) $request->input('store'), 0, 40) ?: null]);
+            }
 
             return response()->json(['order' => Neutral::order($order->fresh())], 201);
         });

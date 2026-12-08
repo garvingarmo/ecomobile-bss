@@ -23,6 +23,7 @@ Route::prefix('v1')->middleware([VerifyChannelSignature::class, 'throttle:api'])
     Route::post('orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'store']);
     Route::get('orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'byReference']);
     Route::get('orders/{order}', [\App\Http\Controllers\Api\V1\OrderController::class, 'show'])->whereNumber('order');
+    Route::get('accounts/{account}', [\App\Http\Controllers\Api\V1\AccountController::class, 'show'])->where('account', '[A-Za-z]{2}[0-9]{4,10}');
     Route::get('lines/{number}', [\App\Http\Controllers\Api\V1\LineController::class, 'show'])->where('number', '[0-9() +-]{10,20}');
     Route::post('lines/{number}/top-up', [\App\Http\Controllers\Api\V1\LineController::class, 'topUp'])->where('number', '[0-9() +-]{10,20}');
 });

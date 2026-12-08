@@ -66,7 +66,7 @@ can be matched (docs/telgoo5-migration-inventory.md).
 
 ## Build steps
 
-1. **Accounts:** account fields, contacts, addresses, wallet ledger, payments into the wallet (staff and API, by amount),
+1. ✅ Dec 8 2026 **Accounts:** account fields, contacts, addresses, wallet ledger, payments into the wallet (staff and API, by amount),
    renewals from the wallet (separate lines), multi-line discount on renewals; existing BSS customers carried over with
    nothing lost. API: top-up by amount, account and lines lookup.
 2. **Family plans:** family groups, PWG AddNewLine / RemoveLine, family renewal on the parent, member pricing.

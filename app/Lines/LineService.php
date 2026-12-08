@@ -125,11 +125,14 @@ class LineService
                 $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
             }
             $wifiCalling ? $this->wifiCalling($line, $result, $by) : $line->update(['wifi_calling' => 'off']);
+            if (! $waiting && $paid) {
+                $this->chargeActivation($line, $plan, $by);
+            }
             $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : '').($waiting ? ' on the activation plan '.$startPlan->code.', waiting for payment' : ''),
                 ['plan' => $plan->code, 'carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
             if ($waiting && $paid && $msisdn) {
                 try {
-                    $this->topUp($line->fresh(), $plan, $by);
+                    $this->topUpFromWallet($line->fresh(), $plan, $by);
                 } catch (LineProblem) {
                     // The line keeps the reason in `attention` and waits; staff press Top up to carry on.
                 }
@@ -304,6 +307,20 @@ class LineService
         return $port->fresh()->status;
     }
 
+    /** A line whose plan started at activation (no activation plan): its first period is paid from the account wallet. */
+    private function chargeActivation(Line $line, Plan $plan, string $by): void
+    {
+        if (! $line->customer) {
+            return;
+        }
+        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
+        try {
+            app(\App\Billing\Wallet::class)->debit($line->customer, $price['total'], 'activation', $by, 'system', null, $line->id, $plan->code.' for '.($line->msisdn ? $line->number() : 'new line'));
+        } catch (\App\Billing\InsufficientFunds $e) {
+            $line->update(['attention' => 'Activated, but its first period is not paid in the account wallet ('.$e->getMessage().')']);
+        }
+    }
+
     private function completePort(PortIn $port, string $by): void
     {
         $line = $port->line;
@@ -315,9 +332,12 @@ class LineService
             $line->customer->update(['status' => 'active']);
         }
         $this->event($line, 'activated', 'Port-in completed: '.$line->number().' is on the line'.($waiting ? ', waiting for payment' : ''), [], $by);
+        if (! $waiting && $port->pay_on_completion) {
+            $this->chargeActivation($line->fresh(), $line->plan, $by);
+        }
         if ($waiting && $port->pay_on_completion) {
             try {
-                $this->topUp($line->fresh(), $line->plan, $by);
+                $this->topUpFromWallet($line->fresh(), $line->plan, $by);
             } catch (LineProblem) {
                 // The line keeps the reason in `attention`; staff press Top up to carry on.
             }
@@ -500,6 +520,29 @@ class LineService
      * A top-up for $plan (payment is taken in the portal): a suspended line returns; an active line on the same plan
      * renews; an active line on another plan changes plan. Returns a summary for staff.
      */
+    /**
+     * Pays a top-up from the account wallet (docs/accounts-design.md): the period's price (multi-line discount, tax) is
+     * debited first and given back (reversal) if the carrier refuses. Callers credit the payment to the wallet first.
+     */
+    public function topUpFromWallet(Line $line, Plan $plan, string $by, string $channel = 'system'): string
+    {
+        $customer = $line->customer ?? throw new LineProblem('This line has no account.');
+        $type = match (true) { in_array($line->status, ['suspended', 'pending_payment'], true) => 'restore', $plan->id === $line->plan_id => 'renewal', default => 'plan_change' };
+        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
+        $wallet = app(\App\Billing\Wallet::class);
+        try {
+            $wallet->debit($customer, $price['total'], $type, $by, $channel, null, $line->id, $plan->code.' for '.$line->number());
+        } catch (\App\Billing\InsufficientFunds $e) {
+            throw new LineProblem($e->getMessage().' Add a payment first.');
+        }
+        try {
+            return $this->topUp($line, $plan, $by);
+        } catch (Throwable $e) {
+            $wallet->credit($customer, $price['total'], 'reversal', $by, $channel, null, $line->id, null, 'Not done at the carrier: '.mb_substr($e->getMessage(), 0, 150));
+            throw $e instanceof LineProblem ? $e : new LineProblem($e->getMessage(), 0, $e);
+        }
+    }
+
     public function topUp(Line $line, Plan $plan, string $by): string
     {
         return match ($line->status) {
@@ -583,6 +626,20 @@ class LineService
             ->filter(fn (Line $l) => $l->plan->service_type !== 'postpaid' && $l->carrier->setting('suspend_plan') !== '');
         foreach ($due as $line) {
             try {
+                // The account wallet pays the renewal when it holds the period's price; otherwise non-payment suspension.
+                if ($line->customer && $line->customer->wallet_cents >= app(\App\Billing\RenewalPrice::class)->forLine($line)['total']) {
+                    try {
+                        $this->topUpFromWallet($line, $line->plan, $by);
+                        $done++;
+
+                        continue;
+                    } catch (LineProblem) {
+                        // carrier refused or did not answer: money given back; tried again on the next run, not suspended
+                        $failed++;
+
+                        continue;
+                    }
+                }
                 $this->suspend($line, $by);
                 $done++;
             } catch (LineProblem) {

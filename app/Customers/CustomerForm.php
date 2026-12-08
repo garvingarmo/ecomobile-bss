@@ -36,6 +36,9 @@ final class CustomerForm
      *
      * @throws ValidationException
      */
+    /** API orders (dealer portal): phone and email optional, whatever Settings → Activation asks of staff. */
+    public static bool $contactOptional = false;
+
     public static function validate(array $input, bool $creating): array
     {
         $digits = fn ($v) => $v === null ? null : preg_replace('/\D/', '', (string) $v);
@@ -52,7 +55,7 @@ final class CustomerForm
             'zip' => $digits($input['zip'] ?? null) ?: null, 'pin' => $digits($input['pin'] ?? null) ?: null,
         ];
 
-        $need = fn (string $setting) => self::ask($setting) === 'required' ? 'required' : 'nullable';
+        $need = fn (string $setting) => self::ask($setting) === 'required' && ! (self::$contactOptional && in_array($setting, ['phone', 'email'], true)) ? 'required' : 'nullable';
         $name = ['required', 'string', 'max:60', 'regex:/^[\pL\pM\' .-]+$/u'];
         $pinLength = (int) Settings::get('activation.pin_length');
         $rules = [

@@ -46,7 +46,18 @@ class LineController
     {
         $data = $request->validate(['plan' => ['required', Rule::exists('plans', 'id')]]);
 
-        return $this->run(fn () => $lines->topUp($line, Plan::findOrFail($data['plan']), $this->by($request)));
+        $plan = Plan::findOrFail($data['plan']);
+
+        return $this->run(function () use ($line, $plan, $lines, $request) {
+            $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
+            $method = in_array($request->input('method'), ['cash', 'card', 'other'], true) ? $request->input('method') : 'other';
+            if ($line->customer->wallet_cents < $price['total']) {   // take only what the wallet is short of
+                app(\App\Billing\Wallet::class)->credit($line->customer, $price['total'] - $line->customer->wallet_cents, 'payment', $this->by($request), 'staff',
+                    null, $line->id, $method, 'Top up '.$plan->code);
+            }
+
+            return $lines->topUpFromWallet($line, $plan, $this->by($request), 'staff');
+        });
     }
 
     /** Customer's request (lost, stolen): hotline only. */

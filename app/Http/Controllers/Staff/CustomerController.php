@@ -99,7 +99,8 @@ class CustomerController
 
     public function show(Customer $customer): View
     {
-        return view('staff.customers.show', ['customer' => $customer->load(['lines.plan', 'lines.carrierPlan'])]);
+        return view('staff.customers.show', ['customer' => $customer->load(['lines.plan', 'lines.carrierPlan', 'contacts', 'addresses']),
+            'entries' => $customer->walletEntries()->with('line')->limit(25)->get()]);
     }
 
     public function edit(Customer $customer): View
@@ -238,15 +239,25 @@ class CustomerController
     {
         $problem = null;
         $before = Line::max('id') ?? 0;
+        $plan = Plan::findOrFail($d['plan']);
+        $paidIn = 0;
+        if (! empty($d['paid'])) {
+            $paidIn = app(\App\Billing\Payments::class)->forNewLine($customer, $plan, \App\Models\ServiceZip::where('zip', $d['zip'])->value('state') ?? $customer->state,
+                $this->by($request), 'staff', 'line-form:'.uniqid('', true));
+        }
         try {
-            return $lines->activate($customer, Carrier::where('code', $d['carrier'])->sole(), Plan::findOrFail($d['plan']), $d['iccid'],
+            $line = $lines->activate($customer, Carrier::where('code', $d['carrier'])->sole(), Plan::findOrFail($d['plan']), $d['iccid'],
                 $d['zip'], $this->by($request), $d['label'] ?? null, $d['imei'] ?? null, (bool) ($d['paid'] ?? false),
                 ($d['port'] ?? null) ? self::completePort($d['port'], $customer) : null);
         } catch (LineProblem $e) {
             $problem = $e->getMessage();
-
-            return Line::where('customer_id', $customer->id)->where('id', '>', $before)->latest('id')->first();
+            $line = Line::where('customer_id', $customer->id)->where('id', '>', $before)->latest('id')->first();
         }
+        if ($paidIn > 0 && ($line === null || $line->status === 'failed')) {
+            app(\App\Billing\Payments::class)->returnUnused($customer, $line, $paidIn, $this->by($request), 'staff', 'Line not activated');
+        }
+
+        return $line;
     }
 
     private function by(Request $request): string

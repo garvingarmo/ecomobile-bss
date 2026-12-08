@@ -226,6 +226,12 @@ final class OrderService
             $before = Line::max('id') ?? 0;
             $line = null;
             $problem = null;
+            $paidIn = 0;
+            if ($paid) {   // the order's payment for this line goes into the account wallet; its first period is taken when the plan starts
+                $paidIn = app(\App\Billing\Payments::class)->forNewLine($customer, $l['plan'], ServiceZipState::of($zip) ?? $customer->state, $by,
+                    (($order->channel ?? 'bss') === 'bss' ? 'staff' : $order->channel), 'order:'.$order->id.':'.$ol->line_no);
+                $ol->update(['retail_cents' => $paidIn]);
+            }
             try {
                 $port = $l['port'] ? CustomerController::completePort($l['port'], $customer) : null;
                 $line = $this->lines->activate($customer, $l['carrier'], $l['plan'], (string) $ol->iccid, $zip, $by, 'order '.$order->label().' line '.$ol->line_no,
@@ -235,8 +241,12 @@ final class OrderService
                 $line = Line::where('customer_id', $customer->id)->where('id', '>', $before)->latest('id')->first();
             }
             $this->recordLine($ol, $line, $problem);
+            if ($paidIn > 0 && $ol->status === 'failed') {
+                app(\App\Billing\Payments::class)->returnUnused($customer, $line, $paidIn, $by, (($order->channel ?? 'bss') === 'bss' ? 'staff' : $order->channel), 'Order '.$order->label().' line '.$ol->line_no.' not activated');
+            }
         }
 
+        $order->update(['retail_cents' => (int) $order->lines()->sum('retail_cents')]);
         $order->refreshStatus();
         $ok = $order->lines()->whereIn('status', ['active', 'waiting', 'port_pending'])->exists();
         if (! $addTo) {
@@ -303,5 +313,14 @@ final class OrderService
         }
 
         return null;
+    }
+}
+
+/** The state of a service ZIP (service area), when known. */
+final class ServiceZipState
+{
+    public static function of(string $zip): ?string
+    {
+        return \App\Models\ServiceZip::where('zip', $zip)->value('state');
     }
 }

@@ -69,6 +69,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/customers', [CustomerController::class, 'index'])->name('staff.customers');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('staff.customers.show');
         Route::post('/customers/{customer}/pin', [CustomerController::class, 'pin'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.pin');
+        Route::post('/customers/{customer}/port-out-pin', [\App\Http\Controllers\Staff\AccountController::class, 'portOutPin'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.accounts.port-out-pin');
         Route::get('/lines', [LineController::class, 'index'])->name('staff.lines');
         Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
         Route::get('/port-ins', [LineController::class, 'portIns'])->name('staff.port-ins');
@@ -92,6 +93,14 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->whereNumber('customer')->name('staff.customers.edit');
         Route::post('/customers/{customer}', [CustomerController::class, 'update'])->whereNumber('customer')->name('staff.customers.update');
         Route::get('/customers/{customer}/activate', [CustomerController::class, 'activateForm'])->whereNumber('customer')->name('staff.customers.activate');
+        // Account structure (docs/accounts-design.md, step 1).
+        Route::post('/customers/{customer}/wallet/payment', [\App\Http\Controllers\Staff\AccountController::class, 'payment'])->whereNumber('customer')->middleware('throttle:30,1')->name('staff.accounts.payment');
+        Route::post('/customers/{customer}/wallet/adjust', [\App\Http\Controllers\Staff\AccountController::class, 'adjust'])->whereNumber('customer')->middleware('throttle:30,1')->name('staff.accounts.adjust');
+        Route::post('/customers/{customer}/details', [\App\Http\Controllers\Staff\AccountController::class, 'details'])->whereNumber('customer')->name('staff.accounts.details');
+        Route::post('/customers/{customer}/contacts', [\App\Http\Controllers\Staff\AccountController::class, 'addContact'])->whereNumber('customer')->name('staff.accounts.contacts.add');
+        Route::post('/customers/{customer}/contacts/{contact}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeContact'])->whereNumber(['customer', 'contact'])->name('staff.accounts.contacts.remove');
+        Route::post('/customers/{customer}/addresses/{kind}', [\App\Http\Controllers\Staff\AccountController::class, 'saveAddress'])->whereNumber('customer')->whereIn('kind', ['billing', 'shipping'])->name('staff.accounts.addresses.save');
+        Route::post('/customers/{customer}/addresses/{kind}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeAddress'])->whereNumber('customer')->whereIn('kind', ['billing', 'shipping'])->name('staff.accounts.addresses.remove');
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
         Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');

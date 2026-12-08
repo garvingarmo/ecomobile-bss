@@ -8,16 +8,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A customer account: the account holder and their lines. The PIN is read only on purpose (logged). */
 class Customer extends Model
 {
-    protected $fillable = ['account_number', 'first_name', 'last_name', 'phone', 'email', 'address1', 'address2', 'city', 'state', 'zip',
-        'pin', 'status', 'created_by'];
+    public const TYPES = ['individual' => 'Individual', 'business' => 'Business'];
 
-    protected $hidden = ['pin'];
+    protected $fillable = ['account_number', 'first_name', 'last_name', 'phone', 'email', 'address1', 'address2', 'city', 'state', 'zip',
+        'pin', 'status', 'created_by', 'type', 'business_name', 'port_out_pin', 'dealer_ref', 'store_ref', 'language', 'autopay'];
+
+    protected $hidden = ['pin', 'port_out_pin'];
 
     protected $attributes = ['status' => 'active'];
 
     protected function casts(): array
     {
-        return ['pin' => 'encrypted'];
+        return ['pin' => 'encrypted', 'port_out_pin' => 'encrypted', 'autopay' => 'boolean', 'wallet_cents' => 'integer'];
     }
 
     protected static function booted(): void
@@ -40,6 +42,27 @@ class Customer extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(Line::class)->orderByDesc('id');
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(AccountContact::class)->orderBy('id');
+    }
+
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(AccountAddress::class);
+    }
+
+    public function walletEntries(): HasMany
+    {
+        return $this->hasMany(WalletEntry::class)->orderByDesc('id');
+    }
+
+    /** Lines that count for the account (multi-line discount, lookups): not failed, not deactivated. */
+    public function liveLines()
+    {
+        return $this->hasMany(Line::class)->whereIn('status', ['activating', 'porting', 'pending_payment', 'active', 'hotlined', 'suspended'])->orderBy('id');
     }
 
     public function name(): string

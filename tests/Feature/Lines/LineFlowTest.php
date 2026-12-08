@@ -113,8 +113,11 @@ class LineFlowTest extends StaffTestCase
         $svc = app(LineService::class);
         $plan = Plan::where('code', 'ECO-1GB')->sole();
 
-        // Paid at activation: Activate on 999 with the plan's billing code, then 511, then the hotline off.
-        $line = $svc->activate($this->customer(), $this->pwg, $plan, '8901260000000001236', '33101', 'test');
+        // Paid at activation (the payment is in the account wallet first): Activate on 999 with the plan's billing code, then 511, then the hotline off.
+        $customer = $this->customer();
+        app(\App\Billing\Wallet::class)->credit($customer, 1000, 'payment', 'test');
+        $line = $svc->activate($customer, $this->pwg, $plan, '8901260000000001236', '33101', 'test');
+        $this->assertSame(0, $customer->fresh()->wallet_cents);   // the first period was taken from the wallet
         $this->assertSame(['active', '511', 'G01POOL500', false], [$line->status, $line->carrierPlan->code, $line->billingCode->code, $line->hotlined]);
         $this->assertEqualsWithDelta(30, now()->diffInDays($line->paid_through), 0.01);
         $calls = $line->events()->where('event', 'call')->reorder('id')->pluck('summary')->all();
