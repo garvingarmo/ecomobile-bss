@@ -1,0 +1,72 @@
+# BSS API v1 for the dealer portal
+
+Dec 8 2026 (step 6 of docs/portal-activation-spec.md). The portal keeps dealer screens and dealer money (balance,
+charges, holds, refunds, commissions); the BSS keeps customers, lines, carriers, plans, inventory and the order engine.
+Base URL `https://bss.ecomobile.com/api/v1`. Answers are JSON in neutral words: networks (`tmo`, `att`, `vzw`), plan
+codes, never an aggregator's name.
+
+## Signing (every request)
+
+One key per calling system (Settings → Integrations → API clients; the secret is shown once). Headers:
+`X-Key-Id`, `X-Timestamp` (Unix seconds, within 5 minutes), `X-Signature` = hex HMAC-SHA256 with the secret of
+`timestamp \n METHOD \n /api/v1/path?query \n sha256(raw body)`. A signature is accepted once. See
+`app/Channels/Signature.php`. Unsigned or wrong: 401.
+
+## Errors
+
+`{"error": {"code": "...", "message": "...", "fields": {"lines.0.iccid": "..."}}}`. Codes: `invalid` (422, fix and
+send again), `refused` (422 for an order: nothing was activated or charged; 502 for a top-up the network refused),
+`not_found` (404), `in_progress` (409: the same reference is still running; ask again), `unauthorized` (401).
+
+## Checks (read-only)
+
+- `POST /checks/sim` `{network, iccid}` → `{ok, message}`
+- `POST /checks/port` `{network, number, iccid?}` → `{ok, message}`
+
+## Orders
+
+`POST /orders` (may take up to a minute per line; one order at a time across all callers):
+
+```json
+{
+  "reference": "your own order id (unique; the same reference again returns the first answer)",
+  "dealer": "your dealer id (kept for reports)",
+  "paid": true,
+  "customer": {"first_name": "", "last_name": "", "email": "", "phone": "", "address1": "", "address2": "",
+               "city": "", "state": "FL", "zip": "33101", "address_as_entered": false},
+  "lines": [{
+    "network": "tmo", "plan": "ECO-1GB", "esim": false, "iccid": "8901…", "imei": "", "wifi_calling": true,
+    "type": "new"
+  }, {
+    "network": "tmo", "plan": "ECO-1GB", "iccid": "8901…", "type": "port",
+    "port": {"number": "3055550123", "account": "998877", "pin": "4321", "same_as_customer": true,
+             "first_name": "", "last_name": "", "address1": "", "address2": "", "city": "", "state": "", "zip": "",
+             "authorized_by": ""}
+  }]
+}
+```
+
+Add a line: send `"account": "EM1000001"` (an active account) instead of `customer`. eSIM: `"esim": true` with the
+IMEI; the BSS takes the next free eSIM. Every line is checked before anything is created: if one fails, the answer is
+422 `refused` with the line's field, and nothing is kept (fix it and send again, same reference allowed).
+
+Answer 201 `{"order": {...}}`: `id`, `reference`, `kind` (new / add), `status` (processing, done, waiting, partial,
+failed), `message`, `customer` (`account`, `status`), `lines[]` (`line_no`, `status` = active, waiting, port_pending,
+checking, failed, cancelled; `network`, `plan`, `retail_cents`, `esim`, `iccid`, `number`, `port_number`,
+`wifi_calling`, `message`). Lines that are `checking` or `waiting` are finished by the BSS order watch; read the order
+again to follow them.
+
+- `GET /orders/{id}` and `GET /orders?reference=...` → `{"order": {...}}` (only your own orders).
+
+## Lines
+
+- `GET /lines/{number}` → `{"line": {number, status, network, plan, plan_name, paid_through, hotlined, wifi_calling,
+  iccid, imei, account, activated_at, port: {status, message}, attention}}`
+- `POST /lines/{number}/top-up` `{reference, plan}` (paid by you): the same plan renews; another plan changes the plan
+  from today; a suspended line comes back; a line waiting for payment starts its plan. The same reference again returns
+  the first answer (never topped up twice). → `{ok, message, line}`.
+
+## Not yet
+
+Webhooks to the portal (order finished, port completed, line suspended), device (IMEI) check, eSIM QR data, line
+changes (SIM, number, address, Wi-Fi Calling, voicemail), usage. Until webhooks exist, poll `GET /orders/{id}`.

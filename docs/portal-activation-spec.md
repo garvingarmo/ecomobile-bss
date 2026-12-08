@@ -23,8 +23,8 @@ The full study text is kept below the plan.
 | Dealer emails (port completed / resolution / cancelled / expired), alerts to EcoMobile | none | notices workstream |
 
 Build order: (1) ✅ Dec 8 2026: orders + order lines + multi-line New activation page and Add a line (/activation, /activation/add-line, /orders/{id}); (2) ✅ Dec 8 2026: the step engine (gate,
-pre-checks, checking / rechecks, order watch: `orders:watch`); (3) ✅ Dec 8 2026: order queue page (/orders), saved orders, Release SIM hold; (4) ✅ Dec 8 2026: eSIM QR (printable, from the activation code in inventory, every look logged); (5) bulk activation; (6) the same
-engine behind the BSS API for the portal.
+pre-checks, checking / rechecks, order watch: `orders:watch`); (3) ✅ Dec 8 2026: order queue page (/orders), saved orders, Release SIM hold; (4) ✅ Dec 8 2026: eSIM QR (printable, from the activation code in inventory, every look logged); (5) bulk activation; (6) ✅ Dec 8 2026 (first part): the same
+engine behind the BSS API for the portal (docs/api-v1.md). Step 5 (bulk) skipped: the portal's bulk runner calls the API per line.
 
 ## Study: how the portal works today (release/3.20)
 

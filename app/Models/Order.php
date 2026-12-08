@@ -12,7 +12,7 @@ class Order extends Model
     public const STATUSES = ['saved' => 'Saved', 'processing' => 'Processing', 'done' => 'Completed', 'partial' => 'Partly done', 'failed' => 'Failed',
         'waiting' => 'Waiting', 'cancelled' => 'Cancelled'];
 
-    protected $fillable = ['kind', 'status', 'customer_id', 'customer', 'line_count', 'retail_cents', 'paid', 'channel', 'dealer_ref', 'message', 'draft', 'created_by'];
+    protected $fillable = ['kind', 'status', 'customer_id', 'customer', 'line_count', 'retail_cents', 'paid', 'channel', 'dealer_ref', 'reference', 'message', 'draft', 'created_by'];
 
     protected function casts(): array
     {

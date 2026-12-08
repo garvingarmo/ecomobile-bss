@@ -16,4 +16,13 @@ Route::prefix('v1')->middleware([VerifyChannelSignature::class, 'throttle:api'])
     Route::get('sims/{iccid}', [SimController::class, 'show'])->where('iccid', '[0-9 -]{18,30}');
     Route::get('plans', [PlanController::class, 'index']);
     Route::get('plans/{plan:code}', [PlanController::class, 'show']);
+
+    // Dealer portal (docs/api-v1.md, Dec 8 2026): checks, orders, lines.
+    Route::post('checks/sim', [\App\Http\Controllers\Api\V1\CheckController::class, 'sim']);
+    Route::post('checks/port', [\App\Http\Controllers\Api\V1\CheckController::class, 'port']);
+    Route::post('orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'store']);
+    Route::get('orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'byReference']);
+    Route::get('orders/{order}', [\App\Http\Controllers\Api\V1\OrderController::class, 'show'])->whereNumber('order');
+    Route::get('lines/{number}', [\App\Http\Controllers\Api\V1\LineController::class, 'show'])->where('number', '[0-9() +-]{10,20}');
+    Route::post('lines/{number}/top-up', [\App\Http\Controllers\Api\V1\LineController::class, 'topUp'])->where('number', '[0-9() +-]{10,20}');
 });
