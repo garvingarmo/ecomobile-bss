@@ -133,6 +133,16 @@ The portal stops calling Telgoo5 and carriers; it calls the BSS API (one signed 
   columns). So autopay concerns about **20–25 live customers**: their PNREF comes from Payflow Manager's transaction
   report (last approved charge per card), or they re-enter the card once.
 
+## Workstreams (owner, Dec 8 2026)
+
+| # | Workstream | In the BSS today | To build | Needed from the owner |
+|---|---|---|---|---|
+| 1 | Wallet, payments, Payflow Pro (autopay, top-ups, renewals, refunds) | top-up → renew / change plan | ledger per line, Payflow client (sale, reference sale, refund, void), autopay job, receipts | Payflow API user for the BSS; PNREFs of the ~20–25 autopay customers |
+| 5 | **SIM inventory, physical and eSIM** | SIMs (physical / eSIM), batches, import, reserve → used / release / check / void, SIM codes encrypted (eSIM activation code, PUKs), SIM lookup API | import of Telgoo5's inventory (stock and SIMs on lines, matched to the PWG snapshot); dealer assignment and transfers; eSIM QR / activation code on activation (PWG GetESIMProfile); stock levels and alerts; reports | Telgoo5 inventory export (physical and eSIM, with status, dealer, eSIM activation codes); how dealers receive SIMs today |
+| 6 | **Notifications and lifecycle notices (SMS and email)** | none (staff emails only) | notice engine: templates per event, SMS sender, email (EcoMobile look), schedule (e.g. 3 days before expiry), opt-out, log; events: activation, payment receipt, renewal reminder, expired / suspended, restored, port-in status, autopay failed, low balance | list / screenshots of every Telgoo5 SMS and email template and when each is sent; the SMS provider to use |
+| 7 | **PIN management** (own version, improved) | none (the portal uses Telgoo5 PINs: validate / redeem, prefunded PINs) | PIN batches (amount or plan), generation (random, check digit), status (new / sold / redeemed / void), assignment to dealers, sell and redeem (→ line wallet / renewal), fraud limits, reports | screens / export of Telgoo5's PIN system (pools, dealers, statuses), what to improve |
+| 8 | **Porting** (port-in; port-out PIN) | none | PWG ValidatePort → ActivatePortIn → QueryPortInStatus polling → ModifyPortIn / CancelPortIn; port-in queue with fixes; port-out PIN for customers; BSS API for the portal | open port-ins in Telgoo5 at cut-over |
+
 ## Owner decisions needed
 
 1. ~~Number of lines~~ (answered above); Telgoo5 contract end date.
