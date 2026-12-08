@@ -87,7 +87,41 @@ class Telgoo5Controller
         ksort($raw);
         $raw = array_map(fn ($v) => preg_replace('/LPA:1\$[^"\s]+/', 'LPA:1$… (eSIM code hidden)', $v), $raw);
 
-        return view('staff.telgoo5-lookup', ['api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
+        $request->session()->put('t5_topup_ref', $ref = 'staff-'.\Illuminate\Support\Str::uuid());   // one form, one top-up
+
+        return view('staff.telgoo5-lookup', ['ref' => $ref, 'api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
+    }
+
+    /**
+     * Staff top-up of a Telgoo5-run line (cash, already paid): the same rules as the API (Dispatched, Active or Suspend
+     * only; a family member's renewal to the main line). Authenticator code and reason; one top-up per form shown.
+     */
+    public function topUp(Request $request, Bridge $bridge, \App\Staff\TwoFactor $twoFactor): RedirectResponse
+    {
+        $data = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'amount' => ['required', 'numeric', 'min:1', 'max:200'],
+            'ref' => ['required', 'string', 'max:64'], 'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $back = redirect()->route('staff.telgoo5.lookup', ['q' => $data['number']]);
+        if ($request->session()->get('t5_topup_ref') !== $data['ref']) {
+            return $back->withErrors(['line' => 'This form was already used (or is old). Look the number up again before another top-up.']);
+        }
+        if (! $twoFactor->check($request->user(), (string) $data['code'])) {
+            return $back->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $data['code'])]);
+        }
+        if (! $bridge->on()) {
+            return $back->withErrors(['line' => 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).']);
+        }
+        $request->session()->forget('t5_topup_ref');
+        $by = $request->user()->name.' <'.$request->user()->email.'>';
+        $cents = (int) round((float) $data['amount'] * 100);
+        $line = \App\Models\Line::where('msisdn', $data['number'])->latest('id')->first();
+        try {
+            $r = $bridge->topUp($data['number'], $cents, $data['ref'], $by.' ('.$data['reason'].')', $line);
+        } catch (Unavailable $e) {
+            return $back->withErrors(['line' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()]);
+        }
+        \Illuminate\Support\Facades\Log::warning('Telgoo5 top-up by staff', ['number' => '…'.substr($data['number'], -4), 'cents' => $cents, 'ok' => $r['ok'], 'by' => $request->user()->email, 'reason' => $data['reason']]);
+
+        return $r['ok'] ? $back->with('ok', $r['message']) : $back->withErrors(['line' => $r['message']]);
     }
 
     /** "status: active (BSS) / suspended (Telgoo5), …" */

@@ -267,6 +267,26 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertCount(0, $this->sent('add_wallet'));
     }
 
+    public function test_staff_top_up_through_telgoo5_needs_the_code_and_a_form_tops_up_once(): void
+    {
+        $user = $this->staff('admin');
+        $code = fn () => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret);
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550102']))->assertOk()->assertSee('Top up through Telgoo5');
+        $ref = session('t5_topup_ref');
+        $form = fn (string $c) => ['number' => '3055550102', 'amount' => '25', 'ref' => $ref, 'code' => $c, 'reason' => 'test top-up'];
+
+        $this->post(route('staff.telgoo5.top-up'), $form('000000'))->assertSessionHasErrors('code');
+        $this->assertCount(0, $this->sent('add_wallet'));
+
+        $this->post(route('staff.telgoo5.top-up'), $form($code()))->assertSessionHasNoErrors()->assertSessionHas('ok');
+        $w = $this->sent('add_wallet');
+        $this->assertSame(['A1001', '25.00'], [$w[0]['enrollment_id'], $w[0]['amount']]);   // child line: to the main line
+
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->post(route('staff.telgoo5.top-up'), $form($code()))->assertSessionHasErrors('line');   // the same form again
+        $this->assertCount(1, $this->sent('add_wallet'));
+    }
+
     public function test_the_integration_test_logs_in_only(): void
     {
         $t = (new IntegrationTester)->run('telgoo5');

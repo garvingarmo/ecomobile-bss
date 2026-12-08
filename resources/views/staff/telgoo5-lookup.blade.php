@@ -10,11 +10,30 @@
         </form>
         @if (! $on)<p class="err" style="margin-top:8px">The bridge is off: Settings &gt; Integrations &gt; Telgoo5.</p>@endif
         @if ($error)<p class="err" style="margin-top:8px">{{ $error }}</p>@endif
+        @error('line')<p class="err" style="margin-top:8px">{{ $message }}</p>@enderror
     </x-section>
 
     @if ($api)
         <x-section title="What the BSS API answers" lead="GET /api/v1/lines/{number}: the dealer portal receives exactly this.">
             <pre class="code" style="white-space:pre-wrap;word-break:break-all;margin:0">{{ json_encode(['line' => $api], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+        </x-section>
+
+        <x-section title="Top up through Telgoo5" lead="Cash already taken: the amount goes onto the line in Telgoo5 (a family member's renewal goes to the main line). Only a line that is Dispatched, Active or Suspend. Recorded in the call log with your name and reason.">
+            @if (in_array($api['status'], ['pending_payment', 'active', 'suspended'], true))
+                <form method="post" action="{{ route('staff.telgoo5.top-up') }}" autocomplete="off" data-confirm="Add this amount to {{ $api['number'] }} in Telgoo5?">
+                    @csrf
+                    <input type="hidden" name="number" value="{{ $api['number'] }}"><input type="hidden" name="ref" value="{{ $ref }}">
+                    <div class="inline-form" style="flex-wrap:wrap;gap:8px">
+                        <input type="number" name="amount" step="0.01" min="1" max="200" required placeholder="Amount $" aria-label="Amount" style="max-width:130px">
+                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code" style="max-width:170px">
+                        <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason (e.g. test top-up)" aria-label="Reason">
+                        <button class="btn" type="submit">Top up</button>
+                    </div>
+                    @error('code')<div class="err">{{ $message }}</div>@enderror
+                </form>
+            @else
+                <p class="empty">This line cannot be topped up now ({{ str_replace('_', ' ', $api['status']) }}).</p>
+            @endif
         </x-section>
 
         <x-section title="At the carrier now" lead="Telgoo5 line_inquiry (the carrier's live status).">
