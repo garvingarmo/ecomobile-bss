@@ -118,14 +118,18 @@ The portal stops calling Telgoo5 and carriers; it calls the BSS API (one signed 
 - Matching to Telgoo5: by MDN and SIM (both certain), then the customer account number (expected to be Telgoo5's
   account; to confirm on a few lines).
 - Autopay: a Telgoo5 report says who is on autopay; the cards are tokenized in the **PayPal Payflow Pro** gateway.
-  To keep autopay without asking customers for their card again, the BSS needs: whose Payflow account it is (EcoMobile's
-  own, or Telgoo5's), and each customer's reference token (PNREF / recurring profile) from Telgoo5. Payflow reference
-  transactions normally work for 12 months from the original transaction (can be extended by PayPal).
+  **The Payflow Pro account is EcoMobile's own** (owner, Dec 8 2026), so the BSS can charge the saved cards itself with
+  Payflow **reference transactions** (TRXTYPE=S, ORIGID = the PNREF of an earlier transaction on that card): no card
+  number ever reaches the BSS. Needed per autopay customer: the PNREF of their last successful charge, matched to the
+  line (Telgoo5 autopay report, or Payflow Manager's transaction report if Telgoo5 put the MDN or account in COMMENT1 /
+  COMMENT2). Reference transactions work for 12 months after the original one by default (PayPal can extend it); each
+  new charge gives a new PNREF to use next time. Payflow API credentials (PARTNER, VENDOR, USER, PWD) go in
+  Settings → Integrations, never in chat.
 
 ## Owner decisions needed
 
 1. ~~Number of lines~~ (answered above); Telgoo5 contract end date.
 2. Can Telgoo5 give the full export (item 6.1)?
-3. Payments: Payflow Pro account owner and token export (autopay); processor for new cards; do PINs stay?
+3. Payments: ~~Payflow owner~~ (EcoMobile's); the PNREF per autopay customer (Telgoo5 report or Payflow report); a Payflow API user for the BSS; do PINs stay?
 4. The customer notices Telgoo5 sends today.
 5. AT&T: 13 BlueConnects lines: BlueConnects direct API, or move them (APEX, or to T-Mobile on PWG with a SIM change).
