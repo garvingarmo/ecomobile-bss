@@ -120,7 +120,11 @@ final class OrderService
     }
 
     /** The order: stored, every line checked first, then activated line by line. */
-    public function submit(Request $request, string $by, ?Customer $addTo = null): Order
+    /**
+     * $async (API): once every line has passed its checks the order is kept as "queued" and answered at once; the lines
+     * are activated right after (RunOrder, or the order watch as a safety net). $fields: channel, reference, dealer_ref.
+     */
+    public function submit(Request $request, string $by, ?Customer $addTo = null, bool $async = false, array $fields = []): Order
     {
         $errors = [];
         $customerData = null;
@@ -163,9 +167,9 @@ final class OrderService
             ? ['first_name' => $addTo->first_name, 'last_name' => $addTo->last_name, 'account' => $addTo->account_number, 'zip' => $addTo->zip, 'state' => $addTo->state]
             : array_diff_key((array) $customerData, ['pin' => 1]);
         try {
-            $order = DB::transaction(function () use ($lines, $addTo, $snapshot, $paid, $by) {
+            $order = DB::transaction(function () use ($lines, $addTo, $snapshot, $paid, $by, $fields) {
                 $order = Order::create(['kind' => $addTo ? 'add' : 'new', 'status' => 'processing', 'customer_id' => $addTo?->id, 'customer' => $snapshot,
-                    'line_count' => count($lines), 'retail_cents' => array_sum(array_column($lines, 'retail')), 'paid' => $paid, 'created_by' => mb_substr($by, 0, 150)]);
+                    'line_count' => count($lines), 'retail_cents' => array_sum(array_column($lines, 'retail')), 'paid' => $paid, 'created_by' => mb_substr($by, 0, 150)] + $fields);
                 foreach ($lines as $i => $l) {
                     $order->lines()->create(['line_no' => $i + 1, 'carrier_id' => $l['carrier']->id, 'plan_id' => $l['plan']->id, 'retail_cents' => $l['retail'],
                         'is_esim' => $l['esim'], 'iccid' => $l['iccid'], 'imei' => $l['imei'], 'is_port' => $l['port'] !== null, 'port_number' => $l['port']['msisdn'] ?? null,
@@ -191,16 +195,51 @@ final class OrderService
             throw ValidationException::withMessages(['order' => 'Many activations are being sent right now. Nothing was activated or charged: please try again in a minute.']);
         }
         try {
-            return $this->send($order, $lines, $customerData, $addTo, $zip, $paid, $by);
+            $this->precheck($order, $lines);
+            if ($async) {
+                // Kept (encrypted, port PINs included) only until the lines are activated; then erased.
+                $order->update(['status' => 'queued', 'message' => 'Checked; activating.', 'draft' => ['form' => $request->only(['lines', 'paid']),
+                    'customer' => $customerData, 'zip' => $zip, 'add_to' => $addTo?->id, 'by' => $by]]);
+
+                return $order->fresh(['lines.carrier', 'lines.plan']);
+            }
+
+            return $this->activateAll($order, $lines, $customerData, $addTo, $zip, $paid, $by);
         } finally {
             $gate->release();
         }
     }
 
-    /** The carrier part of an order, inside the gate. */
-    private function send(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by): Order
+    /** A queued order (async): its lines are activated now, inside the gate. Safe to call twice. */
+    public function runQueued(Order $order): Order
     {
-        // Every line checked before anything is created: nothing is activated when one fails.
+        $id = $order->id;
+        $gate = \Illuminate\Support\Facades\Cache::lock('activation-gate', 600);
+        $gate->block(120);
+        try {
+            $order = Order::whereKey($id)->where('status', 'queued')->first();
+            if ($order === null) {
+                return Order::findOrFail($id);   // already run
+            }
+            $d = (array) $order->draft;
+            $addTo = ! empty($d['add_to']) ? Customer::find($d['add_to']) : null;
+            $request = new Request((array) ($d['form'] ?? []));
+            $state = $addTo?->state ?? ($d['customer']['state'] ?? null);
+            $lines = $this->readLines($request, $state);
+            foreach ($order->lines as $ol) {   // eSIMs were chosen when the order was checked
+                $lines[$ol->line_no - 1]['iccid'] = $ol->iccid;
+            }
+            $order->update(['status' => 'processing', 'draft' => null]);
+
+            return $this->activateAll($order, $lines, $d['customer'] ?? null, $addTo, (string) $d['zip'], (bool) $order->paid, (string) ($d['by'] ?? 'order'));
+        } finally {
+            $gate->release();
+        }
+    }
+
+    /** Every line checked before anything is created: nothing is activated when one fails. */
+    private function precheck(Order $order, array $lines): void
+    {
         $problems = [];
         foreach ($lines as $i => $l) {
             try {
@@ -216,9 +255,13 @@ final class OrderService
             $order->delete();
             throw ValidationException::withMessages(['order' => self::NOTHING] + $problems);
         }
+    }
 
+    /** The carrier part of an order, inside the gate: the customer, then each line in turn. */
+    private function activateAll(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by): Order
+    {
         $customer = $addTo ?? Customer::create(array_merge((array) $customerData, ['pin' => $customerData['pin'] ?? CustomerForm::generatePin(),
-            'status' => 'pending', 'created_by' => mb_substr($by, 0, 150)]));
+            'status' => 'pending', 'created_by' => mb_substr($by, 0, 150), 'dealer_ref' => $order->dealer_ref]));
         $order->update(['customer_id' => $customer->id]);
 
         foreach ($order->lines as $ol) {

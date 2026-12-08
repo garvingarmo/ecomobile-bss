@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** An activation order: one customer, 1–10 lines (docs/portal-activation-spec.md). */
 class Order extends Model
 {
-    public const STATUSES = ['saved' => 'Saved', 'processing' => 'Processing', 'done' => 'Completed', 'partial' => 'Partly done', 'failed' => 'Failed',
+    public const STATUSES = ['saved' => 'Saved', 'queued' => 'Queued', 'processing' => 'Processing', 'done' => 'Completed', 'partial' => 'Partly done', 'failed' => 'Failed',
         'waiting' => 'Waiting', 'cancelled' => 'Cancelled'];
 
     protected $fillable = ['kind', 'status', 'customer_id', 'customer', 'line_count', 'retail_cents', 'paid', 'channel', 'dealer_ref', 'reference', 'message', 'draft', 'created_by'];
@@ -49,13 +49,13 @@ class Order extends Model
 
     public function label(): string
     {
-        return ($this->status === 'saved' || $this->status === 'cancelled' && $this->draft ? 'Q-' : '#').$this->id;
+        return ($this->status === 'saved' || ($this->status === 'cancelled' && $this->draft) ? 'Q-' : '#').$this->id;
     }
 
     /** "TMO new (SIM): waiting", one per line, for the queue. */
     public function summary(): string
     {
-        if ($this->draft) {
+        if ($this->draft && $this->status === 'saved') {
             return collect((array) ($this->draft['lines'] ?? []))->map(fn ($l) => (($l['type'] ?? 'new') === 'port' ? 'port' : 'new').' ('.(($l['esim'] ?? '0') === '1' ? 'eSIM' : 'SIM').')')->implode(', ');
         }
 

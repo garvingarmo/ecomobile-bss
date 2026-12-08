@@ -82,6 +82,7 @@ class PlanCatalog
 
         return [
             'code' => $p->code,
+            'portal_plan_id' => $p->portal_plan_id,
             'name' => $p->name,
             'badge' => $p->badge,
             'description' => $p->description,

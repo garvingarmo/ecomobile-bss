@@ -40,25 +40,47 @@ class OrderController
             }
             CustomerForm::$contactOptional = true;
             try {
-                $order = $orders->submit($form, $channel->name.' (API)', $addTo);
+                // Checked now (every line, at the network); activated right after this answer (202 "queued").
+                $by = $channel->name.' (API)'.($request->filled('user') ? ' user '.mb_substr((string) $request->input('user'), 0, 40) : '');
+                $order = $orders->submit($form, $by, $addTo, true, ['channel' => $channel->code, 'reference' => $reference,
+                    'dealer_ref' => mb_substr((string) $request->input('dealer'), 0, 40) ?: null]);
             } catch (ValidationException $e) {
-                CustomerForm::$contactOptional = false;
                 $errors = $e->errors();
                 $message = $errors['order'][0] ?? $errors['lines'][0] ?? 'Please fix the highlighted fields. Nothing was activated or charged.';
                 unset($errors['order']);
 
                 return Neutral::error('refused', $message, $errors);
+            } finally {
+                CustomerForm::$contactOptional = false;
             }
-            CustomerForm::$contactOptional = false;
-            $order->update(['channel' => $channel->code, 'reference' => $reference, 'dealer_ref' => mb_substr((string) $request->input('dealer'), 0, 40) ?: null]);
-            if ($order->customerRecord && ! $addTo && $request->filled('dealer')) {   // the selling dealer and store, for commissions
-                $order->customerRecord->update(['dealer_ref' => mb_substr((string) $request->input('dealer'), 0, 40), 'store_ref' => mb_substr((string) $request->input('store'), 0, 40) ?: null]);
-            }
+            dispatch(new \App\Jobs\RunOrder($order->id))->afterResponse();
 
-            return response()->json(['order' => Neutral::order($order->fresh())], 201);
+            return response()->json(['order' => Neutral::order($order)], 202);
         });
     }
 
+    /** Unfinished orders (one call for the portal's watch job): queued, processing, waiting or with lines still moving. */
+    public function index(Request $request): JsonResponse
+    {
+        if ($request->filled('reference')) {
+            return $this->byReference($request);
+        }
+        $channel = $request->attributes->get('channel');
+        $q = Order::where('channel', $channel->code)->where('status', '!=', 'saved');
+        if ($request->query('status', 'unfinished') === 'unfinished') {
+            $q->where(fn ($w) => $w->whereIn('status', ['queued', 'processing', 'waiting', 'partial'])
+                ->orWhereHas('lines', fn ($l) => $l->whereIn('status', ['checking', 'waiting', 'port_pending'])));
+        }
+        if ($since = $request->query('updated_since')) {
+            try {
+                $q->where('updated_at', '>=', \Illuminate\Support\Carbon::parse($since));
+            } catch (\Throwable) {
+                return Neutral::error('invalid', 'updated_since: an ISO 8601 date and time.', ['updated_since' => 'Invalid.']);
+            }
+        }
+
+        return response()->json(['orders' => $q->latest('id')->limit(100)->get()->map(fn ($o) => Neutral::order($o))->values()->all()]);
+    }
     public function show(Request $request, Order $order): JsonResponse
     {
         if ($order->channel !== $request->attributes->get('channel')->code || $order->status === 'saved') {

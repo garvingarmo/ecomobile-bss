@@ -30,6 +30,7 @@
                 <div class="field span2"><label>Name customers see</label><input type="text" name="name" value="{{ $v('name') }}" required maxlength="150" placeholder="e.g. $10 Unlimited Talk & Text + 1GB"></div>
                 <div class="field"><label>Badge</label><input type="text" name="badge" value="{{ $v('badge') }}" maxlength="40" placeholder="e.g. Most popular"></div>
                 <div class="field"><label>Internal name</label><input type="text" name="internal_name" value="{{ $v('internal_name') }}" required maxlength="150"><div class="hint">Staff only.</div></div>
+                <div class="field"><label>Dealer portal plan ID (optional)</label><input type="text" name="portal_plan_id" value="{{ $v('portal_plan_id') }}" maxlength="20" placeholder="e.g. 100103">@error('portal_plan_id')<div class="err">{{ $message }}</div>@enderror<div class="hint">The portal's own ID for this plan; the portal may send it instead of the code.</div></div>
                 @unless ($plan->exists)<div class="field"><label>Code</label><input type="text" name="code" value="{{ old('code') }}" required maxlength="40">@error('code')<div class="err">{{ $message }}</div>@enderror<div class="hint">Letters, numbers, dashes; saved in capitals. Cannot be changed later.</div></div>@endunless
                 <div class="field wide"><label>Description</label><textarea name="description" rows="2" placeholder="One or two sentences for the portal and the customer sites.">{{ $v('description') }}</textarea></div>
             </div>

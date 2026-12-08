@@ -18,6 +18,7 @@ final class PlanForm
         return [
             'code' => $plan ? ['prohibited'] : ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9-]+$/', function ($a, $v, $fail) { if (is_string($v) && \App\Models\Plan::where('code', strtoupper($v))->exists()) { $fail('This plan code is already used.'); } }],
             'internal_name' => ['required', 'string', 'max:150'],
+            'portal_plan_id' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9-]+$/', Rule::unique('plans', 'portal_plan_id')->ignore($plan?->id)],
             'name' => ['required', 'string', 'max:150'],
             'badge' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -56,7 +57,7 @@ final class PlanForm
 
     public static function data(Request $request): array
     {
-        $d = $request->only(['code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+        $d = $request->only(['code', 'internal_name', 'portal_plan_id', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
             'group', 'display_order', 'max_lines', 'networks', 'talk_minutes', 'texts', 'data_mb', 'high_speed_mb',
             'after_high_speed', 'hotspot_mb', 'cycle_type', 'cycle_days', 'grace_days', 'number_retention_days',
             'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'tax_mode',

@@ -28,6 +28,14 @@ final class OrderWatch
     public function run(int $limit = 20): array
     {
         $c = ['checked' => 0, 'activated' => 0, 'failed' => 0, 'alerted' => 0, 'gave_up' => 0];
+        // Safety net: an API order queued more than a minute ago whose run was missed (e.g. the request ended early).
+        foreach (\App\Models\Order::where('status', 'queued')->where('updated_at', '<', now()->subMinute())->limit(5)->get() as $order) {
+            try {
+                app(OrderService::class)->runQueued($order);
+            } catch (Throwable $e) {
+                Log::warning('Order watch: queued order failed to run', ['order' => $order->id, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            }
+        }
         $due = OrderLine::with(['order', 'line.carrier', 'line.plan'])->whereIn('status', ['checking', 'waiting'])
             ->whereNotNull('next_check_at')->where('next_check_at', '<=', now())->orderBy('next_check_at')->limit($limit)->get();
         foreach ($due as $ol) {

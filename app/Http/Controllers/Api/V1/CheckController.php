@@ -43,4 +43,27 @@ class CheckController
 
         return response()->json(['ok' => true, 'message' => Neutral::text('Number '.$note.'.')]);
     }
+
+    /** Device (IMEI) check before an order: does the phone work on the network, eSIM, Wi-Fi Calling. Read-only. */
+    public function device(Request $request, LineService $lines): JsonResponse
+    {
+        $d = $request->validate(['network' => ['required', 'string'], 'imei' => ['required', 'string', 'max:20']]);
+        $imei = preg_replace('/\D/', '', $d['imei']);
+        if (! preg_match('/^\d{14,16}$/', $imei)) {
+            return Neutral::error('invalid', 'Enter the phone\'s IMEI (14 to 16 digits).', ['imei' => 'Invalid.']);
+        }
+        $carrier = Neutral::carrierFor($d['network']);
+        if ($carrier === null) {
+            return Neutral::error('invalid', 'Unknown network, or not taking activations now.', ['network' => 'Unknown.']);
+        }
+        try {
+            $r = $lines->deviceCheck($carrier, $imei);
+        } catch (LineProblem $e) {
+            return response()->json(['ok' => false, 'message' => Neutral::text($e->getMessage())]);
+        }
+
+        return response()->json(['ok' => (bool) $r['supported'], 'message' => Neutral::text($r['supported'] ? 'This phone works on the network.' : (string) $r['reason']),
+            'device' => ['make' => $r['make'] ?? null, 'model' => $r['model'] ?? null, 'esim' => (bool) ($r['esim'] ?? false),
+                'wifi_calling' => (bool) ($r['wifi_calling'] ?? false), 'volte' => (bool) ($r['volte'] ?? false), 'technology' => $r['technology'] ?? null]]);
+    }
 }

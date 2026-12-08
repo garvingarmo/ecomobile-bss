@@ -16,7 +16,7 @@ class Plan extends Model
     public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'Staff (CSR)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
     public const NETWORKS = ['tmo' => 'T-Mobile', 'att' => 'AT&T', 'vzw' => 'Verizon'];
 
-    protected $fillable = ['code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    protected $fillable = ['code', 'portal_plan_id', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'status', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'esim_allowed', 'physical_allowed',

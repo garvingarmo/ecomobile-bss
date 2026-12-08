@@ -148,6 +148,18 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'wifi_calling' => false]);
     }
 
+    /** IMEIs ending 0000: not supported on the network; 1111: supported, no eSIM. */
+    public function queryDevice(string $imei): SupplierResult
+    {
+        if (str_ends_with($imei, '0000')) {
+            return $this->ok(['supported' => false, 'esim' => false, 'wifi_calling' => false, 'volte' => false, 'make' => 'TEST', 'model' => 'OLD PHONE',
+                'technology' => '3G', 'reason' => 'This phone does not work on the network (3G only).']);
+        }
+
+        return $this->ok(['supported' => true, 'esim' => ! str_ends_with($imei, '1111'), 'wifi_calling' => true, 'volte' => true,
+            'make' => 'APPLE', 'model' => 'IPHONE 13', 'technology' => '5G', 'reason' => null]);
+    }
+
     /** Numbers ending 0000: not eligible; 9999: no answer. */
     public function validatePort(string $msisdn, string $iccid): SupplierResult
     {

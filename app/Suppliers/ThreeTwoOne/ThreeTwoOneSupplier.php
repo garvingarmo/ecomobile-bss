@@ -111,6 +111,11 @@ class ThreeTwoOneSupplier implements Supplier
         throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'remove Wi-Fi Calling');
     }
 
+    public function queryDevice(string $imei): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'device check');
+    }
+
     public function validatePort(string $msisdn, string $iccid): SupplierResult
     {
         throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'port-in check');

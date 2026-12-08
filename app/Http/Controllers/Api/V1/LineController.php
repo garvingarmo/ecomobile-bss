@@ -83,10 +83,70 @@ class LineController
         });
     }
 
+    /** The eSIM's QR data (activation code) for the dealer to show the customer. Logged with who and why, like staff looks. */
+    public function esim(Request $request, string $number, \App\Inventory\EsimQr $qr): JsonResponse
+    {
+        $line = self::find($number);
+        if ($line === null) {
+            return Neutral::error('not_found', 'No BSS line with this number.', [], 404);
+        }
+        $channel = $request->attributes->get('channel');
+        $reason = trim((string) $request->query('reason', '')) ?: 'eSIM QR for the customer';
+        try {
+            $d = $qr->forLine($line, $channel->name.' (API)'.($request->filled('user') ? ' user '.mb_substr((string) $request->query('user'), 0, 40) : ''), $reason);
+        } catch (\InvalidArgumentException $e) {
+            return Neutral::error('not_found', $e->getMessage(), [], 404);
+        }
+
+        return response()->json(['esim' => ['number' => $line->msisdn, 'iccid' => $d['iccid'], 'activation_code' => $d['code'],
+            'smdp_address' => $d['smdp'], 'matching_id' => $d['matching_id'], 'qr_svg' => $d['svg']]])->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Correct an open port-in (the network asked for a fix). Account number and PIN only when they change. */
+    public function portFix(Request $request, string $number, LineService $lines): JsonResponse
+    {
+        $line = self::find($number);
+        $port = $line?->portIn;
+        if ($port === null || ! $port->open()) {
+            return Neutral::error('not_found', 'No open port-in for this number.', [], 404);
+        }
+        $p = (array) $request->all();
+        $form = new Request(['port_account' => $p['account'] ?? '', 'port_pin' => $p['pin'] ?? '', 'port_first_name' => $p['first_name'] ?? '',
+            'port_last_name' => $p['last_name'] ?? '', 'port_street1' => $p['address1'] ?? '', 'port_street2' => $p['address2'] ?? '', 'port_city' => $p['city'] ?? '',
+            'port_state' => $p['state'] ?? '', 'port_zip' => $p['zip'] ?? '', 'port_authorized_by' => $p['authorized_by'] ?? '']);
+        try {
+            $d = \App\Http\Controllers\Staff\CustomerController::completePort(\App\Http\Controllers\Staff\CustomerController::portFields($form, true) + ['msisdn' => $port->msisdn], $line->customer);
+            $lines->fixPort($port, $d, $request->attributes->get('channel')->name.' (API)');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return Neutral::error('invalid', 'Please fix the highlighted fields.', $e->errors());
+        } catch (LineProblem $e) {
+            return Neutral::error('refused', $e->getMessage(), [], 502);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'Port-in details sent again.', 'line' => Neutral::line($line->fresh())]);
+    }
+
+    public function portCancel(Request $request, string $number, LineService $lines): JsonResponse
+    {
+        $line = self::find($number);
+        $port = $line?->portIn;
+        if ($port === null || ! $port->open()) {
+            return Neutral::error('not_found', 'No open port-in for this number.', [], 404);
+        }
+        $reason = mb_substr(trim((string) $request->input('reason', '')), 0, 150) ?: 'asked by the dealer';
+        try {
+            $lines->cancelPort($port, $request->attributes->get('channel')->name.' (API)', 'cancelled: '.$reason);
+        } catch (LineProblem $e) {
+            return Neutral::error('refused', $e->getMessage(), [], 502);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'Port-in cancelled. The number stays with the old carrier.', 'line' => Neutral::line($line->fresh())]);
+    }
+
     public static function find(string $number): ?Line
     {
         $n = substr(preg_replace('/\D/', '', $number), -10);
 
-        return strlen($n) === 10 ? Line::where('msisdn', $n)->whereNotIn('status', ['failed'])->latest('id')->first() : null;
+        return strlen($n) === 10 ? Line::where('msisdn', $n)->latest('id')->first() : null;
     }
 }

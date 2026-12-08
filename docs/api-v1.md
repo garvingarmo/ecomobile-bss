@@ -24,15 +24,20 @@ send again), `refused` (422 for an order: nothing was activated or charged; 502 
 
 - `POST /checks/sim` `{network, iccid}` → `{ok, message}`
 - `POST /checks/port` `{network, number, iccid?}` → `{ok, message}`
+- `POST /checks/device` `{network, imei}` → `{ok, message, device: {make, model, esim, wifi_calling, volte, technology}}`
+  (does the phone work on the network; eSIM support).
 
 ## Orders
 
-`POST /orders` (may take up to a minute per line; one order at a time across all callers):
+`POST /orders`: every line is checked at once (SIM, port eligibility; one order at a time across all callers). If all
+pass, the answer is **202** with the order `queued`, and the lines are activated right after; follow them with
+`GET /orders/{id}` or `GET /orders?status=unfinished`. A refusal is still 422 with nothing kept.
 
 ```json
 {
   "reference": "your own order id (unique; the same reference again returns the first answer)",
-  "dealer": "your dealer id (kept for reports)",
+  "dealer": "your store id (kept on a new account for commissions)",
+  "user": "your employee id (optional, kept in the order history)",
   "paid": true,
   "customer": {"first_name": "", "last_name": "", "email": "", "phone": "", "address1": "", "address2": "",
                "city": "", "state": "FL", "zip": "33101", "address_as_entered": false},
@@ -48,17 +53,24 @@ send again), `refused` (422 for an order: nothing was activated or charged; 502 
 }
 ```
 
-Add a line: send `"account": "EM1000001"` (an active account) instead of `customer`. eSIM: `"esim": true` with the
+Wi-Fi Calling's 911 address is the customer's service address. Add a line: send `"account": "EM1000001"` (an active account) instead of `customer`. eSIM: `"esim": true` with the
 IMEI; the BSS takes the next free eSIM. Every line is checked before anything is created: if one fails, the answer is
 422 `refused` with the line's field, and nothing is kept (fix it and send again, same reference allowed).
 
-Answer 201 `{"order": {...}}`: `id`, `reference`, `kind` (new / add), `status` (processing, done, waiting, partial,
+Answer 202 `{"order": {...}}`: `id`, `reference`, `kind` (new / add), `status` (queued, processing, done, waiting, partial,
 failed), `message`, `customer` (`account`, `status`), `lines[]` (`line_no`, `status` = active, waiting, port_pending,
 checking, failed, cancelled; `network`, `plan`, `retail_cents`, `esim`, `iccid`, `number`, `port_number`,
 `wifi_calling`, `message`). Lines that are `checking` or `waiting` are finished by the BSS order watch; read the order
 again to follow them.
 
 - `GET /orders/{id}` and `GET /orders?reference=...` → `{"order": {...}}` (only your own orders).
+- `GET /orders?status=unfinished[&updated_since=ISO-8601]` → `{"orders": [...]}`: your orders still queued, processing or
+  waiting, or with lines checking, waiting or port_pending (up to 100, newest first). One call for your watch job.
+
+Charging: charge the dealer only for lines that are `active`, `waiting` or `port_pending` (hold for a port). A line that
+is `failed` or `cancelled` was never activated or charged by the BSS; a `cancelled` line was given up by the order
+watch (72 h): refund the dealer as today. Plans: `plan` may be the BSS code (e.g. ECO-1GB) or your own plan ID when it
+is set on the BSS plan (Plans → plan → Dealer portal plan ID; `GET /plans` shows `portal_plan_id`).
 
 ## Lines
 
@@ -72,6 +84,11 @@ again to follow them.
     line). Without `amount_cents`, what the wallet is short of the plan's price is taken as paid.
   - The same reference again returns the first answer (never credited twice).
   → `{ok, applied, message, wallet_cents, line}`; 502 when the network refused (the money stays in the wallet).
+- `GET /lines/{number}/esim?reason=…&user=…` → `{"esim": {number, iccid, activation_code, smdp_address, matching_id,
+  qr_svg}}`: the eSIM's QR data to show the customer (logged with who and why; never cached).
+- `POST /lines/{number}/port/fix` `{account?, pin?, first_name, last_name, address1, address2, city, state, zip,
+  authorized_by?}`: corrected details for an open port-in (account and PIN only when they change).
+- `POST /lines/{number}/port/cancel` `{reason}`: cancels an open port-in; the number stays with the old carrier.
 - `GET /accounts/{account}` → `{"account": {account, status, type, name, business_name, wallet_cents, autopay,
   lines: [line fields + renewal_cents]}}`. `renewal_cents`: the next period's price with the multi-line discount and tax.
 
@@ -81,5 +98,5 @@ that does not activate takes nothing.
 
 ## Not yet
 
-Webhooks to the portal (order finished, port completed, line suspended), device (IMEI) check, eSIM QR data, line
-changes (SIM, number, address, Wi-Fi Calling, voicemail), usage. Until webhooks exist, poll `GET /orders/{id}`.
+Webhooks to the portal (poll `GET /orders?status=unfinished` meanwhile), line changes (SIM, number, address, Wi-Fi
+Calling, voicemail), usage, a price quote with taxes, family plans, autopay.

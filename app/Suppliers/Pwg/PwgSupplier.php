@@ -112,6 +112,30 @@ class PwgSupplier implements Supplier
         ]);
     }
 
+    /**
+     * QueryDevice (IMEI, PWG API doc 3.27), read-only. PWG's rule: supported when NETWORKTECHNOLOGY is LTE or 5G and, for
+     * voice, VOLTECOMPATIBLE and VOLTEEMERGENCYCALLING are YES; 2G / 3G / 4G / Wired / Not Available are not supported.
+     */
+    public function queryDevice(string $imei): SupplierResult
+    {
+        $raw = $this->client->query('QueryDevice', ['IMEI' => $imei]);
+
+        return $this->neutral($raw, function (array $r) {
+            $v = fn (string $k) => strtoupper(Client::text($r[$k] ?? ''));
+            $tech = $v('NETWORKTECHNOLOGY');
+            $techOk = in_array($tech, ['LTE', '5G'], true) || str_contains($tech, '5G');
+            $volte = $v('VOLTECOMPATIBLE') === 'YES';
+            $e911 = $v('VOLTEEMERGENCYCALLING') === 'YES';
+            $esim = $v('ESIM');
+            $supported = $techOk && $volte && $e911;
+
+            return ['supported' => $supported, 'esim' => $esim !== '' && ! str_contains($esim, 'NOT') && $esim !== 'NO',
+                'wifi_calling' => $v('WIFICOMPATIBLE') === 'YES' || $v('VOWIFI') === 'YES', 'volte' => $volte,
+                'make' => Client::text($r['MANUFACTURER'] ?? ''), 'model' => Client::text($r['MARKETINGNAME'] ?? $r['MODEL'] ?? ''), 'technology' => $tech,
+                'reason' => $supported ? null : ($techOk ? 'This phone does not support VoLTE calling on the network.' : 'This phone does not work on the network ('.($tech ?: 'unknown technology').').')];
+        });
+    }
+
     /** ValidatePort (mdn, sim): port-in eligibility, read-only (PWG API doc 3.17). */
     public function validatePort(string $msisdn, string $iccid): SupplierResult
     {

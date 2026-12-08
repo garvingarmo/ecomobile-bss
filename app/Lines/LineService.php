@@ -43,6 +43,25 @@ class LineService
 
     public function __construct(private readonly Suppliers $suppliers, private readonly SimInventory $inventory) {}
 
+    /** The carrier's device (IMEI) check, read-only: the neutral answer (supported, esim, wifi_calling, make, model, reason). */
+    public function deviceCheck(Carrier $carrier, string $imei): array
+    {
+        $this->ready($carrier, 'device_check');
+        try {
+            $r = $this->suppliers->get($carrier->code)->queryDevice($imei);
+        } catch (Throwable $e) {
+            throw new LineProblem('Device check not sent: '.$e->getMessage(), 0, $e);
+        }
+        if ($r->unknown()) {
+            throw new LineProblem("{$carrier->name} did not answer the device check: try again in a moment.");
+        }
+        if (! $r->ok()) {
+            throw new LineProblem('Device check refused: '.rtrim($r->errorMessage ?? $r->errorCode ?? 'no reason given', '.').'.');
+        }
+
+        return $r->data;
+    }
+
     /** The carrier's port-in check (read-only); the result is kept for this request. */
     public function portCheck(Carrier $carrier, string $msisdn, string $iccid): string
     {

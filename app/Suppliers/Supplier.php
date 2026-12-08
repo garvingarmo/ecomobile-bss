@@ -45,6 +45,12 @@ interface Supplier
     /** Remove Wi-Fi Calling. */
     public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult;
 
+    /**
+     * Device (IMEI) check, read-only. data: supported (bool), esim (bool), wifi_calling (bool), volte (bool), make, model,
+     * technology, reason (why not supported).
+     */
+    public function queryDevice(string $imei): SupplierResult;
+
     /** Port-in eligibility (read-only). data: eligible (bool), description. */
     public function validatePort(string $msisdn, string $iccid): SupplierResult;
 
