@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A line activated in the BSS. See App\Lines\LineService for what changes it. */
 class Line extends Model
 {
-    public const STATUSES = ['activating', 'pending_payment', 'active', 'hotlined', 'suspended', 'deactivated', 'failed'];
+    public const STATUSES = ['activating', 'porting', 'pending_payment', 'active', 'hotlined', 'suspended', 'deactivated', 'failed'];
 
     protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid', 'imei',
         'zip', 'status', 'hotlined', 'wifi_calling', 'e911', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
@@ -22,6 +22,11 @@ class Line extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function portIn(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(PortIn::class)->latestOfMany();
     }
 
     public function carrier(): BelongsTo

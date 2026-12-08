@@ -9,10 +9,12 @@ use App\Models\CarrierFunction;
 use App\Models\CarrierPlan;
 use App\Models\Customer;
 use App\Models\Line;
+use App\Models\PortIn;
 use App\Models\LineEvent;
 use App\Models\Plan;
 use App\Models\ServiceZip;
 use App\Suppliers\ActivationRequest;
+use App\Suppliers\PortRequest;
 use App\Suppliers\Address;
 use App\Suppliers\Supplier;
 use App\Suppliers\SupplierResult;
@@ -45,8 +47,11 @@ class LineService
      * follows at once (owner: activations top up the line itself). Without an activation plan, the line is activated
      * on its plan directly.
      */
-    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null, bool $paid = true): Line
+    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null, bool $paid = true, ?array $port = null): Line
     {
+        if ($port !== null) {
+            return $this->portInLine($customer, $carrier, $plan, $iccid, $zip, $by, $label, $imei, $paid, $port);
+        }
         if ($customer->status === 'closed') {
             throw new LineProblem("Account {$customer->account_number} is closed.");
         }
@@ -112,6 +117,213 @@ class LineService
         }
 
         return $line->fresh();
+    }
+
+    /**
+     * Port-in (owner, Dec 8 2026): a new line with the customer's number from another carrier. Checked first (SIM,
+     * then the carrier's port eligibility: nothing is stored when either fails), then sent on the activation plan with the
+     * plan's billing code, like a new number. The line is "porting" until the carrier completes the port (checked by
+     * `lines:check-ports`); then it waits for payment or is topped up, like any activation.
+     *
+     * $port: msisdn, account, pin, first_name, last_name, billing (Address), authorized_by.
+     */
+    private function portInLine(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label, ?string $imei, bool $paid, array $port): Line
+    {
+        if ($customer->status === 'closed') {
+            throw new LineProblem("Account {$customer->account_number} is closed.");
+        }
+        $msisdn = (string) $port['msisdn'];
+        $cp = $this->carrierPlan($plan, $carrier);
+        $startPlan = $this->activationPlan($carrier) ?? $cp;
+        $this->ready($carrier, 'port_in');
+        if (Line::where('iccid', $iccid)->whereIn('status', ['activating', 'porting', 'pending_payment', 'active', 'hotlined', 'suspended'])->exists()) {
+            throw new LineProblem("SIM {$iccid} already has a line in the BSS.");
+        }
+        if (Line::where('msisdn', $msisdn)->whereIn('status', ['activating', 'porting', 'pending_payment', 'active', 'hotlined', 'suspended'])->exists()) {
+            throw new LineProblem('The number '.self::formatNumber($msisdn).' is already on a BSS line.');
+        }
+        $simCheck = $this->simCheck($carrier, $iccid);
+        try {
+            $check = $this->suppliers->get($carrier->code)->validatePort($msisdn, $iccid);
+        } catch (Throwable $e) {
+            throw new LineProblem('Port-in check not sent: '.$e->getMessage(), 0, $e);
+        }
+        if ($check->unknown()) {
+            throw new LineProblem("{$carrier->name} did not answer the port-in check: try again in a moment.");
+        }
+        if (! $check->ok()) {
+            throw new LineProblem('This number cannot be ported in: '.rtrim($check->errorMessage ?? $check->errorCode ?? 'no reason given', '.').'.');
+        }
+
+        $line = Line::create(['customer_id' => $customer->id, 'carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'imei' => $imei, 'zip' => $zip,
+            'msisdn' => $msisdn, 'status' => 'activating', 'label' => $label, 'created_by' => mb_substr($by, 0, 150)]);
+        $this->event($line, 'call', 'SIM check: '.$simCheck.'; port-in check: '.(($check->data['description'] ?? '') ?: 'eligible'), ['iccid' => $iccid, 'msisdn' => $msisdn], $by);
+
+        $reservation = null;
+        if ($this->inventory->find($iccid) !== null) {
+            $r = $this->inventory->reserve($iccid, 'line-'.$line->id, $by);
+            if (! $r->ok) {
+                $line->update(['status' => 'failed', 'attention' => "SIM not available in inventory ({$r->reason})."]);
+                throw new LineProblem("SIM {$iccid} is not available in inventory ({$r->reason}).");
+            }
+            $reservation = $r->reservation;
+        }
+
+        $code = $cp->billingCode;
+        $e911 = $this->e911($customer);
+        $state = ServiceZip::where('zip', $zip)->value('state') ?? $customer->state;
+        $request = new PortRequest(new ActivationRequest($iccid, $zip, $startPlan->code, imei: $imei, label: 'line-'.$line->id, e911: $e911,
+            billingCode: $code?->code, state: $state), $msisdn, (string) $port['account'], (string) $port['pin'], (string) $port['first_name'],
+            (string) $port['last_name'], $port['billing'], (string) $port['authorized_by']);
+        $result = $this->call($line, 'port_in', 'Port-in of '.self::formatNumber($msisdn).' on plan '.$startPlan->code.($code ? ' with billing code '.$code->code : ''), $by,
+            fn (Supplier $s) => $s->portIn($request));
+
+        if ($result->ok() || $result->unknown()) {
+            $line->update(['status' => 'porting', 'carrier_plan_id' => $startPlan->id, 'home_billing_code_id' => $code?->id, 'billing_code_id' => $code?->id,
+                'hotlined' => $startPlan->id !== $cp->id,
+                'attention' => $result->unknown() ? 'No answer to the port-in: the port status check will tell whether it started.' : null]);
+            if ($reservation) {
+                $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
+            }
+            $b = $port['billing'];
+            PortIn::create(['line_id' => $line->id, 'carrier_id' => $carrier->id, 'msisdn' => $msisdn,
+                'status' => $result->ok() ? 'pending' : 'unknown', 'carrier_status' => mb_substr((string) ($result->data['description'] ?? ''), 0, 191) ?: null,
+                'old_account' => (string) $port['account'], 'old_pin' => (string) $port['pin'], 'first_name' => $port['first_name'], 'last_name' => $port['last_name'],
+                'billing' => ['street1' => $b->street1, 'street2' => $b->street2, 'city' => $b->city, 'state' => $b->state, 'zip' => $b->zip],
+                'authorized_by' => $port['authorized_by'], 'pay_on_completion' => $paid, 'created_by' => mb_substr($by, 0, 150)]);
+            $this->event($line, 'porting', 'Port-in of '.self::formatNumber($msisdn).' started; the line activates when the old carrier releases the number',
+                ['carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
+        } else {
+            $line->update(['status' => 'failed', 'msisdn' => null, 'attention' => 'Port-in refused: '.($result->errorMessage ?? $result->errorCode)]);
+            if ($reservation) {
+                $this->inventory->release($reservation, 'port-in refused', $by);
+            }
+        }
+
+        return $line->fresh();
+    }
+
+    /**
+     * Asks the carrier where a port-in stands and acts on it: completed → the line activates (and is topped up when it was
+     * paid); cancelled → the line fails; needs a fix → staff are told. Returns the status.
+     */
+    public function checkPort(PortIn $port, string $by): string
+    {
+        $line = $port->line;
+        $r = $this->call($line, 'port_in', 'Port-in status', $by, fn (Supplier $s) => $s->queryPortIn($port->msisdn));
+        $port->increment('checks');
+        $port->update(['last_checked_at' => now()]);
+        if (! $r->ok()) {
+            return $port->status;
+        }
+        $status = (string) ($r->data['status'] ?? 'unknown');
+        $said = mb_substr((string) ($r->data['description'] ?? ''), 0, 191);
+        $changed = $status !== $port->status || $said !== (string) $port->carrier_status;
+        $port->update(['status' => $status === 'completed' || $status === 'cancelled' ? $port->status : $status, 'carrier_status' => $said ?: $port->carrier_status]);
+
+        if ($status === 'completed') {
+            $this->completePort($port, $by);
+        } elseif ($status === 'cancelled') {
+            $this->closePort($port, 'cancelled', 'Port-in cancelled at the carrier'.($said ? " ({$said})" : '').'.', $by);
+        } elseif ($status === 'resolution_required') {
+            $line->update(['attention' => 'Port-in needs a fix: '.($said ?: 'check the account number, PIN, name and address with the customer').'. Use "Fix the port-in".']);
+            if ($changed) {
+                $this->event($line, 'port_status', 'Port-in needs a fix'.($said ? ": {$said}" : ''), [], $by);
+            }
+        } elseif ($changed) {
+            $this->event($line, 'port_status', 'Port-in: '.(PortIn::LABELS[$status] ?? $status).($said ? " ({$said})" : ''), [], $by);
+        }
+
+        return $port->fresh()->status;
+    }
+
+    private function completePort(PortIn $port, string $by): void
+    {
+        $line = $port->line;
+        $waiting = (bool) $line->hotlined;
+        $port->update(['status' => 'completed', 'completed_at' => now(), 'old_account' => null, 'old_pin' => null]);
+        $line->update(['status' => $waiting ? 'pending_payment' : 'active', 'activated_at' => now(), 'attention' => null,
+            'paid_through' => $waiting ? null : $this->periodEnd($line->plan)]);
+        if ($line->customer && $line->customer->status === 'pending') {
+            $line->customer->update(['status' => 'active']);
+        }
+        $this->event($line, 'activated', 'Port-in completed: '.$line->number().' is on the line'.($waiting ? ', waiting for payment' : ''), [], $by);
+        if ($waiting && $port->pay_on_completion) {
+            try {
+                $this->topUp($line->fresh(), $line->plan, $by);
+            } catch (LineProblem) {
+                // The line keeps the reason in `attention`; staff press Top up to carry on.
+            }
+        }
+    }
+
+    private function closePort(PortIn $port, string $status, string $why, string $by): void
+    {
+        $line = $port->line;
+        $port->update(['status' => $status, 'cancelled_at' => now(), 'old_account' => null, 'old_pin' => null]);
+        $line->update(['status' => 'failed', 'msisdn' => null, 'attention' => $why.' Check the SIM before using it again.']);
+        $this->event($line, 'port_cancelled', $why, [], $by);
+    }
+
+    /** New details for a port-in that needs a fix (account, PIN, name, address). $d: as for activate's $port. */
+    public function fixPort(PortIn $port, array $d, string $by): void
+    {
+        if (! $port->open()) {
+            throw new LineProblem('This port-in is '.(PortIn::LABELS[$port->status] ?? $port->status).'.');
+        }
+        $line = $port->line;
+        $request = new PortRequest(new ActivationRequest($line->iccid, (string) $line->zip, (string) $line->carrierPlan?->code, e911: $this->lineE911($line)),
+            $port->msisdn, (string) ($d['account'] ?? '') ?: (string) $port->old_account, (string) ($d['pin'] ?? '') ?: (string) $port->old_pin,
+            $d['first_name'], $d['last_name'], $d['billing'], $d['authorized_by']);
+        $this->step($line, 'port_in', 'Fix port-in details', $by, fn (Supplier $s) => $s->modifyPortIn($request, $port->order_id));
+        $b = $d['billing'];
+        $port->update(['status' => 'pending', 'old_account' => $request->accountNumber, 'old_pin' => $request->pin, 'first_name' => $d['first_name'],
+            'last_name' => $d['last_name'], 'authorized_by' => $d['authorized_by'],
+            'billing' => ['street1' => $b->street1, 'street2' => $b->street2, 'city' => $b->city, 'state' => $b->state, 'zip' => $b->zip]]);
+        $line->update(['attention' => null]);
+        $this->event($line, 'port_fixed', 'Port-in details corrected and sent again', [], $by);
+    }
+
+    public function cancelPort(PortIn $port, string $by, string $why = 'cancelled by staff'): void
+    {
+        if (! $port->open()) {
+            throw new LineProblem('This port-in is '.(PortIn::LABELS[$port->status] ?? $port->status).'.');
+        }
+        $line = $port->line;
+        $this->step($line, 'port_in', 'Cancel port-in', $by, fn (Supplier $s) => $s->cancelPortIn($port->msisdn, $line->iccid));
+        $this->closePort($port, 'cancelled', 'Port-in '.$why.'.', $by);
+    }
+
+    /** Open port-ins: status check; auto-cancel after the carrier's port_cancel_days (default 30, owner Dec 3 2026). */
+    public function checkPorts(string $by = 'lines:check-ports'): array
+    {
+        $counts = ['checked' => 0, 'completed' => 0, 'cancelled' => 0, 'needs_fix' => 0, 'errors' => 0];
+        foreach (PortIn::whereIn('status', PortIn::OPEN)->with('line.carrier')->get() as $port) {
+            try {
+                $days = (int) ($port->carrier->setting('port_cancel_days') ?: 30);
+                if ($port->created_at->lt(now()->subDays($days))) {
+                    $this->cancelPort($port, $by, "cancelled automatically after {$days} days without completion");
+                    $counts['cancelled']++;
+
+                    continue;
+                }
+                $status = $this->checkPort($port, $by);
+                $counts['checked']++;
+                $counts['completed'] += $status === 'completed' ? 1 : 0;
+                $counts['cancelled'] += $status === 'cancelled' ? 1 : 0;
+                $counts['needs_fix'] += $status === 'resolution_required' ? 1 : 0;
+            } catch (Throwable $e) {
+                $counts['errors']++;
+                \Illuminate\Support\Facades\Log::warning('Port-in check failed', ['port_in' => $port->id, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            }
+        }
+
+        return $counts;
+    }
+
+    public static function formatNumber(string $msisdn): string
+    {
+        return preg_replace('/^(\d{3})(\d{3})(\d{4})$/', '($1) $2-$3', $msisdn) ?? $msisdn;
     }
 
     /**

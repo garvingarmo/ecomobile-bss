@@ -45,6 +45,20 @@ interface Supplier
     /** Remove Wi-Fi Calling. */
     public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult;
 
+    /** Port-in eligibility (read-only). data: eligible (bool), description. */
+    public function validatePort(string $msisdn, string $iccid): SupplierResult;
+
+    /** Port-in: activate the SIM with the customer's number from another carrier. data: msisdn, iccid, status (porting). */
+    public function portIn(PortRequest $request): SupplierResult;
+
+    /** Port-in status. data: status (pending, resolution_required, completed, cancelled, unknown), description. */
+    public function queryPortIn(string $msisdn): SupplierResult;
+
+    /** Correct the details of a port-in in progress (account, PIN, name, address). */
+    public function modifyPortIn(PortRequest $request, ?string $orderId = null): SupplierResult;
+
+    public function cancelPortIn(string $msisdn, string $iccid): SupplierResult;
+
     /**
      * Add (positive) or remove (negative) units. $unit: data_mb, minutes, messages.
      * data: remaining, adjustment.

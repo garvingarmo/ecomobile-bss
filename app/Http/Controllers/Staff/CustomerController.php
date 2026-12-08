@@ -81,7 +81,10 @@ class CustomerController
             $line?->delete();
             $customer->delete();
 
-            return back()->withInput($request->except('pin'))->withErrors(['iccid' => $problem ?? $line?->attention ?? 'The line was not activated.']);
+            return back()->withInput($request->except('pin', 'port_pin'))->withErrors(['iccid' => $problem ?? $line?->attention ?? 'The line was not activated.']);
+        }
+        if ($line->status === 'porting') {
+            return redirect()->route('staff.lines.show', $line)->with('ok', 'Port-in started for '.$line->number().'. The account is created when the old carrier releases the number (checked every 15 minutes).');
         }
         if (in_array($line->status, ['active', 'pending_payment'], true)) {
             $customer->update(['status' => 'active']);
@@ -131,7 +134,10 @@ class CustomerController
     {
         $line = $this->activateLine($customer, $this->lineFields($request), $request, $lines, $problem);
         if ($line === null) {
-            return back()->withInput()->withErrors(['iccid' => $problem]);
+            return back()->withInput($request->except('port_pin'))->withErrors(['iccid' => $problem]);
+        }
+        if ($line->status === 'porting') {
+            return redirect()->route('staff.lines.show', $line)->with('ok', 'Port-in started for '.$line->number().'. The line activates when the old carrier releases the number.');
         }
         if (in_array($line->status, ['active', 'pending_payment'], true) && $customer->status === 'pending') {
             $customer->update(['status' => 'active']);
@@ -169,8 +175,62 @@ class CustomerController
         if ($imeiAsk === 'off') {
             $data['imei'] = null;
         }
+        $data['port'] = self::portFields($request);
 
         return $data;
+    }
+
+    /**
+     * "Bring the customer's number" (port-in), when its number is filled in. Name and billing address default to the
+     * customer's (filled in by activateLine); they must match the old carrier's records, so they are not put in USPS form.
+     */
+    public static function portFields(Request $request, bool $fix = false): ?array
+    {
+        $digits = fn ($k) => preg_replace('/\D/', '', (string) $request->input($k));
+        $msisdn = substr($digits('port_msisdn'), -10);
+        if (! $fix && $msisdn === '') {
+            return null;
+        }
+        $t = fn ($k) => trim((string) $request->input($k)) ?: null;
+        $in = ['port_msisdn' => $msisdn, 'port_account' => $t('port_account'), 'port_pin' => $t('port_pin'), 'port_first_name' => $t('port_first_name'),
+            'port_last_name' => $t('port_last_name'), 'port_street1' => $t('port_street1'), 'port_street2' => $t('port_street2'), 'port_city' => $t('port_city'),
+            'port_state' => $t('port_state') ? strtoupper($t('port_state')) : null, 'port_zip' => $digits('port_zip') ?: null, 'port_authorized_by' => $t('port_authorized_by')];
+        $name = ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z][A-Za-z \'-]*$/'];
+        $d = Validator::make($in, [
+            'port_msisdn' => $fix ? ['nullable'] : ['required', 'regex:/^[2-9]\d{9}$/'],
+            'port_account' => [$fix ? 'nullable' : 'required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/'],
+            'port_pin' => [$fix ? 'nullable' : 'required', 'string', 'max:20', 'regex:/^\S+$/'],
+            'port_first_name' => $name, 'port_last_name' => $name,
+            'port_street1' => ['nullable', 'string', 'max:100'], 'port_street2' => ['nullable', 'string', 'max:100'], 'port_city' => ['nullable', 'string', 'max:60'],
+            'port_state' => ['nullable', Rule::in(CustomerForm::STATES)], 'port_zip' => ['nullable', 'regex:/^\d{5}$/'],
+            'port_authorized_by' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z][A-Za-z \'-]*$/'],
+        ], ['port_msisdn.regex' => 'Enter the 10-digit number to bring.', 'port_account.regex' => 'Account number: letters and digits only.',
+            'port_pin.regex' => 'The PIN has no spaces.', 'port_first_name.regex' => 'English letters only (the carrier refuses other characters).',
+            'port_last_name.regex' => 'English letters only (the carrier refuses other characters).', 'port_authorized_by.regex' => 'English letters only.',
+            'port_zip.regex' => 'Enter a 5-digit ZIP code.', 'port_state.in' => 'Choose a US state.'])->validate();
+
+        return ['msisdn' => $d['port_msisdn'], 'account' => $d['port_account'], 'pin' => $d['port_pin'], 'first_name' => $d['port_first_name'] ?? null,
+            'last_name' => $d['port_last_name'] ?? null, 'street1' => $d['port_street1'] ?? null, 'street2' => $d['port_street2'] ?? null,
+            'city' => $d['port_city'] ?? null, 'state' => $d['port_state'] ?? null, 'zip' => $d['port_zip'] ?? null, 'authorized_by' => $d['port_authorized_by'] ?? null];
+    }
+
+    /** Port details with the customer's name and address where left empty. */
+    public static function completePort(array $p, Customer $customer): array
+    {
+        $first = $p['first_name'] ?? $customer->first_name;
+        $last = $p['last_name'] ?? $customer->last_name;
+        $own = ($p['street1'] ?? null) !== null;
+        $billing = new \App\Suppliers\Address((string) ($own ? $p['street1'] : $customer->address1), $own ? ($p['street2'] ?? null) : $customer->address2,
+            (string) ($p['city'] ?? ($own ? '' : $customer->city)), (string) ($p['state'] ?? ($own ? '' : $customer->state)), (string) ($p['zip'] ?? ($own ? '' : $customer->zip)));
+        if ($billing->street1 === '' || $billing->city === '' || $billing->state === '' || $billing->zip === '') {
+            throw new LineProblem('Port-in: enter the billing address on the old account (street, city, state, ZIP).');
+        }
+        if (! preg_match('/^[A-Za-z][A-Za-z \'-]*$/', $first.' '.$last)) {
+            throw new LineProblem('Port-in: the account holder\'s name must be English letters only; enter it under "Bring the customer\'s number".');
+        }
+
+        return ['msisdn' => $p['msisdn'] ?? null, 'account' => $p['account'] ?? null, 'pin' => $p['pin'] ?? null, 'first_name' => $first, 'last_name' => $last,
+            'billing' => $billing, 'authorized_by' => $p['authorized_by'] ?? trim($first.' '.$last)];
     }
 
     /** Runs the activation; null with $problem when it stopped before a line was stored. */
@@ -180,7 +240,8 @@ class CustomerController
         $before = Line::max('id') ?? 0;
         try {
             return $lines->activate($customer, Carrier::where('code', $d['carrier'])->sole(), Plan::findOrFail($d['plan']), $d['iccid'],
-                $d['zip'], $this->by($request), $d['label'] ?? null, $d['imei'] ?? null, (bool) ($d['paid'] ?? false));
+                $d['zip'], $this->by($request), $d['label'] ?? null, $d['imei'] ?? null, (bool) ($d['paid'] ?? false),
+                ($d['port'] ?? null) ? self::completePort($d['port'], $customer) : null);
         } catch (LineProblem $e) {
             $problem = $e->getMessage();
 

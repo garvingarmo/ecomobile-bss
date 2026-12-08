@@ -32,3 +32,6 @@ Schedule::command('lines:check')->dailyAt('06:41')->name('lines-check')->without
 // Telispire locks a password older than 30 days (owner, Dec 8 2026): changed on the 1st of every month; the daily run
 // changes nothing unless the 1st was missed (last change 25+ days ago) or an earlier change needs finishing.
 Schedule::command('telispire:rotate-password')->dailyAt('04:23')->name('telispire-rotate-password')->withoutOverlapping();
+
+// Port-ins (owner, Dec 8 2026): open ports are checked at the carrier every 15 minutes; auto-cancel after 30 days.
+Schedule::command('lines:check-ports')->everyFifteenMinutes()->name('lines-check-ports')->withoutOverlapping();

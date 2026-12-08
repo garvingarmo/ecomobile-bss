@@ -71,6 +71,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/pin', [CustomerController::class, 'pin'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.pin');
         Route::get('/lines', [LineController::class, 'index'])->name('staff.lines');
         Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
+        Route::get('/port-ins', [LineController::class, 'portIns'])->name('staff.port-ins');
+        Route::post('/lines/{line}/port/check', [LineController::class, 'portCheck'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.check');
     });
     Route::middleware('staff.role:admin')->group(function () {
         Route::get('/customers/new', [CustomerController::class, 'create'])->name('staff.customers.new');
@@ -85,6 +87,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/lines/{line}/wifi-calling', [LineController::class, 'wifiCalling'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.wifi-calling');
         Route::post('/lines/{line}/unsuspend', [LineController::class, 'unsuspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.unsuspend');
         Route::post('/lines/{line}/suspend-unpaid', [LineController::class, 'suspendUnpaid'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend-unpaid');
+        Route::post('/lines/{line}/port/fix', [LineController::class, 'portFix'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.fix');
+        Route::post('/lines/{line}/port/cancel', [LineController::class, 'portCancel'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.cancel');
         Route::post('/lines/{line}/number', [LineController::class, 'number'])->whereNumber('line')->name('staff.lines.number');
     });
 

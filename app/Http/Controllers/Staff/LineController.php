@@ -38,7 +38,7 @@ class LineController
 
     public function show(Line $line): View
     {
-        return view('staff.lines.show', ['line' => $line->load(['customer', 'plan', 'carrier', 'carrierPlan', 'homeBillingCode', 'billingCode', 'events']),
+        return view('staff.lines.show', ['line' => $line->load(['customer', 'plan', 'carrier', 'carrierPlan', 'homeBillingCode', 'billingCode', 'events', 'portIn']),
             'plans' => self::plans($line->carrier_id)]);
     }
 
@@ -122,6 +122,52 @@ class LineController
         $line->events()->create(['event' => 'number_set', 'summary' => 'Number entered by staff: '.$line->number(), 'by' => $this->by($request)]);
 
         return back()->with('ok', 'Number saved.');
+    }
+
+    /** Port-ins: open ones first (needs a fix on top), then the last finished ones. */
+    public function portIns(Request $request): View
+    {
+        $status = (string) $request->query('status', 'open');
+        $q = \App\Models\PortIn::with(['line.customer', 'carrier'])->orderByRaw("case when status = 'resolution_required' then 0 else 1 end")->latest('id');
+        $q = match ($status) { 'open' => $q->whereIn('status', \App\Models\PortIn::OPEN), 'all' => $q, default => $q->where('status', $status) };
+
+        return view('staff.lines.port-ins', ['ports' => $q->paginate(50)->withQueryString(), 'status' => $status,
+            'counts' => \App\Models\PortIn::selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')]);
+    }
+
+    public function portCheck(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        $port = $line->portIn ?? abort(404);
+
+        return $this->run(fn () => 'Port-in: '.(\App\Models\PortIn::LABELS[$s = $lines->checkPort($port, $this->by($request))] ?? $s).'.');
+    }
+
+    /** Corrected details (staff, after "needs a fix"); account number and PIN only when they change. */
+    public function portFix(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+        $port = $line->portIn ?? abort(404);
+        $p = CustomerController::portFields($request, true);
+
+        return $this->run(function () use ($p, $port, $line, $lines, $request) {
+            $d = CustomerController::completePort($p, $line->customer);
+            $lines->fixPort($port, $d, $this->by($request));
+
+            return 'Port-in details sent again.';
+        });
+    }
+
+    public function portCancel(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+        $port = $line->portIn ?? abort(404);
+        $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']])['reason'];
+
+        return $this->run(function () use ($port, $lines, $request, $reason) {
+            $lines->cancelPort($port, $this->by($request), 'cancelled by staff: '.$reason);
+
+            return 'Port-in cancelled.';
+        });
     }
 
     private function run(callable $fn): RedirectResponse

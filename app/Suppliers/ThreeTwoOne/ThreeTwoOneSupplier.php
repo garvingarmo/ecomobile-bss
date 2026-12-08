@@ -111,6 +111,31 @@ class ThreeTwoOneSupplier implements Supplier
         throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'remove Wi-Fi Calling');
     }
 
+    public function validatePort(string $msisdn, string $iccid): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'port-in check');
+    }
+
+    public function portIn(\App\Suppliers\PortRequest $request): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'port-in');
+    }
+
+    public function queryPortIn(string $msisdn): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'port-in status');
+    }
+
+    public function modifyPortIn(\App\Suppliers\PortRequest $request, ?string $orderId = null): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'port-in update');
+    }
+
+    public function cancelPortIn(string $msisdn, string $iccid): SupplierResult
+    {
+        throw \App\Suppliers\NotConfirmedYet::notBuilt('321', 'port-in cancel');
+    }
+
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult
     {
         $uom = self::UNITS[$unit] ?? throw new \InvalidArgumentException("Unknown unit {$unit}.");

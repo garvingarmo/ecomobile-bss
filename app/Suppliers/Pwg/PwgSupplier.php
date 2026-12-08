@@ -6,6 +6,7 @@ use App\Suppliers\ActivationRequest;
 use App\Suppliers\Address;
 use App\Suppliers\NotConfirmedYet;
 use App\Suppliers\Outcome;
+use App\Suppliers\PortRequest;
 use App\Suppliers\Supplier;
 use App\Suppliers\SupplierResult;
 
@@ -109,6 +110,105 @@ class PwgSupplier implements Supplier
             'iccid' => self::first($r, ['esn', 'ESN', 'SIM', 'sim']) ?? $request->iccid,
             'status' => 'active',
         ]);
+    }
+
+    /** ValidatePort (mdn, sim): port-in eligibility, read-only (PWG API doc 3.17). */
+    public function validatePort(string $msisdn, string $iccid): SupplierResult
+    {
+        $raw = $this->client->query('ValidatePort', ['mdn' => $msisdn, 'sim' => $iccid]);
+
+        return $this->neutral($raw, fn (array $r) => ['eligible' => true,
+            'description' => self::first($r, ['description', 'DESCRIPTION']) ?? '']);
+    }
+
+    /**
+     * ActivatePortin (3.18): activityType Conversion, esn (the new SIM), planId, BillingCode, portInfo (mdn, authorizedBy,
+     * billing name and address, E911ADDRESS, oldProvider account and password). The answer only says the port started
+     * (e.g. "INTER"); QueryPortInStatus follows it.
+     */
+    public function portIn(PortRequest $request): SupplierResult
+    {
+        [$number, $name, $direction] = $request->street();
+        $b = $request->billing;
+        $raw = $this->client->change('ActivatePortin', array_filter([
+            'activityType' => 'Conversion',
+            'esn' => $request->line->iccid,
+            'planId' => $request->line->planCode,
+            'BillingCode' => $request->line->billingCode,
+            'portInfo' => array_filter([
+                'mdn' => $request->msisdn,
+                'authorizedBy' => $request->authorizedBy,
+                'billing' => ['firstName' => $request->firstName, 'lastName' => $request->lastName, 'address' => [
+                    'streetNumber' => $number, 'streetName' => $name, 'streetDirection' => $direction, 'line2' => (string) $b->street2,
+                    'city' => $b->city, 'state' => $b->state, 'zip' => $b->zip]],
+                'E911ADDRESS' => self::e911Block($request->line->e911),
+                'oldProvider' => ['account' => $request->accountNumber, 'password' => $request->pin],
+            ], fn ($v) => $v !== null),
+        ], fn ($v) => $v !== null && $v !== ''));
+
+        return $this->neutral($raw, fn (array $r) => [
+            'msisdn' => self::first($r, ['mdn', 'MDN']) ?? $request->msisdn,
+            'iccid' => self::first($r, ['sim', 'esn', 'SIM']) ?? $request->line->iccid,
+            'status' => 'porting',
+            'description' => self::first($r, ['description', 'DESCRIPTION']) ?? '',
+        ]);
+    }
+
+    /** QueryPortInStatus (mdn, 3.19). The status is in description (e.g. RESOLUTION REQUIRED). */
+    public function queryPortIn(string $msisdn): SupplierResult
+    {
+        $raw = $this->client->query('QueryPortInStatus', ['mdn' => $msisdn]);
+
+        return $this->neutral($raw, function (array $r) {
+            $d = self::first($r, ['description', 'DESCRIPTION', 'status', 'STATUS']) ?? '';
+
+            return ['status' => self::portStatus($d), 'description' => $d];
+        });
+    }
+
+    /** PWG's port-in wording → our status. */
+    public static function portStatus(string $description): string
+    {
+        $d = strtoupper($description);
+
+        return match (true) {
+            str_contains($d, 'RESOLUTION') => 'resolution_required',
+            str_contains($d, 'CANCEL') => 'cancelled',
+            str_contains($d, 'COMPLETE') || $d === 'SUCCESS' || str_contains($d, 'PORTED') => 'completed',
+            str_contains($d, 'CONFIRM') => 'confirmed',
+            str_contains($d, 'DELAY') => 'delayed',
+            str_contains($d, 'PENDING') || str_contains($d, 'PROGRESS') || str_contains($d, 'SUBMIT') || $d === 'INTER' => 'pending',
+            default => 'unknown',
+        };
+    }
+
+    /** ModifyPortIn (3.20): corrected port details (portInputChanges). */
+    public function modifyPortIn(PortRequest $request, ?string $orderId = null): SupplierResult
+    {
+        [$number, $name, $direction] = $request->street();
+        $b = $request->billing;
+        $raw = $this->client->change('ModifyPortIn', array_filter([
+            'orderId' => $orderId,
+            'portInputChanges' => array_filter([
+                'mdn' => $request->msisdn, 'esn' => $request->line->iccid, 'authorizedBy' => $request->authorizedBy,
+                'oldProvider' => ['account' => $request->accountNumber, 'password' => $request->pin],
+                'billing' => ['firstName' => $request->firstName, 'lastName' => $request->lastName, 'address' => [
+                    'streetNumber' => $number, 'streetName' => $name, 'streetDirection' => $direction, 'line2' => (string) $b->street2,
+                    'city' => $b->city, 'state' => $b->state, 'zip' => $b->zip]],
+                'e911Address' => self::e911Block($request->line->e911, true),
+            ], fn ($v) => $v !== null),
+        ], fn ($v) => $v !== null && $v !== ''));
+
+        return $this->neutral($raw, fn (array $r) => ['msisdn' => $request->msisdn,
+            'description' => self::first($r, ['status', 'description', 'DESCRIPTION']) ?? '']);
+    }
+
+    /** CancelPortIn (mdn, sim, 3.20). */
+    public function cancelPortIn(string $msisdn, string $iccid): SupplierResult
+    {
+        $raw = $this->client->change('CancelPortIn', ['mdn' => $msisdn, 'sim' => $iccid]);
+
+        return $this->neutral($raw, fn (array $r) => ['msisdn' => $msisdn, 'description' => self::first($r, ['description', 'DESCRIPTION']) ?? '']);
     }
 
     /** Purchase (mdn, planId, E911ADDRESS): a new period of the plan (3.11). */

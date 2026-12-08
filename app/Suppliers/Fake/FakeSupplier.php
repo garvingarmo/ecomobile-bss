@@ -5,6 +5,7 @@ namespace App\Suppliers\Fake;
 use App\Suppliers\ActivationRequest;
 use App\Suppliers\Address;
 use App\Suppliers\Outcome;
+use App\Suppliers\PortRequest;
 use App\Suppliers\Supplier;
 use App\Suppliers\SupplierResult;
 use Illuminate\Support\Str;
@@ -113,6 +114,45 @@ class FakeSupplier implements Supplier
     public function removeWifiCalling(string $msisdn, string $iccid): SupplierResult
     {
         return $this->ok(['msisdn' => $msisdn, 'wifi_calling' => false]);
+    }
+
+    /** Numbers ending 0000: not eligible; 9999: no answer. */
+    public function validatePort(string $msisdn, string $iccid): SupplierResult
+    {
+        return match (true) {
+            str_ends_with($msisdn, '0000') => $this->failed('NOT_ELIGIBLE', 'Not eligible: number not found with the old carrier.'),
+            str_ends_with($msisdn, '9999') => $this->unknown(),
+            default => $this->ok(['eligible' => true, 'description' => 'Eligible. Inter-carrier request for '.$msisdn]),
+        };
+    }
+
+    public function portIn(PortRequest $request): SupplierResult
+    {
+        if ($request->pin === '0000') {
+            return $this->failed('PORT_REFUSED', 'Port-in refused: wrong PIN.');
+        }
+
+        return $this->ok(['msisdn' => $request->msisdn, 'iccid' => $request->line->iccid, 'status' => 'porting', 'description' => 'INTER']);
+    }
+
+    /** Test status per number, set with FakeSupplier::$portStatus[msisdn]; default pending. */
+    public static array $portStatus = [];
+
+    public function queryPortIn(string $msisdn): SupplierResult
+    {
+        $s = self::$portStatus[$msisdn] ?? 'PENDING';
+
+        return $s === 'NOANSWER' ? $this->unknown() : $this->ok(['status' => \App\Suppliers\Pwg\PwgSupplier::portStatus($s), 'description' => $s]);
+    }
+
+    public function modifyPortIn(PortRequest $request, ?string $orderId = null): SupplierResult
+    {
+        return $this->ok(['msisdn' => $request->msisdn, 'description' => 'UPDATED. PORTIN IN PROGRESS']);
+    }
+
+    public function cancelPortIn(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'description' => 'PortIn request cancelled successfully']);
     }
 
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult

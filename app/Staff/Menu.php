@@ -20,6 +20,7 @@ final class Menu
             'Customers' => [
                 ['label' => 'Customers', 'route' => 'staff.customers', 'on' => ['staff.customers', 'staff.customers.show', 'staff.customers.edit', 'staff.customers.new'], 'roles' => ['csr']],
                 ['label' => 'Lines', 'route' => 'staff.lines', 'on' => ['staff.lines', 'staff.lines.show'], 'roles' => ['csr']],
+                ['label' => 'Port-ins', 'route' => 'staff.port-ins', 'on' => ['staff.port-ins'], 'roles' => ['csr']],
                 ['label' => 'Activate a line', 'route' => 'staff.lines.new', 'on' => ['staff.lines.new', 'staff.customers.activate'], 'roles' => ['admin']],
             ],
             'SIMs' => [
