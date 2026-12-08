@@ -72,6 +72,54 @@ Other XML in `Classes/API.php` (`createcustomer`, `addwallet`, `Topup`, `custome
 | AT&T lines through **BlueConnects** (Telgoo5 is the only connection) | BlueConnects direct API, or move the customers to AT&T APEX | ⏳ owner / BlueConnects |
 | Customer records, PINs, port-out PINs | BSS customers (PIN encrypted ✅); port-out PIN ⬜ | 🟡 |
 
+## 3b. Confirmed by the dealer portal session (Dec 8 2026, release 3.20 / production 3.19.14)
+
+**Transports.** REST `vcareapi.com:8080/<path>` with `action` (one client, `Services/Telgoo5/Client.php`; adds agent_id,
+token, source; logs every call). XML `vcareapi.com/vcareOssApi/<Endpoint>/` via `telgooSubmit()` (own credentials block
+per request): kept only for wallet credit / debit, PINs and old pages.
+
+**Authorization.** `/authenticate` → token; tokens are single-use (each reply gives the next, ~15 s), cached 10 s per
+user under a lock, so calls are strictly one at a time (exception: bulk device checks, up to 5 in parallel with their own
+tokens). One Telgoo5 agent for the whole portal; no dealer or customer login at Telgoo5.
+
+**Activation call order (live, never parallel, no pauses):** get_inventory_sim_detail → get_query_device (TMO) /
+check_device_compatibility (ATT) → validate_portin → check_service_availability → create_prepaid_postpaid_customer_v2
+(all lines in one call; no answer = unknown, checked with customer_info, never re-sent) → per line add_wallet (the line
+itself; Telgoo5 activates the account) → eSIM: assign_esim, customer_info QR → T-Mobile: change_feature WFC OFF then ON
+→ customer_info until the MDN appears (line watch, eSIM MDN sync). Port lines: top-up after the port completes.
+
+**Payments.** Customer top-up (single, bulk): XML AddWallet CR (CASH, PIN, CREDITCARD), by MDN; single top-up goes to
+the family parent, bulk has no family check. Debit: AddWallet DR by MDN (bulk debit, refunds, give-up). REST add_wallet
+by enrollment (activations, line watch) also works on Inactive accounts; XML does not. Top-up only when Dispatched,
+Active or Suspend. PIN top-up: XML ValidatePin, then AddWallet PIN; RedeemPin for prefunded kits. Reconnect & renew:
+change_account_status Active (electronically, free period starts) then change_plan (WALLET, RENEW / CHANGE, IMMEDIATE).
+Cards and autopay (/cards, /autopay): release 3.20 only, not live. Dealer wallet, cards, ACH, invoices: portal + Fortis,
+no Telgoo5.
+
+**Managing customers.** customer_info (~29 places), line_inquiry (trust it over line_status after a reconnect; data in
+KB), get_usage, change_account_status (reconnect and give-up only), change_feature (WFC), vm_reset, update_information,
+change_address, mdn_change (once per 30 days), change_plan, Line Status runner (customer_info + line_inquiry + get_usage).
+
+**Other.** plan_list per ZIP (plan sync; 1,424 plans; no status / type); reports from the portal's own transactions; no
+notes sent to Telgoo5. Crons calling Telgoo5: activation:watch-lines, bulk-topup:work, bulk-activation:work,
+line-status:work, port-in resolution, eSIM MDN sync.
+
+**Telgoo5 does by itself:** activates a Dispatched account once the wallet holds the plan amount; monthly renewal from
+the wallet (family: parent's wallet), lapse / disconnect when short; port processing; MDN assignment (minutes later for
+eSIM); autopay charges (when 3.20 cards go live). **The portal does not depend on Telgoo5 customer SMS / emails**: its
+emails are its own (SendGrid). Whether Telgoo5 sends customers its own SMS / emails: to confirm in the Telgoo5 portal
+review.
+
+**Quirks:** single-use tokens; create timeout = unknown result; REST vs XML wallet on Inactive accounts; line_status vs
+line_inquiry after reconnect; plan_list missing status / type and some codes in a few states; open questions with
+Telgoo5: error 505, autopay card_id, multi-line wallet, leftover Inactive accounts.
+
+**Corrections to section 1:** `check_esn_status` is the portal's log name for `get_inventory_sim_detail`; REST
+`validate_pin` is ops-only (live PIN checks are XML ValidatePin); add `get_query_device` / `check_device_compatibility`
+(device check), `/port cancel_port`, and `/cards`, `/autopay` (3.20 only). Legacy GSM pages (XML CreateCustomerPrepaid,
+Payment, GetInventoryInfo, ValidateByod, QueryPortin / UpdatePortin) are superseded: dead for the BSS. SIM stock lives
+in Telgoo5's inventory (uploaded by EcoMobile), not in the portal.
+
 ## 4. Not Telgoo5 (stay as they are, listed so nothing is forgotten)
 
 - Portal → **PWG XML directly** (`Classes/API.php`: Activate, Purchase, ChangePlan_pwg, Hotline, SwapMDN, SwapESN,
