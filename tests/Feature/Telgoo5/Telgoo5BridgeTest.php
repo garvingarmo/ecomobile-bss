@@ -254,6 +254,19 @@ class Telgoo5BridgeTest extends StaffTestCase
         app(LineService::class)->topUpFromWallet($line, $line->plan, 'test');
     }
 
+    public function test_staff_look_a_customer_up_in_telgoo5_read_only(): void
+    {
+        $this->t5['3055550101']['account_password'] = 'secret-pass';
+        $this->staff('admin');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '(305) 555-0101']))->assertOk()
+            ->assertSee('"status": "active"')->assertSee('A1001')->assertSee('Not in the BSS yet')
+            ->assertDontSee('secret-pass');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550103']))->assertOk()->assertDontSee('ABC-123-XYZ');   // eSIM code hidden
+        $this->get(route('staff.telgoo5.lookup', ['q' => 'A1002']))->assertOk()->assertSee('3055550102');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055559999']))->assertOk()->assertSee('Telgoo5 has no customer');
+        $this->assertCount(0, $this->sent('add_wallet'));
+    }
+
     public function test_the_integration_test_logs_in_only(): void
     {
         $t = (new IntegrationTester)->run('telgoo5');

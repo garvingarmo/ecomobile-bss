@@ -41,6 +41,55 @@ class Telgoo5Controller
         }
     }
 
+    /**
+     * Read-only lookup in Telgoo5 by number, SIM or enrollment ID: what the BSS API answers for it (what the dealer portal
+     * would get) next to Telgoo5's own fields (PINs, passwords and SSN left out) and the carrier's live status. Nothing changes.
+     */
+    public function lookup(Request $request, Bridge $bridge): \Illuminate\View\View
+    {
+        $q = strtoupper(preg_replace('/[\s\-().+]/', '', (string) $request->query('q', '')));
+        $out = ['q' => $request->query('q', ''), 'on' => $bridge->on(), 'error' => null, 'api' => null, 'raw' => null, 'live' => null, 'line' => null];
+        if ($q === '') {
+            return view('staff.telgoo5-lookup', $out);
+        }
+        $by = match (true) {
+            (bool) preg_match('/^\d{18,22}F?$/', $q) => ['sim' => rtrim($q, 'F')],
+            Bridge::ten($q) !== '' => ['mdn' => Bridge::ten($q)],
+            (bool) preg_match('/^[A-Z]{1,6}\d{3,12}$/', $q) => ['enrollment_id' => $q],
+            default => null,
+        };
+        if ($by === null) {
+            return view('staff.telgoo5-lookup', ['error' => 'Enter a 10-digit number, a SIM number or an enrollment ID.'] + $out);
+        }
+        if (! $bridge->on()) {
+            return view('staff.telgoo5-lookup', ['error' => 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).'] + $out);
+        }
+        try {
+            $d = $bridge->info($by);
+        } catch (Unavailable $e) {
+            return view('staff.telgoo5-lookup', ['error' => 'Telgoo5 did not answer: '.$e->getMessage()] + $out);
+        }
+        if ($d === null) {
+            return view('staff.telgoo5-lookup', ['error' => 'Telgoo5 has no customer for '.$q.'.'] + $out);
+        }
+        $line = \App\Models\Line::where('msisdn', Bridge::ten((string) ($d['mdn'] ?? '')))->latest('id')->first();
+        if ($line !== null) {
+            $bridge->compare($line, $d);
+        }
+        $api = $bridge->view($d, $line);
+        $api['plan_name'] = \App\Api\Neutral::text($api['plan_name']);
+        $raw = [];
+        foreach ($d as $k => $v) {
+            if (! preg_match('/password|pin$|^pin|ssn|dob|security/i', (string) $k)) {
+                $raw[$k] = is_array($v) ? json_encode($v, JSON_UNESCAPED_SLASHES) : (string) $v;
+            }
+        }
+        ksort($raw);
+        $raw = array_map(fn ($v) => preg_replace('/LPA:1\$[^"\s]+/', 'LPA:1$… (eSIM code hidden)', $v), $raw);
+
+        return view('staff.telgoo5-lookup', ['api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
+    }
+
     /** "status: active (BSS) / suspended (Telgoo5), …" */
     public static function describe(array $diff): string
     {

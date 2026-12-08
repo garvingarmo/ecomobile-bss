@@ -104,6 +104,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/addresses/{kind}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeAddress'])->whereNumber('customer')->whereIn('kind', ['billing', 'shipping'])->name('staff.accounts.addresses.remove');
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
+        Route::get('/telgoo5/lookup', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lookup'])->middleware('throttle:30,1')->name('staff.telgoo5.lookup');
         Route::post('/lines/{line}/telgoo5/take', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'take'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.take');
         Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
         Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
