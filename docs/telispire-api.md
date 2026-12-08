@@ -83,3 +83,18 @@ must be lined up with ours. **Ask Telispire which mode our account has**, and th
 - Done Dec 8 2026: `telispire` in the carrier catalog (onboarding, network `vzw`), Settings → Integrations → Telispire
   (username, password, Test button = `ValidateUser`), `App\Suppliers\Telispire\Client` (SOAP 1.1).
 - Then: a supplier like PWG's, starting with the read-only operations, once Telispire answers the questions.
+
+## Password rotation (owner, Dec 8 2026)
+
+Telispire locks a user whose password is older than 30 days. `membership.asmx` `ChangePassword` (SOAP 1.1,
+namespace `http://tempuri.org/`): username, password, newPassword → hasError, errorMessage, passwordExpires.
+
+- `telispire:rotate-password` runs daily at 04:23 (scheduler) and changes the password on the 1st of the month, or
+  when the last change is 25+ days old (a missed 1st). `--force` changes it now; Settings → Integrations → Telispire
+  has "Change the password now" (authenticator code + reason).
+- New password: 20 random characters (upper, lower, digits, symbols). Saved encrypted as "pending" **before**
+  Telispire is asked, so a lost answer never loses it: the next run signs in with the pending one to learn which
+  password Telispire has. After a change, the BSS signs in with the new password to check it.
+- History keeps only the length; logs never the password. A failure shows on the Telispire page (Last run) and in the
+  log as an error.
+- The Telispire user must be used by the BSS only: anything else using it is locked out on the 1st.

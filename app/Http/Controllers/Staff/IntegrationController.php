@@ -59,6 +59,18 @@ class IntegrationController
         return redirect()->route('staff.integrations.show', $key);
     }
 
+    /** Change the Telispire password now (normally automatic on the 1st): authenticator code and reason. */
+    public function telispirePassword(Request $request, TwoFactor $twoFactor, \App\Integrations\TelispirePassword $rotation): RedirectResponse
+    {
+        $data = $request->validate(['code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
+        if (! $twoFactor->check($request->user(), (string) $data['code'])) {
+            return back()->withErrors(['code' => 'That code is not right. Use the current code from your authenticator app.']);
+        }
+        $r = $rotation->run(true, mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150).' ('.$data['reason'].')');
+
+        return redirect()->route('staff.integrations.show', 'telispire')->with($r['tone'] === 'ok' ? 'ok' : 'warn', $r['title'].'. '.$r['detail']);
+    }
+
     /** Keys entered on the page: encrypted, never shown again; needs the authenticator code and a reason. */
     public function keys(Request $request, string $key, TwoFactor $twoFactor): RedirectResponse
     {

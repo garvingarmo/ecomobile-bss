@@ -28,3 +28,7 @@ Schedule::command('staff:disable-unused')->dailyAt('03:17')->name('staff-disable
 // BSS lines (decision 33): prepaid plans expired unpaid go to the carrier's suspend plan; daily billing code safeguard (decision 32).
 Schedule::command('lines:suspend-expired')->everyFifteenMinutes()->name('lines-suspend-expired')->withoutOverlapping();
 Schedule::command('lines:check')->dailyAt('06:41')->name('lines-check')->withoutOverlapping();
+
+// Telispire locks a password older than 30 days (owner, Dec 8 2026): changed on the 1st of every month; the daily run
+// changes nothing unless the 1st was missed (last change 25+ days ago) or an earlier change needs finishing.
+Schedule::command('telispire:rotate-password')->dailyAt('04:23')->name('telispire-rotate-password')->withoutOverlapping();

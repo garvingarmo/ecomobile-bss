@@ -71,6 +71,30 @@
         </x-section>
     @endif
 
+    @if ($key === 'telispire')
+        @php
+            $pw = ((array) ($row?->secrets_meta ?? []))[\App\Integrations\TelispirePassword::ENV] ?? null;
+            $lastRun = \Illuminate\Support\Facades\Cache::get(\App\Integrations\TelispirePassword::LAST);
+        @endphp
+        <x-section title="Password change" lead="Telispire locks a password older than 30 days. The BSS changes it on the 1st of every month (04:23) and keeps the new one here, encrypted; it is never shown. A missed 1st is caught up the next day. This Telispire user must be used by the BSS only.">
+            <x-facts cols="2" :items="[
+                'Last changed' => $pw ? Fmt::dateTime(\Illuminate\Support\Carbon::parse($pw['at'])).' by '.\Illuminate\Support\Str::before($pw['by'], ' <') : 'Not by the BSS yet (from .env)',
+                'Telispire says it expires' => ($pw['expires'] ?? null) ? substr($pw['expires'], 0, 10) : '–',
+                'Next change' => now()->day === 1 && ! ($pw && \Illuminate\Support\Carbon::parse($pw['at'])->isToday()) ? 'Today, 04:23' : now()->addMonthNoOverflow()->startOfMonth()->toDateString().' 04:23',
+                'Last run' => $lastRun ? new \Illuminate\Support\HtmlString(Fmt::badge($lastRun['tone'], $lastRun['title']).' '.e(Fmt::dateTime(\Illuminate\Support\Carbon::parse($lastRun['at'])))) : '–',
+            ]" />
+            @if ($lastRun && $lastRun['tone'] === 'bad')<p class="msg bad" style="margin-top:10px">{{ $lastRun['detail'] }}</p>@endif
+            <details class="edit-block" style="margin-top:12px">
+                <summary class="edit-summary">Change the password now</summary>
+                <form method="post" action="{{ route('staff.integrations.telispire-password') }}" data-confirm="Change the Telispire password now? Anything else using this Telispire user will stop working.">
+                    @csrf
+                    <div class="form-grid"><div class="field"><label>Authenticator code</label><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="6 digits"></div></div>
+                    <div class="form-foot"><x-reason placeholder="e.g. Telispire asked for a reset" /><button class="btn" type="submit">Change password</button></div>
+                </form>
+            </details>
+        </x-section>
+    @endif
+
     @if ($key === 'api_clients')
         <x-section title="API clients" lead="Systems allowed to call the BSS API. Switching one off refuses its calls at once; its key stays." flush>
             @if ($channels->isEmpty())

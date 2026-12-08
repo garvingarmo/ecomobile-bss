@@ -144,6 +144,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/settings/integrations/{key}', [\App\Http\Controllers\Staff\IntegrationController::class, 'show'])->where('key', '[a-z0-9_]+')->name('staff.integrations.show');
         Route::post('/settings/integrations/{key}', [\App\Http\Controllers\Staff\IntegrationController::class, 'save'])->where('key', '[a-z0-9_]+')->name('staff.integrations.save');
         Route::post('/settings/integrations/{key}/test', [\App\Http\Controllers\Staff\IntegrationController::class, 'test'])->where('key', '[a-z0-9_]+')->middleware('throttle:10,1')->name('staff.integrations.test');
+        Route::post('/settings/integrations/telispire/password', [\App\Http\Controllers\Staff\IntegrationController::class, 'telispirePassword'])->middleware('throttle:5,1')->name('staff.integrations.telispire-password');
         Route::post('/settings/integrations/{key}/keys', [\App\Http\Controllers\Staff\IntegrationController::class, 'keys'])->where('key', '[a-z0-9_]+')->name('staff.integrations.keys');
         Route::get('/settings/{group}', [SettingsController::class, 'show'])->name('staff.settings');
         Route::post('/settings/{group}', [SettingsController::class, 'save'])->name('staff.settings.save');

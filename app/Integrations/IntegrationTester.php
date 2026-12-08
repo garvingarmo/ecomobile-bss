@@ -125,22 +125,13 @@ final class IntegrationTester
             return ['tone' => 'bad', 'title' => 'Keys missing', 'detail' => 'Not set: '.$missing->join(', ').'.'];
         }
         try {
-            $r = (new \App\Suppliers\Telispire\Client($c))->call('ValidateUser');
+            $v = (new \App\Suppliers\Telispire\Client($c))->validate();
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             return ['tone' => 'bad', 'title' => 'No answer', 'detail' => 'Telispire could not be reached: '.mb_substr($e->getMessage(), 0, 200)];
         }
-        if ($r['fault'] !== null) {
-            $login = preg_match('/invalid|password|user|credential|authori[sz]|denied|login/i', $r['fault']);
 
-            return ['tone' => 'bad', 'title' => $login ? 'Sign-in refused' : 'Telispire refused the check', 'detail' => 'HTTP '.$r['http'].': '.$r['fault']];
-        }
-        $answer = (string) ($r['values']['ValidateUserResult'] ?? '');
-        if ($r['http'] !== 200 || preg_match('/invalid|fail|false|denied|error|locked|expired/i', $answer)) {
-            return ['tone' => 'bad', 'title' => 'Sign-in refused', 'detail' => 'HTTP '.$r['http'].'. Telispire answered: '.($answer !== '' ? mb_substr($answer, 0, 200) : '(nothing)')];
-        }
-
-        return ['tone' => 'ok', 'title' => 'Signed in', 'detail' => 'Telispire accepted the username and password'.($answer !== '' ? ' (answer: '.mb_substr($answer, 0, 120).')' : '').'.'
-            .(config('suppliers.telispire.driver') !== 'live' ? ' Line requests are not built yet.' : '')];
+        return ['tone' => $v['ok'] ? 'ok' : 'bad', 'title' => $v['title'],
+            'detail' => $v['detail'].($v['ok'] && config('suppliers.telispire.driver') !== 'live' ? ' Line requests are not built yet.' : '')];
     }
 
     /** Turnstile: send a dummy answer with the secret; Cloudflare says whether the secret is valid. */
