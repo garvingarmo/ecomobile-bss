@@ -84,7 +84,7 @@ tokens). One Telgoo5 agent for the whole portal; no dealer or customer login at 
 
 **Activation call order (live, never parallel, no pauses):** get_inventory_sim_detail → get_query_device (TMO) /
 check_device_compatibility (ATT) → validate_portin → check_service_availability → create_prepaid_postpaid_customer_v2
-(all lines in one call; no answer = unknown, checked with customer_info, never re-sent) → per line add_wallet (the line
+on REST `/customer` (all lines in one call, timeout 90 s + 15 s per line; no answer = unknown, checked with customer_info, never re-sent) → per line add_wallet (the line
 itself; Telgoo5 activates the account) → eSIM: assign_esim, customer_info QR → T-Mobile: change_feature WFC OFF then ON
 → customer_info until the MDN appears (line watch, eSIM MDN sync). Port lines: top-up after the port completes.
 
@@ -116,7 +116,8 @@ Telgoo5: error 505, autopay card_id, multi-line wallet, leftover Inactive accoun
 
 **Corrections to section 1:** `check_esn_status` is the portal's log name for `get_inventory_sim_detail`; REST
 `validate_pin` is ops-only (live PIN checks are XML ValidatePin); add `get_query_device` / `check_device_compatibility`
-(device check), `/port cancel_port`, and `/cards`, `/autopay` (3.20 only). Legacy GSM pages (XML CreateCustomerPrepaid,
+(device check), port update / cancel on `/port` (request_name `port`, enroll_id; the action names come from the portal's
+config `services.portin.update_action` / `cancel_action`, not a fixed name), and `/cards`, `/autopay` (3.20 only). Legacy GSM pages (XML CreateCustomerPrepaid,
 Payment, GetInventoryInfo, ValidateByod, QueryPortin / UpdatePortin) are superseded: dead for the BSS. SIM stock lives
 in Telgoo5's inventory (uploaded by EcoMobile), not in the portal.
 
