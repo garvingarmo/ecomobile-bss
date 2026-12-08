@@ -481,6 +481,7 @@ class LineService
      */
     public function hotline(Line $line, string $by, string $reason): void
     {
+        self::notTelgoo5($line);
         if ($line->status !== 'active') {
             throw new LineProblem("A {$line->status} line cannot be suspended this way.");
         }
@@ -492,6 +493,7 @@ class LineService
     /** The customer's suspension lifted: the hotline is removed. */
     public function removeHotline(Line $line, string $by): void
     {
+        self::notTelgoo5($line);
         if ($line->status !== 'hotlined') {
             throw new LineProblem("A {$line->status} line has no customer suspension to lift.");
         }
@@ -506,6 +508,7 @@ class LineService
      */
     public function suspend(Line $line, string $by, string $why = 'plan expired unpaid'): void
     {
+        self::notTelgoo5($line);
         if (! in_array($line->status, ['active', 'hotlined', 'suspended'], true)) {
             throw new LineProblem("A {$line->status} line cannot be suspended.");
         }
@@ -545,6 +548,7 @@ class LineService
      */
     public function topUpFromWallet(Line $line, Plan $plan, string $by, string $channel = 'system'): string
     {
+        self::notTelgoo5($line);
         $customer = $line->customer ?? throw new LineProblem('This line has no account.');
         $type = match (true) { in_array($line->status, ['suspended', 'pending_payment'], true) => 'restore', $plan->id === $line->plan_id => 'renewal', default => 'plan_change' };
         $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
@@ -564,6 +568,7 @@ class LineService
 
     public function topUp(Line $line, Plan $plan, string $by): string
     {
+        self::notTelgoo5($line);
         return match ($line->status) {
             'suspended', 'pending_payment' => $this->restore($line, $plan, $by),
             'active', 'hotlined' => $plan->id === $line->plan_id ? $this->renew($line, $by) : $this->changePlan($line, $plan, $by),
@@ -641,8 +646,9 @@ class LineService
     public function suspendExpired(string $by = 'lines:suspend-expired'): array
     {
         $done = $failed = 0;
-        $due = Line::with(['carrier', 'plan'])->whereIn('status', ['active', 'hotlined'])->whereNotNull('paid_through')->where('paid_through', '<', now())->get()
-            ->filter(fn (Line $l) => $l->plan->service_type !== 'postpaid' && $l->carrier->setting('suspend_plan') !== '');
+        $due = Line::with(['carrier', 'plan'])->whereIn('status', ['active', 'hotlined'])->whereNotNull('paid_through')->where('paid_through', '<', now())
+            ->where('managed_by', '!=', 'telgoo5')->whereDoesntHave('customer', fn ($q) => $q->where('managed_by', 'telgoo5'))   // Telgoo5 renews its own
+            ->get()->filter(fn (Line $l) => $l->plan->service_type !== 'postpaid' && $l->carrier->setting('suspend_plan') !== '');
         foreach ($due as $line) {
             try {
                 // The account wallet pays the renewal when it holds the period's price; otherwise non-payment suspension.
@@ -828,6 +834,7 @@ class LineService
     /** Add Wi-Fi Calling, with $address (or the line's E911 address) as the E911 address. */
     public function addWifiCalling(Line $line, string $by, ?Address $address = null): void
     {
+        self::notTelgoo5($line);
         $address ??= $this->lineE911($line);
         if ($address === null) {
             throw new LineProblem('no complete E911 address (street, city, state, ZIP) on the line or the account.');
@@ -849,6 +856,7 @@ class LineService
 
     public function removeWifiCalling(Line $line, string $by): void
     {
+        self::notTelgoo5($line);
         $this->step($line, 'e911', 'Remove Wi-Fi Calling', $by, fn (Supplier $s) => $s->removeWifiCalling((string) $line->msisdn, $line->iccid));
         $line->update(['wifi_calling' => 'off']);
         $this->event($line, 'wifi_calling', 'Wi-Fi Calling off', [], $by);
@@ -857,6 +865,7 @@ class LineService
     /** Reads the line's features at the carrier (line details) and notes whether Wi-Fi Calling is on. */
     public function checkWifiCalling(Line $line, string $by): string
     {
+        self::notTelgoo5($line);
         $r = $this->step($line, 'line_details', 'Line details (features)', $by, fn (Supplier $s) => $s->lineInquiry((string) $line->msisdn));
         $features = array_values(array_filter((array) ($r->data['features'] ?? []), 'is_string'));
         $on = collect($features)->contains(fn ($f) => preg_match('/WFC|WIFI/i', $f) === 1);
@@ -912,5 +921,13 @@ class LineService
     {
         LineEvent::create(['line_id' => $line->id, 'event' => $event, 'summary' => mb_substr($summary, 0, 255),
             'detail' => array_filter($detail, fn ($v) => $v !== null), 'by' => mb_substr($by, 0, 150)]);
+    }
+
+    /** A line still run by Telgoo5 is changed only through Telgoo5 (docs/telgoo5-bridge.md): never directly at the carrier. */
+    private static function notTelgoo5(Line $line): void
+    {
+        if ($line->byTelgoo5()) {
+            throw new LineProblem('This line is still run by Telgoo5: change it through Telgoo5 (or switch it over to the BSS first).');
+        }
     }
 }

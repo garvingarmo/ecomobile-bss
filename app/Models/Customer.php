@@ -11,11 +11,12 @@ class Customer extends Model
     public const TYPES = ['individual' => 'Individual', 'business' => 'Business'];
 
     protected $fillable = ['account_number', 'first_name', 'last_name', 'phone', 'email', 'address1', 'address2', 'city', 'state', 'zip',
-        'pin', 'status', 'created_by', 'type', 'business_name', 'port_out_pin', 'dealer_ref', 'store_ref', 'language', 'autopay'];
+        'pin', 'status', 'created_by', 'type', 'business_name', 'port_out_pin', 'dealer_ref', 'store_ref', 'language', 'autopay',
+        'managed_by', 't5_enrollment_id', 't5_customer_id'];
 
     protected $hidden = ['pin', 'port_out_pin'];
 
-    protected $attributes = ['status' => 'active'];
+    protected $attributes = ['status' => 'active', 'managed_by' => 'bss'];
 
     protected function casts(): array
     {

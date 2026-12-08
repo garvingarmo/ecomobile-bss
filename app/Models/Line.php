@@ -12,11 +12,20 @@ class Line extends Model
     public const STATUSES = ['activating', 'porting', 'pending_payment', 'active', 'hotlined', 'suspended', 'deactivated', 'failed'];
 
     protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid', 'imei',
-        'zip', 'status', 'hotlined', 'wifi_calling', 'e911', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by'];
+        'zip', 'status', 'hotlined', 'wifi_calling', 'e911', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by', 'managed_by', 't5_enrollment_id'];
+
+    protected $attributes = ['managed_by' => 'bss'];
 
     protected function casts(): array
     {
-        return ['hotlined' => 'boolean', 'e911' => 'array', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime'];
+        return ['hotlined' => 'boolean', 'e911' => 'array', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime',
+            't5_checked_at' => 'datetime', 't5_diff' => 'array'];
+    }
+
+    /** Still run by Telgoo5 (docs/telgoo5-bridge.md): the BSS only reads it and passes actions through. */
+    public function byTelgoo5(): bool
+    {
+        return $this->managed_by === 'telgoo5' || $this->customer?->managed_by === 'telgoo5';
     }
 
     public function customer(): BelongsTo

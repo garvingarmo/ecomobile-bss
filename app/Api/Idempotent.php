@@ -33,8 +33,9 @@ final class Idempotent
             DB::table('api_requests')->where('id', $id)->delete();   // nothing stored: the caller may retry
             throw $e;
         }
-        if ($response->getStatusCode() === 422) {
-            DB::table('api_requests')->where('id', $id)->delete();   // refused before anything happened: may be fixed and sent again
+        if (in_array($response->getStatusCode(), [422, 503], true)) {
+            // refused before anything happened (422), or nothing could be done right now (503): may be sent again
+            DB::table('api_requests')->where('id', $id)->delete();
         } else {
             DB::table('api_requests')->where('id', $id)->update(['state' => 'done', 'status_code' => $response->getStatusCode(),
                 'response' => $response->getContent(), 'updated_at' => now()]);

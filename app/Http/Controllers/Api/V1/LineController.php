@@ -7,15 +7,28 @@ use App\Api\Neutral;
 use App\Lines\LineProblem;
 use App\Lines\LineService;
 use App\Models\Line;
+use App\Telgoo5\Bridge;
+use App\Telgoo5\Unavailable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /** A BSS line by its number: look-up, and top-up (renew, change plan, or restore after non-payment). */
 class LineController
 {
-    public function show(string $number): JsonResponse
+    public function show(string $number, Bridge $bridge): JsonResponse
     {
         $line = self::find($number);
+        if ($bridge->routes($line)) {
+            // a customer still run by the earlier system (or not loaded yet): its record is read there (it wins)
+            try {
+                $d = $bridge->lookup($number, $line);
+            } catch (Unavailable) {
+                return self::busy();
+            }
+            if ($d !== null) {
+                return response()->json(['line' => self::bridged($bridge->view($d, $line))]);
+            }
+        }
 
         return $line ? response()->json(['line' => Neutral::line($line)]) : Neutral::error('not_found', 'No BSS line with this number.', [], 404);
     }
@@ -34,6 +47,10 @@ class LineController
         return Idempotent::run($request->attributes->get('channel'), 'top_up', $reference, function () use ($request, $number, $lines, $reference) {
             $channel = $request->attributes->get('channel');
             $line = self::find($number);
+            $bridge = app(Bridge::class);
+            if ($bridge->routes($line)) {
+                return self::bridgedTopUp($request, $bridge, $number, $reference, $line);
+            }
             if ($line === null || ! $line->customer) {
                 return Neutral::error('not_found', 'No BSS line with this number.', [], 404);
             }
@@ -87,11 +104,28 @@ class LineController
     public function esim(Request $request, string $number, \App\Inventory\EsimQr $qr): JsonResponse
     {
         $line = self::find($number);
+        $channel = $request->attributes->get('channel');
+        $reason = trim((string) $request->query('reason', '')) ?: 'eSIM QR for the customer';
+        $bridge = app(Bridge::class);
+        if ($bridge->routes($line)) {
+            try {
+                $d = $bridge->esim($number, $channel->name.' (API)'.($request->filled('user') ? ' user '.mb_substr((string) $request->query('user'), 0, 40) : ''), $reason);
+            } catch (Unavailable) {
+                return self::busy();
+            }
+            if ($d === null) {
+                return Neutral::error('not_found', 'No line with this number.', [], 404);
+            }
+            if ($d['code'] === '') {
+                return Neutral::error('not_found', 'This line has no eSIM QR code.', [], 404);
+            }
+
+            return response()->json(['esim' => ['number' => $d['number'], 'iccid' => $d['iccid'], 'activation_code' => $d['code'],
+                'smdp_address' => $d['smdp'], 'matching_id' => $d['matching_id'], 'qr_svg' => $d['svg']]])->header('Cache-Control', 'no-store, private');
+        }
         if ($line === null) {
             return Neutral::error('not_found', 'No BSS line with this number.', [], 404);
         }
-        $channel = $request->attributes->get('channel');
-        $reason = trim((string) $request->query('reason', '')) ?: 'eSIM QR for the customer';
         try {
             $d = $qr->forLine($line, $channel->name.' (API)'.($request->filled('user') ? ' user '.mb_substr((string) $request->query('user'), 0, 40) : ''), $reason);
         } catch (\InvalidArgumentException $e) {
@@ -106,6 +140,22 @@ class LineController
     public function portFix(Request $request, string $number, LineService $lines): JsonResponse
     {
         $line = self::find($number);
+        $bridge = app(Bridge::class);
+        if ($bridge->routes($line)) {
+            $in = array_map(fn ($v) => mb_substr(trim((string) $v), 0, 60), array_intersect_key((array) $request->all(),
+                array_flip(['account', 'pin', 'first_name', 'last_name', 'address1', 'address2', 'city', 'state', 'zip'])));
+            if (! array_filter($in, fn ($v) => $v !== '')) {
+                return Neutral::error('invalid', 'Send the details to correct.', ['account' => 'Nothing to send.']);
+            }
+            if (($in['zip'] ?? '') !== '' && ! preg_match('/^\d{5}$/', $in['zip'])) {
+                return Neutral::error('invalid', 'ZIP must be 5 digits.', ['zip' => 'Invalid.']);
+            }
+            if (($in['state'] ?? '') !== '' && ! preg_match('/^[A-Za-z]{2}$/', $in['state'])) {
+                return Neutral::error('invalid', 'State must be 2 letters.', ['state' => 'Invalid.']);
+            }
+
+            return self::bridgedPort(fn () => $bridge->portFix($number, $in), $bridge, $number, $line);
+        }
         $port = $line?->portIn;
         if ($port === null || ! $port->open()) {
             return Neutral::error('not_found', 'No open port-in for this number.', [], 404);
@@ -129,6 +179,10 @@ class LineController
     public function portCancel(Request $request, string $number, LineService $lines): JsonResponse
     {
         $line = self::find($number);
+        $bridge = app(Bridge::class);
+        if ($bridge->routes($line)) {
+            return self::bridgedPort(fn () => $bridge->portCancel($number), $bridge, $number, $line);
+        }
         $port = $line?->portIn;
         if ($port === null || ! $port->open()) {
             return Neutral::error('not_found', 'No open port-in for this number.', [], 404);
@@ -141,6 +195,67 @@ class LineController
         }
 
         return response()->json(['ok' => true, 'message' => 'Port-in cancelled. The number stays with the old carrier.', 'line' => Neutral::line($line->fresh())]);
+    }
+
+    /** A line from the earlier system in the API's words (no internal names). */
+    private static function bridged(array $view): array
+    {
+        $view['plan_name'] = Neutral::text($view['plan_name']);
+
+        return $view;
+    }
+
+    private static function busy(): JsonResponse
+    {
+        return Neutral::error('unavailable', 'The line could not be reached right now. Nothing was changed; please try again in a minute.', [], 503);
+    }
+
+    /** Top-up of a line still run by the earlier system: money passed through to the line (renewals of a family member: to its main line). */
+    private static function bridgedTopUp(Request $request, Bridge $bridge, string $number, string $reference, ?Line $line): JsonResponse
+    {
+        $amount = $request->input('amount_cents');
+        if ($amount === null || ! is_numeric($amount) || (int) $amount < 1 || (int) $amount > 500000) {
+            return Neutral::error('invalid', $request->filled('plan') && $amount === null
+                ? 'For this line send amount_cents (plan changes are not available here yet).' : 'amount_cents: a whole number of cents, 1 to 500000.',
+                ['amount_cents' => 'Required.']);
+        }
+        $by = $request->attributes->get('channel')->name.' (API)';
+        try {
+            $r = $bridge->topUp($number, (int) $amount, $request->attributes->get('channel')->code.':'.$reference, $by, $line);
+        } catch (Unavailable) {
+            return self::busy();
+        }
+        if (! $r['ok']) {
+            $status = ['not_found' => 404, 'invalid' => 422][$r['code']] ?? 502;
+            if ($status !== 502) {
+                return Neutral::error($r['code'], $r['message'], $status === 422 ? ['number' => 'Not topped up.'] : [], $status);
+            }
+
+            return response()->json(['ok' => false, 'applied' => false, 'unknown' => ! empty($r['unknown']), 'message' => Neutral::text($r['message'])], 502);
+        }
+        $view = self::bridged($bridge->view($r['info'], $line));
+
+        return response()->json(['ok' => true, 'applied' => true, 'message' => Neutral::text($r['message']), 'wallet_cents' => $view['balance_cents'], 'line' => $view]);
+    }
+
+    private static function bridgedPort(callable $fn, Bridge $bridge, string $number, ?Line $line): JsonResponse
+    {
+        try {
+            $r = $fn();
+        } catch (Unavailable) {
+            return self::busy();
+        }
+        if (! $r['ok']) {
+            return $r['code'] === 'not_found' ? Neutral::error('not_found', 'No open port-in for this number.', [], 404)
+                : Neutral::error($r['code'], $r['message'], [], 502);
+        }
+        try {
+            $d = $bridge->info(['mdn' => Bridge::ten($number)]);
+        } catch (Unavailable) {
+            $d = null;
+        }
+
+        return response()->json(['ok' => true, 'message' => Neutral::text($r['message']), 'line' => $d ? self::bridged($bridge->view($d, $line)) : null]);
     }
 
     public static function find(string $number): ?Line

@@ -1,0 +1,266 @@
+<?php
+
+namespace Tests\Feature\Telgoo5;
+
+use App\Channels\Signature;
+use App\Integrations\IntegrationTester;
+use App\Lines\LineProblem;
+use App\Lines\LineService;
+use App\Models\Carrier;
+use App\Models\Channel;
+use App\Models\Customer;
+use App\Models\Line;
+use App\Models\Plan;
+use App\Models\SensitiveAccess;
+use App\Models\SupplierCall;
+use App\Telgoo5\Client;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Staff\StaffTestCase;
+
+/** The Telgoo5 bridge (docs/telgoo5-bridge.md) against a fake Telgoo5 that answers like the real one. */
+class Telgoo5BridgeTest extends StaffTestCase
+{
+    private const SECRET = 'test-secret-not-real';
+
+    private int $tick = 0;
+
+    /** Telgoo5's customers by MDN (customer_info rows). */
+    private array $t5 = [];
+
+    private int $tokens = 0;
+
+    /** No answer to these actions. */
+    private array $silent = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Channel::create(['code' => 'portal', 'name' => 'Dealer portal', 'key_id' => 'bss_test', 'secret' => self::SECRET, 'active' => true]);
+        config(['services.telgoo5' => ['enabled' => true, 'base_url' => 'https://t5.test:8080', 'vendor_id' => 'V1', 'username' => 'api-user',
+            'password' => 'not-a-real-password', 'pin' => '0000', 'agent_id' => 'ecoapi', 'token_id' => '77', 'timeout' => 50]]);
+        $this->t5 = [
+            '3055550101' => ['enrollment_id' => 'A1001', 'customer_id' => '5001', 'mdn' => '3055550101', 'status' => 'Active', 'carrier' => 'TMB',
+                'first_name' => 'MARIA', 'last_name' => 'LOPEZ', 'plan_name' => 'EcoMobile 5GB', 'plan_expiry_date' => '2026-12-20', 'approved_date' => '2026-01-05',
+                'wallet_balance' => '3.50', 'bill_to_customer' => '25.00', 'sim' => '8901260000000001001', 'esn_number' => '356000000000101',
+                'child_info' => ['A1002' => ['mdn' => '3055550102', 'status' => 'Active']]],
+            '3055550102' => ['enrollment_id' => 'A1002', 'mdn' => '3055550102', 'status' => 'Active', 'carrier' => 'TMB', 'plan_name' => 'EcoMobile 5GB',
+                'plan_expiry_date' => '2026-12-20', 'sim' => '8901260000000001002', 'parent_info' => ['telephone_number' => '3055550101']],
+            '3055550103' => ['enrollment_id' => 'A1003', 'mdn' => '3055550103', 'status' => 'Dispatched', 'carrier' => 'TMB', 'plan_name' => 'EcoMobile 5GB',
+                'sim' => '', 'e_sim_details' => ['A1003' => ['ICCID' => '89012600000000010030', 'qr_code' => 'LPA:1$smdp.example.test$ABC-123-XYZ', 'is_esim' => '1']]],
+            '3055550104' => ['enrollment_id' => 'A1004', 'mdn' => '3055550104', 'status' => 'Inactive', 'carrier' => 'TMB', 'is_disconnected' => 'Y',
+                'disconnection_date' => '2026-11-01'],
+        ];
+        Http::fake(fn (HttpRequest $r) => $this->answer($r));
+    }
+
+    private function answer(HttpRequest $r)
+    {
+        $path = parse_url($r->url(), PHP_URL_PATH);
+        if ($path === '/authenticate') {
+            return Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T'.(++$this->tokens)]);
+        }
+        $p = $r->data();
+        $action = $p['action'] ?? '';
+        if (in_array($action, $this->silent, true)) {
+            throw new \Illuminate\Http\Client\ConnectionException('timed out');
+        }
+        $next = 'T'.(++$this->tokens);
+        $ok = fn (array $data) => Http::response(['msg_code' => 'RESTAPI000', 'msg' => 'Success', 'token' => $next, 'data' => $data]);
+        $no = fn (string $why) => Http::response(['msg_code' => 'RESTAPI110', 'msg' => 'Error occurred', 'errors' => [$why]]);
+        if ($action === 'customer_info') {
+            $row = $p['mdn'] !== '' ? ($this->t5[$p['mdn']] ?? null)
+                : collect($this->t5)->first(fn ($c) => $c['enrollment_id'] === $p['enrollment_id']);
+
+            // the BIG ICCID comes as a JSON number, as Telgoo5 sends it
+            return $row ? Http::response(str_replace('"89012600000000010030"', '89012600000000010030', json_encode(['msg_code' => 'RESTAPI000', 'token' => $next, 'data' => [$row]])))
+                : $no('No Record Found');
+        }
+        if ($action === 'add_wallet') {
+            return $ok(['wallet_balance' => $p['amount']]);
+        }
+        if (in_array($action, ['cancel_port', 'update_portin'], true)) {
+            return $ok(['STATUSCODE' => '00', 'DESCRIPTION' => 'SUCCESS']);
+        }
+
+        return $no('Unknown action '.$action);
+    }
+
+    private function api(string $method, string $path, array $body = []): TestResponse
+    {
+        $raw = $body ? json_encode($body) : '';
+        $ts = (string) (time() + $this->tick++);
+        $server = $this->transformHeadersToServerVars(['X-Key-Id' => 'bss_test', 'X-Timestamp' => $ts,
+            'X-Signature' => Signature::make(self::SECRET, $ts, $method, $path, $raw), 'Accept' => 'application/json', 'Content-Type' => 'application/json']);
+
+        return $this->call($method, $path, [], [], [], $server, $raw);
+    }
+
+    /** @return list<array> the requests sent for an action */
+    private function sent(string $action): array
+    {
+        return Http::recorded()->map(fn ($x) => $x[0])->filter(fn (HttpRequest $r) => ($r->data()['action'] ?? null) === $action)->map(fn ($r) => $r->data())->values()->all();
+    }
+
+    private function bssLine(array $over = []): Line
+    {
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $c = Customer::create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'pin' => '4821', 'created_by' => 'test', 'managed_by' => 'telgoo5', 't5_enrollment_id' => 'A1001']);
+
+        return Line::create($over + ['customer_id' => $c->id, 'carrier_id' => Carrier::where('code', 'pwg')->sole()->id, 'plan_id' => Plan::first()->id,
+            'msisdn' => '3055550101', 'iccid' => '8901260000000001001', 'zip' => '33101', 'status' => 'active', 'paid_through' => now()->addDays(5),
+            'created_by' => 'migration', 'managed_by' => 'telgoo5']);
+    }
+
+    public function test_calls_go_one_by_one_on_single_use_tokens_and_every_request_carries_the_api_user(): void
+    {
+        $t5 = app(Client::class);
+        $this->assertTrue($t5->call('/customer', ['action' => 'customer_info', 'mdn' => '3055550101', 'enrollment_id' => ''])->ok());
+        $this->assertTrue($t5->call('/customer', ['action' => 'customer_info', 'mdn' => '3055550102', 'enrollment_id' => ''])->ok());
+
+        $all = Http::recorded()->map(fn ($x) => $x[0]);
+        $this->assertCount(1, $all->filter(fn ($r) => str_ends_with($r->url(), '/authenticate')));   // the second call used the token from the first answer
+        $calls = $all->reject(fn ($r) => str_ends_with($r->url(), '/authenticate'))->values();
+        $this->assertSame(['T1', 'T2'], $calls->map(fn ($r) => $r->header('token')[0])->all());
+        $this->assertSame(['ecoapi', '77', 'API'], [$calls[0]['agent_id'], $calls[0]['token_id'], $calls[0]['source']]);
+
+        // kept in the call log, names masked, the token never stored
+        $log = SupplierCall::where('supplier', 'telgoo5')->first();
+        $this->assertSame('customer_info', $log->operation);
+        $this->assertSame('***', $log->response['data'][0]['first_name']);
+        $this->assertArrayNotHasKey('token', $log->response_full);
+    }
+
+    public function test_the_api_answers_for_a_telgoo5_customer_not_in_the_bss_yet_without_naming_telgoo5(): void
+    {
+        $r = $this->api('GET', '/api/v1/lines/3055550101')->assertOk()
+            ->assertJsonPath('line.number', '3055550101')->assertJsonPath('line.status', 'active')->assertJsonPath('line.network', 'T-Mobile')
+            ->assertJsonPath('line.paid_through', '2026-12-20')->assertJsonPath('line.balance_cents', 350)->assertJsonPath('line.renewal_cents', 2500)
+            ->assertJsonPath('line.family.is_main', true)->assertJsonPath('line.family.members', ['3055550102']);
+        $this->assertStringNotContainsStringIgnoringCase('telgoo', $r->getContent());
+        $this->assertStringNotContainsStringIgnoringCase('vcare', $r->getContent());
+
+        $this->api('GET', '/api/v1/lines/3055550103')->assertOk()->assertJsonPath('line.status', 'pending_payment')
+            ->assertJsonPath('line.iccid', '89012600000000010030');   // the 20-digit ICCID kept whole
+        $this->api('GET', '/api/v1/lines/3055550104')->assertOk()->assertJsonPath('line.status', 'deactivated');
+        $this->api('GET', '/api/v1/lines/3055559999')->assertNotFound();
+    }
+
+    public function test_with_the_bridge_off_only_bss_lines_are_answered_and_telgoo5_is_never_called(): void
+    {
+        config(['services.telgoo5.enabled' => false]);
+        $this->api('GET', '/api/v1/lines/3055550101')->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    public function test_a_renewal_of_a_family_member_goes_to_the_main_line_and_a_retry_does_not_charge_twice(): void
+    {
+        $this->api('POST', '/api/v1/lines/3055550102/top-up', ['reference' => 'TU-1', 'amount_cents' => 2500])->assertOk()
+            ->assertJsonPath('ok', true)->assertJsonPath('applied', true)->assertJsonPath('line.number', '3055550102');
+        $w = $this->sent('add_wallet');
+        $this->assertCount(1, $w);
+        $this->assertSame(['A1001', '25.00', 'CASH'], [$w[0]['enrollment_id'], $w[0]['amount'], $w[0]['payment_method']]);
+        $this->assertMatchesRegularExpression('/^[A-Z0-9]+$/', $w[0]['external_transaction_id']);
+
+        $this->api('POST', '/api/v1/lines/3055550102/top-up', ['reference' => 'TU-1', 'amount_cents' => 2500])->assertOk()->assertHeader('X-Replayed', '1');
+        $this->assertCount(1, $this->sent('add_wallet'));
+    }
+
+    public function test_the_first_top_up_goes_to_the_line_itself_and_a_line_that_ended_is_refused(): void
+    {
+        $this->api('POST', '/api/v1/lines/3055550103/top-up', ['reference' => 'TU-2', 'amount_cents' => 2000])->assertOk();
+        $this->assertSame('A1003', $this->sent('add_wallet')[0]['enrollment_id']);
+
+        $this->api('POST', '/api/v1/lines/3055550104/top-up', ['reference' => 'TU-3', 'amount_cents' => 2000])->assertStatus(422)
+            ->assertJsonPath('error.code', 'invalid');
+        $this->assertCount(1, $this->sent('add_wallet'));   // nothing sent for the ended line
+
+        $this->api('POST', '/api/v1/lines/3055550101/top-up', ['reference' => 'TU-4', 'plan' => 'ECO-1GB'])->assertStatus(422);   // amount needed here
+    }
+
+    public function test_no_answer_to_the_top_up_is_reported_as_unknown_and_never_resent_blindly(): void
+    {
+        $this->silent = ['add_wallet'];
+        $this->api('POST', '/api/v1/lines/3055550101/top-up', ['reference' => 'TU-5', 'amount_cents' => 2500])->assertStatus(502)
+            ->assertJsonPath('ok', false)->assertJsonPath('unknown', true);
+        $this->silent = [];
+        $this->api('POST', '/api/v1/lines/3055550101/top-up', ['reference' => 'TU-5', 'amount_cents' => 2500])->assertStatus(502)->assertHeader('X-Replayed', '1');
+        $this->assertSame(1, SupplierCall::where('operation', 'add_wallet')->count());
+        $this->assertSame('unknown', SupplierCall::where('operation', 'add_wallet')->sole()->outcome);
+    }
+
+    public function test_when_telgoo5_does_not_answer_nothing_is_done_and_the_same_reference_may_be_sent_again(): void
+    {
+        $this->silent = ['customer_info'];
+        $this->api('POST', '/api/v1/lines/3055550101/top-up', ['reference' => 'TU-6', 'amount_cents' => 2500])->assertStatus(503)
+            ->assertJsonPath('error.code', 'unavailable');
+        $this->silent = [];
+        $this->api('POST', '/api/v1/lines/3055550101/top-up', ['reference' => 'TU-6', 'amount_cents' => 2500])->assertOk();
+        $this->assertCount(1, $this->sent('add_wallet'));
+    }
+
+    public function test_the_esim_code_comes_from_telgoo5_and_every_look_is_logged(): void
+    {
+        $this->api('GET', '/api/v1/lines/3055550103/esim?reason=customer+installing+now')->assertOk()
+            ->assertJsonPath('esim.activation_code', 'LPA:1$smdp.example.test$ABC-123-XYZ')->assertJsonPath('esim.smdp_address', 'smdp.example.test')
+            ->assertJsonPath('esim.iccid', '89012600000000010030');
+        $this->assertSame(['esim_qr', 'telgoo5'], [SensitiveAccess::sole()->what, SensitiveAccess::sole()->source]);
+        $this->api('GET', '/api/v1/lines/3055550101/esim')->assertNotFound();   // a physical SIM
+    }
+
+    public function test_a_port_in_is_fixed_or_cancelled_through_telgoo5(): void
+    {
+        $this->api('POST', '/api/v1/lines/3055550103/port/fix', ['account' => '123456789', 'pin' => '1234'])->assertOk()->assertJsonPath('ok', true);
+        $u = $this->sent('update_portin')[0];
+        $this->assertSame(['A1003', 'port', '123456789', '1234', '3055550103'], [$u['enroll_id'], $u['request_name'], $u['port_account_number'], $u['port_account_password'], $u['mdn']]);
+        $this->assertArrayNotHasKey('port_first_name', $u);   // only what was given
+        $log = SupplierCall::where('operation', 'update_portin')->sole();
+        $this->assertSame('***', $log->request['port_account_password']);
+
+        $this->api('POST', '/api/v1/lines/3055550103/port/cancel', ['reason' => 'customer changed their mind'])->assertOk();
+        $this->assertSame('cancel_port', $this->sent('cancel_port')[0]['action']);
+    }
+
+    public function test_telgoo5_wins_differences_are_shown_and_staff_take_its_values(): void
+    {
+        $line = $this->bssLine(['status' => 'suspended', 'iccid' => '8901260000000009999']);
+        $this->api('GET', '/api/v1/lines/3055550101')->assertOk()->assertJsonPath('line.status', 'active')->assertJsonPath('line.account', $line->customer->account_number);
+        $line->refresh();
+        $this->assertSame(['suspended', 'active'], $line->t5_diff['status']);
+        $this->assertSame('8901260000000001001', $line->t5_diff['iccid'][1]);
+        $this->assertSame('A1001', $line->t5_enrollment_id);
+
+        $this->staff('admin');
+        $this->get(route('staff.customers.show', $line->customer))->assertOk()->assertSee('out of step with Telgoo5')->assertSee('Take Telgoo5');
+        $this->post(route('staff.lines.telgoo5.take', $line))->assertRedirect();
+        $line->refresh();
+        $this->assertSame(['active', '8901260000000001001', '2026-12-20', null], [$line->status, $line->iccid, $line->paid_through->toDateString(), $line->t5_diff]);
+        $this->assertSame('synced', $line->events()->first()->event);
+        $this->assertCount(0, $this->sent('add_wallet'));   // Telgoo5 itself is never changed by a sync
+    }
+
+    public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void
+    {
+        $line = $this->bssLine(['paid_through' => now()->subDay()]);
+        $line->carrier->update(['settings' => ['suspend_plan' => '888'] + ($line->carrier->settings ?? [])]);
+        app(LineService::class)->suspendExpired();
+        $this->assertSame('active', $line->fresh()->status);
+
+        $this->expectException(LineProblem::class);
+        app(LineService::class)->topUpFromWallet($line, $line->plan, 'test');
+    }
+
+    public function test_the_integration_test_logs_in_only(): void
+    {
+        $t = (new IntegrationTester)->run('telgoo5');
+        $this->assertSame(['ok', 'Log-in accepted'], [$t['tone'], $t['title']]);
+        $this->assertSame(['/authenticate'], Http::recorded()->map(fn ($x) => parse_url($x[0]->url(), PHP_URL_PATH))->all());
+
+        config(['services.telgoo5.password' => '']);
+        $this->assertSame('bad', (new IntegrationTester)->run('telgoo5')['tone']);
+    }
+}

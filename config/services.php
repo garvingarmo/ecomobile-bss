@@ -56,4 +56,19 @@ return [
         'secret_key' => env('TURNSTILE_SECRET_KEY'),
     ],
 
+    // Telgoo5 bridge (owner, Dec 8 2026; docs/telgoo5-bridge.md): customers still run by Telgoo5 are looked up and topped up
+    // through Telgoo5's REST API, the same calls the dealer portal makes. Keys in Settings > Integrations > Telgoo5
+    // (encrypted) or .env. Off until the keys are in and the owner turns it on. Staff-only: never named to dealers.
+    'telgoo5' => [
+        'enabled' => (bool) env('TELGOO5_ENABLED', false),
+        'base_url' => env('TELGOO5_BASE_URL', 'https://www.vcareapi.com:8080'),
+        'vendor_id' => env('TELGOO5_VENDOR_ID'),
+        'username' => env('TELGOO5_USERNAME'),
+        'password' => env('TELGOO5_PASSWORD'),
+        'pin' => env('TELGOO5_PIN'),
+        'agent_id' => env('TELGOO5_AGENT_ID'),
+        'token_id' => env('TELGOO5_TOKEN_ID'),
+        'timeout' => (int) env('TELGOO5_TIMEOUT', 50),
+    ],
+
 ];

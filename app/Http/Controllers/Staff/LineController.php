@@ -49,6 +49,9 @@ class LineController
         $plan = Plan::findOrFail($data['plan']);
 
         return $this->run(function () use ($line, $plan, $lines, $request) {
+            if ($line->byTelgoo5()) {   // before any money is taken into the BSS wallet
+                throw new \App\Lines\LineProblem('This line is still run by Telgoo5: top it up through Telgoo5 (or switch it over to the BSS first).');
+            }
             $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
             $method = in_array($request->input('method'), ['cash', 'card', 'other'], true) ? $request->input('method') : 'other';
             if ($line->customer->wallet_cents < $price['total']) {   // take only what the wallet is short of

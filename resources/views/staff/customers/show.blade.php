@@ -41,7 +41,7 @@
                 @foreach ($customer->lines as $l)
                     <tr>
                         <td><a href="{{ route('staff.lines.show', $l) }}"><b>{{ $l->number() }}</b></a><span class="sub code">{{ $l->iccid }}</span></td>
-                        <td><x-status :value="$l->status" /></td>
+                        <td><x-status :value="$l->status" />@if ($l->byTelgoo5())<span class="sub">Run by Telgoo5</span>@endif</td>
                         <td>{{ $l->plan->name }}</td>
                         <td class="code">{{ $l->carrierPlan?->code ?? '–' }}</td>
                         <td>{{ $l->paid_through ? Fmt::dateTime($l->paid_through) : '–' }}</td>
@@ -50,6 +50,29 @@
                 @endforeach
                 </tbody>
             </table></div>
+        @endif
+        @php($t5Lines = $customer->lines->filter(fn ($l) => $l->byTelgoo5()))
+        @if ($t5Lines->isNotEmpty())
+            <div style="padding:12px 16px;border-top:1px solid var(--line)">
+                @if ($t5Down)<p class="err">Telgoo5 did not answer, so the lines could not be compared: {{ $t5Down }}</p>@endif
+                @foreach ($t5Lines as $l)
+                    <div class="inline-form" style="flex-wrap:wrap;gap:8px;margin:6px 0">
+                        <span><b>{{ $l->number() }}</b>:
+                            @if ($l->t5_diff)
+                                <span class="err" style="display:inline">out of step with Telgoo5 ({{ \App\Http\Controllers\Staff\Telgoo5Controller::describe($l->t5_diff) }})</span>
+                            @elseif ($l->t5_checked_at)
+                                matches Telgoo5 ({{ Fmt::dateTime($l->t5_checked_at) }})
+                            @else
+                                not compared with Telgoo5 yet
+                            @endif
+                        </span>
+                        <form method="post" action="{{ route('staff.lines.telgoo5.check', $l) }}">@csrf<button class="btn ghost" type="submit">Check with Telgoo5</button></form>
+                        @if ($l->t5_diff && $admin)
+                            <form method="post" action="{{ route('staff.lines.telgoo5.take', $l) }}" data-confirm="Put Telgoo5's values on this BSS line? Telgoo5 is not changed.">@csrf<button class="btn" type="submit">Take Telgoo5's values</button></form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
         @endif
     </x-section>
 

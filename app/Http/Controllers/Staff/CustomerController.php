@@ -97,9 +97,23 @@ class CustomerController
         return redirect()->route('staff.lines.show', $line)->with('warn', ($line->attention ?? 'The line is not active yet.').' The account stays pending until it is.');
     }
 
-    public function show(Customer $customer): View
+    public function show(Customer $customer, \App\Telgoo5\Bridge $bridge): View
     {
-        return view('staff.customers.show', ['customer' => $customer->load(['lines.plan', 'lines.carrierPlan', 'contacts', 'addresses']),
+        $customer->load(['lines.plan', 'lines.carrierPlan', 'contacts', 'addresses']);
+        // Telgoo5-run lines are compared with Telgoo5 on opening (at most every 10 minutes, a few lines): differences are shown to take
+        $t5Down = null;
+        if ($bridge->on()) {
+            foreach ($customer->lines->filter(fn ($l) => $l->byTelgoo5() && $l->msisdn && (! $l->t5_checked_at || $l->t5_checked_at->lt(now()->subMinutes(10))))->take(5) as $l) {
+                try {
+                    $bridge->lookup((string) $l->msisdn, $l);
+                } catch (\App\Telgoo5\Unavailable $e) {
+                    $t5Down = $e->getMessage();
+                    break;
+                }
+            }
+        }
+
+        return view('staff.customers.show', ['customer' => $customer, 't5Down' => $t5Down,
             'entries' => $customer->walletEntries()->with('line')->limit(25)->get()]);
     }
 

@@ -76,6 +76,19 @@ final class Integrations
                 'plain' => ['driver' => $driver('telispire', 'TELISPIRE'),
                     'base_url' => ['suppliers.telispire.base_url', 'API address', 'url', 'SUPPLIER_TELISPIRE_BASE_URL', null, null]] + $timeouts('telispire', 'TELISPIRE'),
             ],
+            'telgoo5' => [
+                'name' => 'Telgoo5', 'kind' => 'Current activation system',
+                'used_for' => 'The bridge (docs/telgoo5-bridge.md): customers still run by Telgoo5 are looked up, topped up and their port-ins fixed or cancelled through it, with the same calls the dealer portal makes. One call at a time. Staff-only: never named to dealers.',
+                'secrets' => ['TELGOO5_VENDOR_ID' => ['services.telgoo5.vendor_id', 'Vendor ID'], 'TELGOO5_USERNAME' => ['services.telgoo5.username', 'Username'],
+                    'TELGOO5_PASSWORD' => ['services.telgoo5.password', 'Password'], 'TELGOO5_PIN' => ['services.telgoo5.pin', 'PIN']],
+                'plain' => [
+                    'enabled' => ['services.telgoo5.enabled', 'Bridge', 'bool', 'TELGOO5_ENABLED', null, 'On: the BSS API answers for Telgoo5 customers through Telgoo5. Off: only BSS lines are answered.'],
+                    'base_url' => ['services.telgoo5.base_url', 'API address', 'url', 'TELGOO5_BASE_URL', null, null],
+                    'agent_id' => ['services.telgoo5.agent_id', 'Agent ID (API user login)', 'text', 'TELGOO5_AGENT_ID', null, 'The Telgoo5 API user, as in the dealer portal.'],
+                    'token_id' => ['services.telgoo5.token_id', 'API user ID (token_id)', 'text', 'TELGOO5_TOKEN_ID', null, 'The user ID sent as token_id with every call (the dealer portal sends its own user\'s ID).'],
+                    'timeout' => ['services.telgoo5.timeout', 'Timeout (seconds)', 'int', 'TELGOO5_TIMEOUT', null, 'Calls that reach the carrier can take up to 50 seconds.'],
+                ],
+            ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',
                 'used_for' => 'AT&T lines, reached through the current activation system today. No direct connection from the BSS yet.',

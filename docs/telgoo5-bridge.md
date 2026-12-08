@@ -49,5 +49,35 @@ This avoids building two paths in every front end.
 4. Routing by "managed by" in every BSS action and in the API; out-of-sync prompt; nightly comparison.
 5. Switch-over (per customer, batch, undo).
 
+### Built (Dec 8 2026)
+
+- **Telgoo5 connection** (`App\Telgoo5\Client`): Settings > Integrations > Telgoo5 (Vendor ID, Username, Password, PIN
+  encrypted; Agent ID, API user ID = token_id, address, timeout; Bridge on / off; Test = log-in only). The portal's
+  request format: agent_id, token_id, source API on every call; single-use tokens (the next one from each answer, kept
+  10 s); **one call at a time** (a lock; the next call goes as soon as the previous one answered); 20-digit ICCIDs kept as
+  text; every call in supplier_calls (supplier telgoo5), names, addresses, PINs and passwords masked, token never kept.
+- **Managed by**: `customers.managed_by` / `lines.managed_by` (`bss` or `telgoo5`), `t5_enrollment_id`, `t5_customer_id`.
+  The upload (step 1-2) sets them. A Telgoo5 line is never renewed or suspended by the BSS's expiry job, and the BSS's own
+  carrier actions (top-up, suspend, Wi-Fi Calling) refuse it: changes go through Telgoo5.
+- **BSS API through Telgoo5** (`App\Telgoo5\Bridge`, docs/api-v1.md "Customers still on the earlier system"), for a
+  Telgoo5-run line or a number not in the BSS yet, when the bridge is on:
+  line lookup (customer_info with the family), top-up (add_wallet CASH; Dispatched / Active / Suspend only; first top-up
+  to the line itself, a family member's renewal to the main line; Telgoo5's transaction ID made from the caller's
+  reference, so a retry never charges twice), eSIM QR (e_sim_details, every look logged), port-in fix (update_portin)
+  and cancel (cancel_port). No internal names in the answers.
+- **Telgoo5 wins**: each lookup compares status, paid through, SIM and IMEI with the BSS line and keeps the differences
+  (`lines.t5_diff`); the customer page compares on opening (at most every 10 minutes), shows "out of step with Telgoo5",
+  and an admin takes Telgoo5's values with one click (line event `synced`). Telgoo5 is never changed by a sync.
+- Tests: tests/Feature/Telgoo5/Telgoo5BridgeTest.php (a fake Telgoo5 with single-use tokens, families, statuses).
+
+### Next
+
+- New activations through Telgoo5 from the BSS API (check_service_availability → create_prepaid_postpaid_customer_v2 →
+  add_wallet → assign_esim → Wi-Fi Calling OFF then ON → customer_info until the number shows), copied from the portal's
+  OrderService with its quirks; SIM / device / port checks through Telgoo5 with it. Until then the portal activates
+  through Telgoo5 itself.
+- Plan change and reconnect of a lapsed line through Telgoo5 (change_plan, change_account_status); Wi-Fi Calling.
+- Nightly comparison report.
+
 Waiting for: Telgoo5's export files (customers / enrollments, lines, wallet balance and history, payments and
 transactions, autopay, port-ins, notes, SIM / eSIM inventory).

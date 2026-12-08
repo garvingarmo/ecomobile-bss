@@ -23,7 +23,7 @@ final class IntegrationTester
 
     public static function testable(string $key): bool
     {
-        return in_array($key, ['pwg', '321', 'apex', 'telispire', 'usps', 'turnstile', 'google_maps'], true);
+        return in_array($key, ['pwg', '321', 'apex', 'telispire', 'telgoo5', 'usps', 'turnstile', 'google_maps'], true);
     }
 
     /** @return array{tone: string, title: string, detail: string} */
@@ -34,6 +34,7 @@ final class IntegrationTester
                 'pwg', '321' => $this->carrier($key),
                 'apex' => $this->apex(),
                 'telispire' => $this->telispire(),
+                'telgoo5' => $this->telgoo5(),
                 'usps' => \App\Addresses\Usps::test(),
                 'turnstile' => $this->turnstile(),
                 default => ['tone' => 'neutral', 'title' => 'No test', 'detail' => 'This integration has no test.'],
@@ -132,6 +133,15 @@ final class IntegrationTester
 
         return ['tone' => $v['ok'] ? 'ok' : 'bad', 'title' => $v['title'],
             'detail' => $v['detail'].($v['ok'] && config('suppliers.telispire.driver') !== 'live' ? ' Line requests are not built yet.' : '')];
+    }
+
+    /** Telgoo5: the log-in (authenticate) only; nothing is changed. */
+    private function telgoo5(): array
+    {
+        $t = app(\App\Telgoo5\Client::class)->test();
+
+        return ['tone' => $t['ok'] ? 'ok' : 'bad', 'title' => $t['ok'] ? 'Log-in accepted' : 'Log-in failed',
+            'detail' => $t['message'].($t['ok'] && ! config('services.telgoo5.enabled') ? ' The bridge is off: turn it on below when ready.' : '')];
     }
 
     /** Turnstile: send a dummy answer with the secret; Cloudflare says whether the secret is valid. */

@@ -18,7 +18,8 @@ address the key is refused (401). See
 
 `{"error": {"code": "...", "message": "...", "fields": {"lines.0.iccid": "..."}}}`. Codes: `invalid` (422, fix and
 send again), `refused` (422 for an order: nothing was activated or charged; 502 for a top-up the network refused),
-`not_found` (404), `in_progress` (409: the same reference is still running; ask again), `unauthorized` (401).
+`not_found` (404), `in_progress` (409: the same reference is still running; ask again), `unauthorized` (401),
+`unavailable` (503: the line could not be reached; nothing was done; the same reference may be sent again).
 
 ## Checks (read-only)
 
@@ -95,6 +96,22 @@ is set on the BSS plan (Plans → plan → Dealer portal plan ID; `GET /plans` s
 Orders: `customer.email` and `customer.phone` are optional. `dealer` and `store` are kept on a new account (commissions).
 Paid orders credit each line's payment to the account wallet and take its first period when the plan starts; a line
 that does not activate takes nothing.
+
+### Customers still on the earlier system (bridge, Dec 8 2026)
+
+Until every customer is moved, the BSS answers for customers that the earlier activation system still runs (and for
+numbers not loaded into the BSS yet) by asking that system: the same endpoints, the same fields, no new names.
+
+- `GET /lines/{number}`: the line fields above, plus `balance_cents` (money on the line), `renewal_cents` (the plan's
+  price) and `family` (`{main, is_main, members?}` or null). `status` can also be `unknown`. `plan` is null when the
+  line is not in the BSS yet; `plan_name` is always given.
+- `POST /lines/{number}/top-up`: send `amount_cents` (a plan change is not available for these lines yet). A line
+  waiting for its first top-up takes it itself; a family member's renewal goes to the family's main line (the answer
+  says so). Only a line waiting for its first top-up, active or suspended can be topped up; a line whose service ended is
+  refused (422). `wallet_cents` is the line's balance. 502 with `"unknown": true` = no clear answer: look the line up
+  before sending money again under a new reference.
+- `GET /lines/{number}/esim`, `POST /lines/{number}/port/fix`, `POST /lines/{number}/port/cancel`: as above.
+- Orders, checks and accounts: BSS only for now (new activations through the earlier system come next).
 
 ## Not yet
 
