@@ -125,6 +125,13 @@ The portal stops calling Telgoo5 and carriers; it calls the BSS API (one signed 
   COMMENT2). Reference transactions work for 12 months after the original one by default (PayPal can extend it); each
   new charge gives a new PNREF to use next time. Payflow API credentials (PARTNER, VENDOR, USER, PWD) go in
   Settings → Integrations, never in chat.
+- Telgoo5 **Autopay Report** (Dec 8 2026, never committed): 426 rows, Telgoo5 customer ID, masked card (last 4 only),
+  MDN, address, autopay setup date, plan expiry, created by / source, account status. **No Payflow token (PNREF).**
+  Account status: 25 Active, 1 Suspend, 398 Inactive (old accounts still marked autopay). Of the 25 Active, **19 match a
+  live PWG line by MDN**; 6 are not in the PWG snapshot (to check: AT&T / BlueConnects, or moved numbers). The Telgoo5
+  customer ID (3–5 digits) is **not** PWG's customer account (7–9 digits): match by MDN. One row is malformed (shifted
+  columns). So autopay concerns about **20–25 live customers**: their PNREF comes from Payflow Manager's transaction
+  report (last approved charge per card), or they re-enter the card once.
 
 ## Owner decisions needed
 
