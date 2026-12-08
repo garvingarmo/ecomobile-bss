@@ -22,7 +22,7 @@ notice hangs on. Status: design agreed; build in three steps (below).
 
 | Part | Holds |
 |---|---|
-| Account (today's `customers`) | account number (EM…), status (pending, active, suspended, closed), type (individual, business; business name), account PIN and port-out PIN (encrypted), selling dealer and store (for commissions), language, autopay on/off and payment method, wallet balance |
+| Account (today's `customers`) | account number (EM…), status (pending, active, suspended, closed), type (individual, business; business name), account PIN and port-out PIN (encrypted), selling dealer and store (for commissions), language, autopay on/off and the card it uses (how autopay charges is the company-wide setting, not per account), wallet balance |
 | Contacts | account holder and authorized users: name, phone, email, role, notice preferences (SMS / email opt-in) |
 | Addresses | service (default 911 address), billing (cards), shipping (SIMs); each in USPS form |
 | Lines | belong to one account, any carrier; own plan, number, SIM, status, renewal date (paid through) |
@@ -42,7 +42,8 @@ account wallet as a credit. Partial or extra amounts simply stay as balance.
 2. The wallet holds enough → debit the wallet, renew at the carrier (PWG Purchase), new paid-through date.
 3. Not enough and autopay is off → the line (or the whole family) is suspended for non-payment (decision 33 flow:
    suspend plan, hotline; customer keeps the plan; a payment brings it back).
-4. Autopay is on → **Settings → Billing → Autopay charges** (owner: a setting with both options; starts with the first):
+4. Autopay is on → **Settings → Billing → Autopay charges**: one company-wide setting in the BSS settings, never per
+   customer (owner, Dec 8 2026: both options; starts with the first):
    - **only when the wallet is short** (default): charge the card on file for the missing amount, credit the wallet,
      then renew from the wallet;
    - **every renewal**: charge the card the full renewal amount, credit the wallet, renew; any wallet balance stays.
