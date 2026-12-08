@@ -1,0 +1,114 @@
+# Telgoo5 migration inventory: everything to replace before Telgoo5 is switched off
+
+Owner, Dec 8 2026: "remove Telgoo5 as a BSS, move all customers to our BSS, and integrate the dealer portal to our BSS".
+Telgoo5's API is not used by the BSS (owner, Dec 8 2026). Staff-only document (Telgoo5 is confidential).
+
+Sources: the dealer portal's code (`garvingarmo/dealerportal`, branch `release/3.20`, Dec 8 2026), its Telgoo5 REST
+reference (`docs/telgoo5-api-reference.md` there) and `docs/telgoo5-study.md` here. "Portal files" are paths in the
+dealer portal repository.
+
+**Status:** ✅ built in the BSS · 🟡 partly built · ⬜ to build · ⏳ waiting on a carrier or the owner · ➖ not needed
+(dropped, or stays in the portal).
+
+## 1. Telgoo5 REST calls the portal makes (`vcareapi.com:8080`)
+
+| Telgoo5 call | What the portal uses it for | Portal files (main) | BSS replacement | Status |
+|---|---|---|---|---|
+| `authenticate` | Single-use token before every call | Services/Telgoo5/Client.php | BSS API: one signed key per system (channels), no tokens | ✅ |
+| `check_service_availability` | ZIP → coverage + enrollment ID before an activation | Helpers/*Activation*, Activation/OrderService.php | Coverage check per carrier (PWG GetCoverage, Telispire VerizonCoverage_Check) + service area (ZIPs) | 🟡 service area ✅; carrier coverage call ⬜ |
+| `plan_list` | Telgoo5 plans per ZIP; plan sync | Services/Telgoo5/PlanSync.php, ops/telgoo5-plans-sync.php | BSS plans, carrier plans, billing codes, prices per state; catalogs via BSS API (PlanApi) | ✅ (dealer catalogs: see 5) |
+| `payment_details` | Price, discounts, **taxes (SureTax)**, fees before paying | activation views (planlist, gsm*Process) | BSS price + tax rules (TaxRule) + fees | 🟡 tax rules ✅; quote endpoint for the portal ⬜ |
+| `make_payment` | Customer pays (card / Stripe hosted) on the top-up site | Frontend/TopUpController.php | BSS payments + wallet (portal keeps its Stripe / Fortis processors and posts the payment to the BSS) | ⬜ |
+| `create_prepaid_postpaid_customer_v2` | Create customer + line (new number or port-in), single or multi-line | Helpers/*Activation*, Activation/OrderService.php | BSS customers + activate line (CustomerController store / activate, LineService::activate) | ✅ new number on PWG; ⬜ via the BSS API; ⬜ port-in; ⬜ multi-line in one order |
+| `validate_portin`, `query_portin`, `update_portin` (`/port`) | Port-in check, status, fix | Activation/OrderService.php, PortinActions.php, Cron/PortinResolutionController.php, PortFixController.php | PWG ValidatePort, ActivatePortIn, QueryPortInStatus, ModifyPortIn, CancelPortIn; port-in queue and resolution in the BSS | ⬜ |
+| `customer_info` | Line / account lookup: plan, expiry, wallet, status, family, eSIM QR, disconnection info (32 places) | CustomerLookup.php, LineWatch.php, LineStatusRunner.php, TopupFamily.php, WifiCalling.php, OrderService.php, many ops/ | BSS customer + line records (the BSS is the source of truth) + BSS API line lookup | 🟡 records ✅; API lookup ⬜; eSIM QR ⬜ |
+| `line_inquiry` | Carrier's live status and balances (KB) | CustomerLookup.php, LineStatusRunner.php, WifiCalling.php | PWG GetServiceInfo (line details) | ✅ (lookups live) |
+| `get_usage` | Usage for the customer lookup | CustomerLookup.php, LineStatusRunner.php | PWG GetServiceInfoOnlyOcs / QueryUsage | ⬜ |
+| `add_wallet` (REST) | Money into the **line's** wallet (activations, Add a Line, top-ups) | APIHelper.php, Gsm*Helper.php, PortinHelper.php, OrderService.php, LineWatch.php | BSS line wallet / payment record → renew or change plan (LineService::topUp) | 🟡 top-up → plan ✅; wallet ledger ⬜ |
+| `change_plan` | Reconnect & renew of a lapsed line | LapsedRenewal.php | LineService::topUp / changePlan; reconnect ⬜ | 🟡 |
+| `change_account_status` | Inactive when giving up on a line; Active for Reconnect & renew | LapsedRenewal.php, LineWatch.php | Line status in the BSS + PWG Disconnect / Reconnect / Hotline | 🟡 suspend / restore / hotline ✅; disconnect / reconnect ⬜ |
+| `change_feature` (WFC) | Wi-Fi Calling on (OFF then ON) / off with the E911 address | WifiCalling.php, *Helper.php | PWG AddWFC, UpdateE911Address; remove: request unknown | 🟡 add / update ✅; remove ⏳ PWG |
+| `assign_esim` | eSIM on activation / later | OrderService.php, LineWatch.php | PWG GetESIMProfile (QR / activation code) | ⬜ |
+| `get_inventory_sim_detail`, `check_esn_status` | SIM and device checks before activation | Gsm*Helper.php, APIHelper.php, OrderService.php | BSS SIM inventory + PWG QuerySIM (✅), PWG QueryDevice (IMEI) | 🟡 SIM ✅; device ⬜ |
+| `check_device_compatibility` | Device check page | DeviceCheck.php, GsmPlus controllers | PWG QueryDevice, Telispire Verizon_ValidateDevice | ⬜ |
+| `update_information`, `change_address` | Customer name / address changes | LineChanges.php, PrefundPins.php | BSS customer edit (+ USPS form) | ✅ (via the BSS API ⬜) |
+| `sim_swap` | Change SIM | LineChanges.php | PWG SwapESN | ⬜ |
+| `mdn_change` | Change number | LineChanges.php | PWG SwapMDN | ⬜ |
+| `vm_reset` | Voicemail reset | LineChanges.php | PWG ResetVoicemailPassword | ⬜ |
+| `add_card`, `saved_card_list`, `update_card`, `remove_card`, `set_autopay`, `check_autopay`, `cancel_autopay` | Customer cards and autopay | LineChanges.php, ops/autopay-cards-check.php | BSS autopay: card tokens at the processor (Stripe / Fortis), never card numbers in the BSS; renewal charges the token | ⬜ (decision needed: processor) |
+| `validate_pin` (REST), `redeem_pin` | Top-up PINs (prefunded PINs) | TopUpPinController.php, PrefundPins.php, ops/pin-check.php | BSS PINs (generate, sell, redeem → wallet), or drop PINs | ⬜ (decision needed) |
+| `/dealer` (dealer wallet) | Telgoo5's dealer wallet | (1 reference) | Dealer money stays in the portal (dealer credit, commissions) | ➖ portal |
+
+## 2. Telgoo5 XML calls (`vcareapi.com/vcareOssApi/…`, through `telgooSubmit`)
+
+| XML request | Use | Portal files | BSS replacement | Status |
+|---|---|---|---|---|
+| `AddWallet` (credit, and `DEBITCREDIT` DR = debit by MDN) | Top-ups, Bulk Top Up, refunds, giving up on a line (debit), PIN top-ups | BulkTopUpJob.php, LineWatch.php, RefundTopupController.php, TopUpPinController.php, CronJobController.php, SimActivationHelper.php | BSS wallet ledger (credit / debit / refund, by line) | ⬜ |
+| `ValidatePin`, `RedeemPin` | PIN checks and top-ups | Classes/API.php, ValidationPinController.php, PrefundPins.php | As PINs above | ⬜ |
+| `Payment`, `CreateCustomerPrepaid` | Older SIM activation flow | SimActivationHelper.php | BSS activation | ➖ (old flow; retire) |
+| `GetCustomerInfo`, `QueryPortin`, `UpdatePortin` | Older GSM pages, port-in cron | GSMController.php, CronJobController.php, JoshController.php | As REST port-in / lookup | ⬜ (with port-in) |
+| `ValidateByod` | BYOD device check | AgentController.php | Device check | ⬜ |
+| `GetInventoryInfo` | SIM inventory | config `telgoo5_inventory` | BSS SIM inventory | ✅ |
+
+Other XML in `Classes/API.php` (`createcustomer`, `addwallet`, `Topup`, `customerquery`, `resendphone`, `resetpassword`,
+`addminutespin`, `addwalletpin`, `upgradephone`, `getpuk`, `addnote`, `validateportin`, `portinsubscription_tmb` on
+`subapi/echoAPI`) is defined but only reached from inside that old file: to confirm unused, then retire.
+
+## 3. What Telgoo5 does by itself (no call from the portal): the largest part
+
+| Telgoo5 behaviour | BSS replacement | Status |
+|---|---|---|
+| **Renewal at expiry** from the line's wallet (the prepaid clock) | BSS prepaid clock: paid_through, renew on top-up, `lines:suspend-expired` (non-payment → plan 888, hotline), restore on top-up | ✅ for BSS lines |
+| Autopay: charges the saved card before expiry | BSS autopay job (processor token) | ⬜ |
+| Grace period → suspend → disconnect (and the disconnection reason) | BSS lifecycle settings + suspend ✅; disconnect after N days ⬜ | 🟡 |
+| Customer **SMS / email notices** (renewal reminders, low balance, payment receipts, expired, port-in status) | BSS notices (templates, sender, opt-out); list of what Telgoo5 sends today needed | ⬜ ⏳ owner: list |
+| **Taxes and fees** (SureTax by service ZIP) | BSS tax rules (per state / ZIP) | 🟡 rules ✅; to match SureTax totals ⬜ |
+| Family / shared accounts (renewals to the parent) | BSS: one customer, several lines; "renewals go to the family parent" rule | ⬜ |
+| Customer self-care (My Account login, change plan, pay) | BSS API for My Account (channel `myaccount`) | ⬜ |
+| eSIM QR stored per line | Line eSIM details from PWG GetESIMProfile | ⬜ |
+| Port-in tracking and resolution | BSS port-in queue (status polling, fixes, cancel) | ⬜ |
+| Usage / CDRs, invoices | PWG usage and MDN snapshot (`docs/pwg-cdr.md`); BSS receipts | ⬜ |
+| Reports (sales, activations, renewals) | Portal reports stay (dealer side); BSS reports for lines and money | ⬜ |
+| AT&T lines through **BlueConnects** (Telgoo5 is the only connection) | BlueConnects direct API, or move the customers to AT&T APEX | ⏳ owner / BlueConnects |
+| Customer records, PINs, port-out PINs | BSS customers (PIN encrypted ✅); port-out PIN ⬜ | 🟡 |
+
+## 4. Not Telgoo5 (stay as they are, listed so nothing is forgotten)
+
+- Portal → **PWG XML directly** (`Classes/API.php`: Activate, Purchase, ChangePlan_pwg, Hotline, SwapMDN, SwapESN,
+  Disconnect, Reconnect, port-in, AdjustBalance …): replaced by the BSS's PWG connection once the portal calls the BSS.
+- Portal → **Telispire** (`xml_submit` with `TALAPI`, CDMA pages): moves to the BSS's Telispire connection.
+- Inteliquent (numbers), provision.iot1.com, Stripe, Fortis, Plaid, ACH: portal services, not Telgoo5.
+- USPS: done in both (portal `UspsAddress.php`, BSS `App\Addresses\Usps`).
+
+## 5. Portal → BSS API (the integration)
+
+The portal stops calling Telgoo5 and carriers; it calls the BSS API (one signed key per system, Settings → Integrations → API clients). Needed:
+
+| BSS API | Replaces | Status |
+|---|---|---|
+| Plans / catalog for a dealer, with prices and taxes (quote) | plan_list, payment_details | 🟡 plan API ✅; dealer catalogs + quote ⬜ |
+| SIM / device / coverage checks | get_inventory_sim_detail, check_esn_status, check_device_compatibility, check_service_availability | 🟡 SIM lookup API ✅ |
+| Activate (new number, port-in, eSIM, multi-line) | create_prepaid_postpaid_customer_v2, assign_esim | ⬜ |
+| Top up / renew / change plan (one line or many) | add_wallet, AddWallet XML, change_plan, Bulk Top Up | ⬜ |
+| Line lookup (status, plan, expiry, wallet, usage, Wi-Fi Calling) | customer_info, line_inquiry, get_usage | ⬜ |
+| Line changes (SIM, number, address, voicemail, Wi-Fi Calling, suspend / restore) | sim_swap, mdn_change, change_address, vm_reset, change_feature | ⬜ |
+| Port-in status and fixes | query_portin, update_portin | ⬜ |
+| Webhooks back to the portal (activation finished, port-in done, line suspended) | portal crons (LineWatch, PortinResolution) | ⬜ |
+
+## 6. Moving the customers
+
+1. Data from Telgoo5: full export (customers, lines, enrollment IDs, plans, expiry, wallet balances, PINs, autopay,
+   family links) ⏳ owner to request; checked against PWG's MDN snapshot.
+2. BSS import (dry run, then apply), line by line reconciliation report.
+3. Cut-over per batch: stop Telgoo5's renewal of the line, BSS takes the clock (same expiry), portal routes the line
+   to the BSS. Never renewed twice, never missed.
+4. AT&T (BlueConnects) lines last, after their connection is decided.
+5. Telgoo5 off: final export kept; portal code for Telgoo5 removed (ops scripts too).
+
+## Owner decisions needed
+
+1. Number of lines on PWG and on BlueConnects; Telgoo5 contract end date.
+2. Can Telgoo5 give the full export (item 6.1)?
+3. Payments: which processor for customer cards and autopay (Stripe or Fortis)? Do PINs stay?
+4. The customer notices Telgoo5 sends today.
+5. AT&T: BlueConnects direct API, or move to APEX.
