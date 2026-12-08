@@ -64,7 +64,7 @@ class IntegrationController
     {
         $data = $request->validate(['code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
         if (! $twoFactor->check($request->user(), (string) $data['code'])) {
-            return back()->withErrors(['code' => 'That code is not right. Use the current code from your authenticator app.']);
+            return back()->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $data['code'])]);
         }
         $r = $rotation->run(true, mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150).' ('.$data['reason'].')');
 
@@ -90,7 +90,7 @@ class IntegrationController
         if (! $twoFactor->check($request->user(), (string) $data['code'])) {
             Log::warning('Integration keys refused: wrong authenticator code', ['integration' => $key, 'by' => $request->user()->email]);
 
-            return back()->withErrors(['code' => 'That code is not right. Use the current code from your authenticator app.']);
+            return back()->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $data['code'])]);
         }
 
         $row = Integration::firstOrNew(['key' => $key]);
@@ -220,7 +220,7 @@ class IntegrationController
             'auth_code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:255'],
         ], ['code.regex' => 'Code: 2-30 lowercase letters, digits, _ or -, starting with a letter.']);
         if (! $twoFactor->check($request->user(), (string) $data['auth_code'])) {
-            return back()->withInput($request->only('code', 'name'))->withErrors(['auth_code' => 'That code is not right. Use the current code from your authenticator app.']);
+            return back()->withInput($request->only('code', 'name'))->withErrors(['auth_code' => $twoFactor->whyRefused($request->user(), (string) $data['auth_code'])]);
         }
         $channel = Channel::where('code', $data['code'])->first();
         $rotate = $channel !== null;

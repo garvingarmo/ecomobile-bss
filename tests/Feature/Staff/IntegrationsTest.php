@@ -76,6 +76,24 @@ class IntegrationsTest extends StaffTestCase
         $this->assertSame(2, SettingChange::where('key', 'integration.turnstile.TURNSTILE_SECRET_KEY')->count());
     }
 
+    public function test_a_refused_code_says_why(): void
+    {
+        $user = $this->staff('admin');
+        $tf = app(\App\Staff\TwoFactor::class);
+        $g = new \PragmaRX\Google2FA\Google2FA;
+        $post = fn (string $code) => $this->post('/settings/integrations/turnstile/keys', ['keys' => ['TURNSTILE_SECRET_KEY' => 'k-1'], 'code' => $code, 'reason' => 'test']);
+
+        $post($tf->currentCode($user->two_factor_secret))->assertSessionHasNoErrors();
+        $post($tf->currentCode($user->two_factor_secret))->assertSessionHasErrors(['code' => 'That code was already used (each code works once). Wait for the next code in the app, then try again.']);
+
+        \Illuminate\Support\Facades\Cache::flush();
+        $behind = $g->oathTotp($user->two_factor_secret, $g->getTimestamp() - 6);   // a phone 3 minutes slow
+        $post($behind)->assertSessionHasErrors('code');
+        $this->assertStringContainsString('180 seconds behind', session('errors')->first('code'));
+
+        $post('123456')->assertSessionHasErrors('code');
+    }
+
     public function test_an_api_client_is_created_from_the_page_and_its_secret_shown_once(): void
     {
         $user = $this->staff('admin');

@@ -65,6 +65,38 @@ class TwoFactor
         return true;
     }
 
+    /**
+     * Why a code was refused, in words for the person: already used, or the clocks are apart (the phone's or the
+     * server's time is off by more than 30 seconds), or simply not the right code.
+     */
+    public function whyRefused(User $user, string $code): string
+    {
+        $code = preg_replace('/\D/', '', $code) ?? '';
+        if (strlen($code) !== 6) {
+            return 'Enter the 6 digits from your authenticator app.';
+        }
+        if (! $user->hasTwoFactor()) {
+            return 'Your account has no authenticator app set up.';
+        }
+        $now = $this->g2fa->getTimestamp();
+        $last = Cache::get("staff-2fa-last:{$user->id}");
+        for ($o = -1; $o <= 1; $o++) {
+            if (hash_equals($this->g2fa->oathTotp($user->two_factor_secret, $now + $o), $code) && $last !== null && $now + $o <= $last) {
+                return 'That code was already used (each code works once). Wait for the next code in the app, then try again.';
+            }
+        }
+        for ($o = -20; $o <= 20; $o++) {   // up to 10 minutes apart
+            if (abs($o) > 1 && hash_equals($this->g2fa->oathTotp($user->two_factor_secret, $now + $o), $code)) {
+                \Illuminate\Support\Facades\Log::warning('Authenticator code from another time', ['user' => $user->email, 'seconds_apart' => $o * 30]);
+
+                return 'That code belongs to a time about '.abs($o * 30).' seconds '.($o > 0 ? 'ahead of' : 'behind').' the server\'s clock. '
+                    .'Set your phone\'s time to automatic, or ask for the server\'s clock to be checked.';
+            }
+        }
+
+        return 'That code is not right. Use the current code from the authenticator app set up for this BSS account.';
+    }
+
     /** The current code for a secret (tests only). */
     public function currentCode(string $secret): string
     {
