@@ -37,7 +37,7 @@ class Client
     public function missing(): array
     {
         $c = (array) config('services.telgoo5');
-        $labels = ['vendor_id' => 'Vendor ID', 'username' => 'Username', 'password' => 'Password', 'pin' => 'PIN', 'agent_id' => 'Agent ID', 'token_id' => 'API user ID (token_id)'];
+        $labels = ['vendor_id' => 'Vendor ID', 'username' => 'Username', 'password' => 'Password', 'pin' => 'PIN', 'agent_id' => 'Agent ID'];
 
         return array_values(array_filter($labels, fn ($l, $k) => trim((string) ($c[$k] ?? '')) === '', ARRAY_FILTER_USE_BOTH));
     }
@@ -47,7 +47,7 @@ class Client
         if ($this->missing()) {
             return Result::failure('Telgoo5 keys are not set (Settings > Integrations > Telgoo5).');
         }
-        $payload += ['agent_id' => (string) config('services.telgoo5.agent_id'), 'token_id' => (string) config('services.telgoo5.token_id'), 'source' => 'API'];
+        $payload += ['agent_id' => (string) config('services.telgoo5.agent_id'), 'token_id' => self::tokenId(), 'source' => 'API'];
         try {
             // one at a time: a caller waits for the previous call's answer (it holds the next token)
             return Cache::lock(self::QUEUE_LOCK, 180)->block(120, fn () => $this->send($path, $payload, $timeout ?? (int) config('services.telgoo5.timeout', 50), $stateChanging));
@@ -72,6 +72,12 @@ class Client
         } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
             return ['ok' => false, 'message' => 'Telgoo5 is busy with other requests. Try again in a minute.'];
         }
+    }
+
+    /** Not a Telgoo5 field (its log-in takes vendor ID, username, password, PIN): the dealer portal adds its user's ID; 1 when not set, as the portal's website check does. */
+    private static function tokenId(): string
+    {
+        return trim((string) config('services.telgoo5.token_id')) ?: '1';
     }
 
     private function send(string $path, array $payload, int $timeout, bool $stateChanging): Result
@@ -110,7 +116,7 @@ class Client
         try {
             $r = Http::withHeaders(['Content-Type' => 'application/json'])->timeout(30)->post(rtrim((string) $c['base_url'], '/').'/authenticate', [
                 'vendor_id' => (string) $c['vendor_id'], 'username' => (string) $c['username'], 'password' => (string) $c['password'],
-                'pin' => (string) $c['pin'], 'token_id' => (string) $c['token_id'],
+                'pin' => (string) $c['pin'], 'token_id' => self::tokenId(),
             ]);
         } catch (Throwable $e) {
             return [null, 'no answer ('.mb_substr($e->getMessage(), 0, 120).')'];

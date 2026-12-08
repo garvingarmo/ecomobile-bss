@@ -84,8 +84,8 @@ final class Integrations
                 'plain' => [
                     'enabled' => ['services.telgoo5.enabled', 'Bridge', 'bool', 'TELGOO5_ENABLED', null, 'On: the BSS API answers for Telgoo5 customers through Telgoo5. Off: only BSS lines are answered.'],
                     'base_url' => ['services.telgoo5.base_url', 'API address', 'url', 'TELGOO5_BASE_URL', null, null],
-                    'agent_id' => ['services.telgoo5.agent_id', 'Agent ID (API user login)', 'text', 'TELGOO5_AGENT_ID', null, 'The Telgoo5 API user, as in the dealer portal.'],
-                    'token_id' => ['services.telgoo5.token_id', 'API user ID (token_id)', 'text', 'TELGOO5_TOKEN_ID', null, 'The user ID sent as token_id with every call (the dealer portal sends its own user\'s ID).'],
+                    'agent_id' => ['services.telgoo5.agent_id', 'Agent ID (API user login)', 'text', 'TELGOO5_AGENT_ID', null, 'Required. The Telgoo5 API user login, the same as TELGOO5_AGENT_ID in the dealer portal\'s settings.'],
+                    'token_id' => ['services.telgoo5.token_id', 'API user ID (token_id, optional)', 'text', 'TELGOO5_TOKEN_ID', null, 'Not needed by Telgoo5: the dealer portal sends its own user ID here. Empty = 1.'],
                     'timeout' => ['services.telgoo5.timeout', 'Timeout (seconds)', 'int', 'TELGOO5_TIMEOUT', null, 'Calls that reach the carrier can take up to 50 seconds.'],
                 ],
             ],

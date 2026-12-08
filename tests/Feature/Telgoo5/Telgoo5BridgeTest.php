@@ -260,7 +260,11 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertSame(['ok', 'Log-in accepted'], [$t['tone'], $t['title']]);
         $this->assertSame(['/authenticate'], Http::recorded()->map(fn ($x) => parse_url($x[0]->url(), PHP_URL_PATH))->all());
 
-        config(['services.telgoo5.password' => '']);
-        $this->assertSame('bad', (new IntegrationTester)->run('telgoo5')['tone']);
+        config(['services.telgoo5.token_id' => '']);   // optional: 1 is sent
+        $this->assertSame('ok', (new IntegrationTester)->run('telgoo5')['tone']);
+        $this->assertSame('1', Http::recorded()->last()[0]['token_id']);
+
+        config(['services.telgoo5.agent_id' => '']);
+        $this->assertStringContainsString('Agent ID', (new IntegrationTester)->run('telgoo5')['detail']);
     }
 }
