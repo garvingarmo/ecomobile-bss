@@ -81,6 +81,7 @@
                             <div class="field"><label for="e-city">City</label><input id="e-city" type="text" name="city" value="{{ old('city', $e911?->city) }}" maxlength="60" required></div>
                             <div class="field"><label for="e-state">State</label><select id="e-state" name="state" required><option value=""></option>@foreach (\App\Customers\CustomerForm::STATES as $st)<option value="{{ $st }}" @selected(old('state', $e911?->state) === $st)>{{ $st }}</option>@endforeach</select></div>
                             <div class="field"><label for="e-zip">ZIP code</label><input id="e-zip" type="text" inputmode="numeric" name="zip" value="{{ old('zip', $e911?->zip) }}" maxlength="5" required>@error('zip')<div class="err">{{ $message }}</div>@enderror</div>
+                            @if ($errors->has('street1') || old('address_as_entered'))<div class="field span2"><label class="check"><input type="checkbox" name="address_as_entered" value="1" @checked(old('address_as_entered'))> Use the address as entered (USPS does not know it; the carrier may refuse it)</label></div>@endif
                         </div>
                         <div class="form-foot"><button class="btn" type="submit">Update E911 address</button></div>
                     </form>

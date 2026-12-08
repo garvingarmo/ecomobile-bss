@@ -20,6 +20,7 @@
         <div class="field"><label for="city">City</label><input id="city" type="text" name="city" value="{{ old('city', $customer->city) }}" maxlength="60" @required($F::ask('address') === 'required')>@error('city')<div class="err">{{ $message }}</div>@enderror</div>
         <div class="field"><label for="state">State</label><select id="state" name="state" @required($F::ask('address') === 'required')><option value=""></option>@foreach ($F::STATES as $st)<option value="{{ $st }}" @selected(old('state', $customer->state) === $st)>{{ $st }}</option>@endforeach</select>@error('state')<div class="err">{{ $message }}</div>@enderror</div>
         <div class="field"><label for="zip">ZIP code</label><input id="zip" type="text" inputmode="numeric" name="zip" value="{{ old('zip', $customer->zip) }}" maxlength="5" @required($F::ask('address') === 'required')>@error('zip')<div class="err">{{ $message }}</div>@enderror</div>
+        @if ($errors->has('address1') || old('address_as_entered'))<div class="field span2"><label class="check"><input type="checkbox" name="address_as_entered" value="1" @checked(old('address_as_entered'))> Use the address as entered (USPS does not know it)</label></div>@endif
     </div>
 @endif
 @if (! $customer->exists && $F::customerChoosesPin())

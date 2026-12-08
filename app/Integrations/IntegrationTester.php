@@ -23,7 +23,7 @@ final class IntegrationTester
 
     public static function testable(string $key): bool
     {
-        return in_array($key, ['pwg', '321', 'apex', 'telispire', 'turnstile', 'google_maps'], true);
+        return in_array($key, ['pwg', '321', 'apex', 'telispire', 'usps', 'turnstile', 'google_maps'], true);
     }
 
     /** @return array{tone: string, title: string, detail: string} */
@@ -34,6 +34,7 @@ final class IntegrationTester
                 'pwg', '321' => $this->carrier($key),
                 'apex' => $this->apex(),
                 'telispire' => $this->telispire(),
+                'usps' => \App\Addresses\Usps::test(),
                 'turnstile' => $this->turnstile(),
                 default => ['tone' => 'neutral', 'title' => 'No test', 'detail' => 'This integration has no test.'],
             };

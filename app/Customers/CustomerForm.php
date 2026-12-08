@@ -90,9 +90,44 @@ final class CustomerForm
         return $data;
     }
 
+    /** What USPS said about the last address (shown after saving), or null. */
+    public static ?string $uspsNote = null;
+
     public static function fromRequest(Request $request, bool $creating): array
     {
-        return self::validate($request->only(['first_name', 'last_name', 'phone', 'email', 'address1', 'address2', 'city', 'state', 'zip', 'pin']), $creating);
+        $data = self::validate($request->only(['first_name', 'last_name', 'phone', 'email', 'address1', 'address2', 'city', 'state', 'zip', 'pin']), $creating);
+
+        return self::usps($data, $request->boolean('address_as_entered'));
+    }
+
+    /**
+     * Puts the service address in USPS form (owner, Dec 8 2026: Wi-Fi Calling needs a USPS-known 911 address). Unknown
+     * to USPS: refused unless staff tick "Use the address as entered". USPS not set up or not answering: kept as typed.
+     */
+    public static function usps(array $data, bool $asEntered, array $map = ['address1' => 'address1', 'address2' => 'address2', 'city' => 'city', 'state' => 'state', 'zip' => 'zip']): array
+    {
+        self::$uspsNote = null;
+        if (empty($data[$map['address1']])) {
+            return $data;
+        }
+        $r = \App\Addresses\Usps::check(['address1' => $data[$map['address1']], 'address2' => $data[$map['address2']] ?? null,
+            'city' => $data[$map['city']] ?? null, 'state' => $data[$map['state']] ?? null, 'zip' => $data[$map['zip']] ?? null]);
+        if ($r['status'] === 'not_found') {
+            if (! $asEntered) {
+                throw ValidationException::withMessages([$map['address1'] => $r['message'].' Or tick "Use the address as entered".']);
+            }
+            self::$uspsNote = 'Address kept as entered (USPS does not know it).';
+
+            return $data;
+        }
+        if ($r['status'] === 'ok') {
+            foreach (['address1', 'address2', 'city', 'state', 'zip'] as $f) {
+                $data[$map[$f]] = $r['address'][$f] !== '' ? $r['address'][$f] : null;
+            }
+            self::$uspsNote = trim(($r['changed'] ? 'Address put in USPS form.' : '').' '.$r['note']) ?: null;
+        }
+
+        return $data;
     }
 
     /** A new PIN: random digits, never weak. */

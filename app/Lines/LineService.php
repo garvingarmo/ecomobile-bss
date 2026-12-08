@@ -420,15 +420,29 @@ class LineService
         return new Address($customer->address1, $customer->address2, $customer->city, $customer->state, $customer->zip);
     }
 
-    /** A line's E911 address: its own when set, else the account's service address. */
+    /**
+     * A line's E911 address: its own when set, else the account's service address; in USPS form when USPS knows it
+     * (T-Mobile Wi-Fi Calling refuses others). Unknown or USPS unavailable: as stored (staff accepted it).
+     */
     public function lineE911(Line $line): ?Address
     {
         $a = $line->e911;
-        if ($a && ($a['street1'] ?? null) && ($a['city'] ?? null) && ($a['state'] ?? null) && ($a['zip'] ?? null)) {
-            return new Address($a['street1'], $a['street2'] ?? null, $a['city'], $a['state'], $a['zip']);
-        }
+        $address = ($a && ($a['street1'] ?? null) && ($a['city'] ?? null) && ($a['state'] ?? null) && ($a['zip'] ?? null))
+            ? new Address($a['street1'], $a['street2'] ?? null, $a['city'], $a['state'], $a['zip'])
+            : $this->e911($line->customer);
 
-        return $this->e911($line->customer);
+        return $address === null ? null : self::uspsForm($address);
+    }
+
+    public static function uspsForm(Address $a): Address
+    {
+        $r = \App\Addresses\Usps::check(['address1' => $a->street1, 'address2' => $a->street2, 'city' => $a->city, 'state' => $a->state, 'zip' => $a->zip]);
+        if ($r['status'] !== 'ok') {
+            return $a;
+        }
+        $u = $r['address'];
+
+        return new Address($u['address1'], $u['address2'] !== '' ? $u['address2'] : null, $u['city'], $u['state'], $u['zip']);
     }
 
     /**

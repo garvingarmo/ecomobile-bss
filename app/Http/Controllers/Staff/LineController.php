@@ -82,7 +82,9 @@ class LineController
                 'city' => ['required', 'string', 'max:60'], 'state' => ['required', Rule::in(\App\Customers\CustomerForm::STATES)],
                 'zip' => ['required', 'regex:/^\d{5}$/'],
             ], ['zip.regex' => 'Enter a 5-digit ZIP code.', 'state.in' => 'Choose a US state.']);
-            $address = new \App\Suppliers\Address(trim($a['street1']), ($a['street2'] ?? null) ? trim($a['street2']) : null, trim($a['city']), $a['state'], $a['zip']);
+            $a = \App\Customers\CustomerForm::usps(array_map(fn ($v) => is_string($v) ? trim($v) : $v, $a), $request->boolean('address_as_entered'),
+                ['address1' => 'street1', 'address2' => 'street2', 'city' => 'city', 'state' => 'state', 'zip' => 'zip']);
+            $address = new \App\Suppliers\Address($a['street1'], ($a['street2'] ?? null) ?: null, $a['city'], $a['state'], $a['zip']);
         }
         if ($action === 'update' && $address === null) {
             return back()->withErrors(['street1' => 'Enter the new E911 address.']);

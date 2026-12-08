@@ -40,6 +40,15 @@ return [
         'key' => env('GOOGLE_MAPS_API_KEY'),
     ],
 
+    // USPS Addresses API v3 (owner, Dec 8 2026): customer and E911 addresses in USPS form. Keys in Settings >
+    // Integrations (encrypted) or .env. Licence pending: answers "unavailable" and addresses stay as typed.
+    'usps' => [
+        'key' => env('USPS_CONSUMER_KEY'),
+        'secret' => env('USPS_CONSUMER_SECRET'),
+        'enabled' => (bool) env('USPS_ENABLED', true),
+        'base_url' => env('USPS_BASE_URL', 'https://apis.usps.com'),
+    ],
+
     // Cloudflare Turnstile on the staff sign-in (security standard, section 5). The site key is public; the secret
     // stays in .env. The widget must allow the hostname bss.ecomobile.com.
     'turnstile' => [

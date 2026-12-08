@@ -87,7 +87,8 @@ class CustomerController
             $customer->update(['status' => 'active']);
 
             return redirect()->route('staff.lines.show', $line)->with($line->attention ? 'warn' : 'ok', "Line activated. Account {$customer->fresh()->account_number} created."
-                .($line->status === 'pending_payment' ? ' The line waits for payment: '.($line->attention ?? 'press Top up when paid.') : ''));
+                .($line->status === 'pending_payment' ? ' The line waits for payment: '.($line->attention ?? 'press Top up when paid.') : '')
+                .(CustomerForm::$uspsNote ? ' '.CustomerForm::$uspsNote : ''));
         }
 
         return redirect()->route('staff.lines.show', $line)->with('warn', ($line->attention ?? 'The line is not active yet.').' The account stays pending until it is.');
@@ -107,7 +108,7 @@ class CustomerController
     {
         $customer->update(array_diff_key(CustomerForm::fromRequest($request, false), ['pin' => 1]));
 
-        return redirect()->route('staff.customers.show', $customer)->with('ok', 'Customer saved.');
+        return redirect()->route('staff.customers.show', $customer)->with('ok', trim('Customer saved. '.CustomerForm::$uspsNote));
     }
 
     /** Show the account PIN to staff (to read to the customer): logged with the reason. */

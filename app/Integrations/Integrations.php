@@ -86,6 +86,13 @@ final class Integrations
                 'used_for' => 'Address search on the customer form (Places). The key must allow bss.ecomobile.com in Google Cloud.',
                 'secrets' => ['GOOGLE_MAPS_API_KEY' => ['services.google_maps.key', 'API key']], 'plain' => [],
             ],
+            'usps' => [
+                'name' => 'USPS addresses', 'kind' => 'Address check',
+                'used_for' => 'Puts customer and E911 addresses in USPS form (Wi-Fi Calling needs a USPS-known 911 address). Free API: 60 checks an hour, answers kept 30 days. Needs the Addresses API Licence (cop.usps.com > My Account > API Licenses); until then addresses stay as typed.',
+                'secrets' => ['USPS_CONSUMER_KEY' => ['services.usps.key', 'Consumer key'], 'USPS_CONSUMER_SECRET' => ['services.usps.secret', 'Consumer secret']],
+                'plain' => ['enabled' => ['services.usps.enabled', 'Address checks', 'bool', 'USPS_ENABLED', null, 'Off: addresses are kept as typed.'],
+                    'base_url' => ['services.usps.base_url', 'API address', 'url', 'USPS_BASE_URL', null, null]],
+            ],
             'turnstile' => [
                 'name' => 'Cloudflare Turnstile', 'kind' => 'Bot check',
                 'used_for' => 'Invisible check on the staff sign-in. The widget "EcoMobile BSS" must allow bss.ecomobile.com.',
