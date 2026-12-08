@@ -105,10 +105,27 @@ The portal stops calling Telgoo5 and carriers; it calls the BSS API (one signed 
 4. AT&T (BlueConnects) lines last, after their connection is decided.
 5. Telgoo5 off: final export kept; portal code for Telgoo5 removed (ops scripts too).
 
+## Owner answers and the PWG snapshot (Dec 8 2026)
+
+- **Telispire: no lines.** **BlueConnects (AT&T): 13 lines.** **PWG: 2,768 ACTIVE + 29 RESTRICTED = 2,797 live lines.**
+- PWG MDN snapshot of Dec 8 2026 (4,571 rows incl. 1,774 deactivated; never committed, customer data) has per line:
+  MDN, SIM, PWG subscriber ID, a 7–9 digit customer account (one per live line, no repeats), plan code and debit
+  plan, PWG cost plan (billing code), activation date, current plan start / expiry, balances, city / state / ZIP, last
+  usage. **No name, street address, phone, email or PIN**: those come from Telgoo5 (or the customers).
+- No family links at PWG (Parent_Customer_Account is 0 for every line): families exist only in Telgoo5.
+- Live lines by plan: 2,682 on 511 / G01POOL500 (1GB), ~58 on 512 (2GB), the rest on 501–507; 2 on 610 / M04SUSPEND.
+  13 live lines have no plan expiry date (to check). 9 numbers appear twice in the history (reused numbers).
+- Matching to Telgoo5: by MDN and SIM (both certain), then the customer account number (expected to be Telgoo5's
+  account; to confirm on a few lines).
+- Autopay: a Telgoo5 report says who is on autopay; the cards are tokenized in the **PayPal Payflow Pro** gateway.
+  To keep autopay without asking customers for their card again, the BSS needs: whose Payflow account it is (EcoMobile's
+  own, or Telgoo5's), and each customer's reference token (PNREF / recurring profile) from Telgoo5. Payflow reference
+  transactions normally work for 12 months from the original transaction (can be extended by PayPal).
+
 ## Owner decisions needed
 
-1. Number of lines on PWG and on BlueConnects; Telgoo5 contract end date.
+1. ~~Number of lines~~ (answered above); Telgoo5 contract end date.
 2. Can Telgoo5 give the full export (item 6.1)?
-3. Payments: which processor for customer cards and autopay (Stripe or Fortis)? Do PINs stay?
+3. Payments: Payflow Pro account owner and token export (autopay); processor for new cards; do PINs stay?
 4. The customer notices Telgoo5 sends today.
-5. AT&T: BlueConnects direct API, or move to APEX.
+5. AT&T: 13 BlueConnects lines: BlueConnects direct API, or move them (APEX, or to T-Mobile on PWG with a SIM change).
