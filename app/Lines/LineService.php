@@ -36,7 +36,34 @@ use Throwable;
  */
 class LineService
 {
+    /** Checks already passed in this request (order pre-checks), so a line is not checked twice: iccid => note, msisdn => note. */
+    private array $simChecked = [];
+
+    private array $portChecked = [];
+
     public function __construct(private readonly Suppliers $suppliers, private readonly SimInventory $inventory) {}
+
+    /** The carrier's port-in check (read-only); the result is kept for this request. */
+    public function portCheck(Carrier $carrier, string $msisdn, string $iccid): string
+    {
+        if (isset($this->portChecked[$msisdn])) {
+            return $this->portChecked[$msisdn];
+        }
+        $this->ready($carrier, 'port_in');
+        try {
+            $check = $this->suppliers->get($carrier->code)->validatePort($msisdn, $iccid);
+        } catch (Throwable $e) {
+            throw new LineProblem('Port-in check not sent: '.$e->getMessage(), 0, $e);
+        }
+        if ($check->unknown()) {
+            throw new LineProblem("{$carrier->name} did not answer the port-in check: try again in a moment.");
+        }
+        if (! $check->ok()) {
+            throw new LineProblem('This number cannot be ported in: '.rtrim($check->errorMessage ?? $check->errorCode ?? 'no reason given', '.').'.');
+        }
+
+        return $this->portChecked[$msisdn] = (($check->data['description'] ?? '') ?: 'eligible');
+    }
 
     /**
      * A new line on a SIM with an EcoMobile plan (staff; test lines first).
@@ -47,10 +74,10 @@ class LineService
      * follows at once (owner: activations top up the line itself). Without an activation plan, the line is activated
      * on its plan directly.
      */
-    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null, bool $paid = true, ?array $port = null): Line
+    public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null, bool $paid = true, ?array $port = null, bool $wifiCalling = true): Line
     {
         if ($port !== null) {
-            return $this->portInLine($customer, $carrier, $plan, $iccid, $zip, $by, $label, $imei, $paid, $port);
+            return $this->portInLine($customer, $carrier, $plan, $iccid, $zip, $by, $label, $imei, $paid, $port, $wifiCalling);
         }
         if ($customer->status === 'closed') {
             throw new LineProblem("Account {$customer->account_number} is closed.");
@@ -80,7 +107,7 @@ class LineService
         }
 
         $code = $cp->billingCode;
-        $e911 = $this->e911($customer);
+        $e911 = $wifiCalling ? $this->e911($customer) : null;   // Wi-Fi Calling OFF: no E911 address, so the carrier does not add it
         $state = ServiceZip::where('zip', $zip)->value('state') ?? $customer->state;
         // The billing code is the plan's own from the start, so starting the plan later is a plan change only.
         $result = $this->call($line, 'activate', 'Activate on plan '.$startPlan->code.($code ? ' with billing code '.$code->code : ''), $by,
@@ -97,7 +124,7 @@ class LineService
             if ($reservation) {
                 $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
             }
-            $this->wifiCalling($line, $result, $by);
+            $wifiCalling ? $this->wifiCalling($line, $result, $by) : $line->update(['wifi_calling' => 'off']);
             $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : '').($waiting ? ' on the activation plan '.$startPlan->code.', waiting for payment' : ''),
                 ['plan' => $plan->code, 'carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
             if ($waiting && $paid && $msisdn) {
@@ -127,7 +154,7 @@ class LineService
      *
      * $port: msisdn, account, pin, first_name, last_name, billing (Address), authorized_by.
      */
-    private function portInLine(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label, ?string $imei, bool $paid, array $port): Line
+    private function portInLine(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label, ?string $imei, bool $paid, array $port, bool $wifiCalling = true): Line
     {
         if ($customer->status === 'closed') {
             throw new LineProblem("Account {$customer->account_number} is closed.");
@@ -143,21 +170,11 @@ class LineService
             throw new LineProblem('The number '.self::formatNumber($msisdn).' is already on a BSS line.');
         }
         $simCheck = $this->simCheck($carrier, $iccid);
-        try {
-            $check = $this->suppliers->get($carrier->code)->validatePort($msisdn, $iccid);
-        } catch (Throwable $e) {
-            throw new LineProblem('Port-in check not sent: '.$e->getMessage(), 0, $e);
-        }
-        if ($check->unknown()) {
-            throw new LineProblem("{$carrier->name} did not answer the port-in check: try again in a moment.");
-        }
-        if (! $check->ok()) {
-            throw new LineProblem('This number cannot be ported in: '.rtrim($check->errorMessage ?? $check->errorCode ?? 'no reason given', '.').'.');
-        }
+        $portNote = $this->portCheck($carrier, $msisdn, $iccid);
 
         $line = Line::create(['customer_id' => $customer->id, 'carrier_id' => $carrier->id, 'plan_id' => $plan->id, 'iccid' => $iccid, 'imei' => $imei, 'zip' => $zip,
             'msisdn' => $msisdn, 'status' => 'activating', 'label' => $label, 'created_by' => mb_substr($by, 0, 150)]);
-        $this->event($line, 'call', 'SIM check: '.$simCheck.'; port-in check: '.(($check->data['description'] ?? '') ?: 'eligible'), ['iccid' => $iccid, 'msisdn' => $msisdn], $by);
+        $this->event($line, 'call', 'SIM check: '.$simCheck.'; port-in check: '.$portNote, ['iccid' => $iccid, 'msisdn' => $msisdn], $by);
 
         $reservation = null;
         if ($this->inventory->find($iccid) !== null) {
@@ -170,7 +187,7 @@ class LineService
         }
 
         $code = $cp->billingCode;
-        $e911 = $this->e911($customer);
+        $e911 = $wifiCalling ? $this->e911($customer) : null;   // Wi-Fi Calling OFF: no E911 address, so the carrier does not add it
         $state = ServiceZip::where('zip', $zip)->value('state') ?? $customer->state;
         $request = new PortRequest(new ActivationRequest($iccid, $zip, $startPlan->code, imei: $imei, label: 'line-'.$line->id, e911: $e911,
             billingCode: $code?->code, state: $state), $msisdn, (string) $port['account'], (string) $port['pin'], (string) $port['first_name'],
@@ -333,6 +350,9 @@ class LineService
      */
     public function simCheck(Carrier $carrier, string $iccid): string
     {
+        if (isset($this->simChecked[$iccid])) {
+            return $this->simChecked[$iccid];
+        }
         $sim = $this->inventory->find($iccid);
         if ($sim !== null && $sim->supplier !== $carrier->code) {
             throw new LineProblem("This SIM belongs to another carrier in inventory, not {$carrier->name}.");
@@ -361,7 +381,7 @@ class LineService
             throw new LineProblem("{$carrier->name} says this SIM cannot be activated".($status !== '' ? " (status {$status})" : '').'.');
         }
 
-        return 'eligible'.($status !== '' ? " (status {$status})" : '').($sim ? ', free in inventory' : ', not in BSS inventory');
+        return $this->simChecked[$iccid] = 'eligible'.($status !== '' ? " (status {$status})" : '').($sim ? ', free in inventory' : ', not in BSS inventory');
     }
 
     public const HOTLINE_REASONS = ['lost' => 'Lost phone', 'stolen' => 'Stolen phone', 'customer_request' => 'Customer request', 'other' => 'Other'];

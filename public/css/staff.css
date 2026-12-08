@@ -369,3 +369,19 @@ details.fold > summary::before { content: '▸ '; }
 details.fold[open] > summary::before { content: '▾ '; }
 
 .inline-form .btn { white-space: nowrap; }
+
+/* Activation orders (New activation / Add a line) */
+.order-line { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; margin: 0 0 14px; min-width: 0; }
+.order-line legend { display: flex; align-items: center; gap: 10px; padding: 0 6px; font-weight: 700; }
+.order-line [data-remove-line] { font-weight: 600; }
+.order-line:only-child [data-remove-line] { display: none; }
+.port-block { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.port-block .form-grid + .form-grid { margin-top: 10px; }
+.input-row { display: flex; gap: 8px; align-items: center; }
+.input-row input { flex: 1; min-width: 0; }
+.check-ok { color: var(--ok, #157f3b); }
+.check-bad { color: var(--bad, #b42318); }
+.order-total { margin-right: auto; font-weight: 600; }
+
+/* The hidden attribute always wins (grids and fields set their own display). */
+[hidden] { display: none !important; }

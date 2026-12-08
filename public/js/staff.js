@@ -76,4 +76,70 @@
         s.onerror = function () { finish('bad', 'The Google Maps script could not load.'); };
         document.head.appendChild(s);
     }, false);
+
+    // Activation orders: add / remove lines, port fields, SIM type, Check buttons, total (docs/portal-activation-spec.md).
+    var order = document.querySelector('form[data-order]');
+    if (order) {
+        var box = order.querySelector('[data-lines]');
+        var tpl = order.querySelector('template[data-line-template]');
+        var addBtn = order.querySelector('[data-add-line]');
+        var money = function (c) { return '$' + (c / 100).toFixed(2); };
+        var renumber = function () {
+            var lines = box.querySelectorAll('[data-line]');
+            lines.forEach(function (l, n) { var t = l.querySelector('[data-line-title]'); if (t) { t.textContent = 'Line ' + (n + 1); } });
+            if (addBtn) { addBtn.hidden = lines.length >= 10; }
+            var total = 0;
+            box.querySelectorAll('select[data-plan]').forEach(function (s) { var o = s.options[s.selectedIndex]; total += o ? parseInt(o.getAttribute('data-price') || '0', 10) : 0; });
+            var t = order.querySelector('[data-total]');
+            if (t) { t.textContent = lines.length + ' line' + (lines.length === 1 ? '' : 's') + ' · Retail ' + money(total); }
+        };
+        var sync = function (l) {
+            var type = l.querySelector('[data-type]'), port = l.querySelector('[data-port]');
+            if (type && port) { port.hidden = type.value !== 'port'; }
+            var same = l.querySelector('[data-same]'), owner = l.querySelector('[data-port-owner]');
+            if (same && owner) { owner.hidden = same.checked; }
+            var esim = l.querySelector('[data-esim]'), sim = l.querySelector('[data-sim-field]'), opt = l.querySelector('[data-imei-optional]');
+            if (esim && sim) { sim.hidden = esim.value === '1'; }
+            if (esim && opt) { opt.textContent = esim.value === '1' ? '' : '(optional)'; }
+        };
+        var next = box.querySelectorAll('[data-line]').length;
+        if (addBtn && tpl) {
+            addBtn.addEventListener('click', function () {
+                if (box.querySelectorAll('[data-line]').length >= 10) { return; }
+                var html = tpl.innerHTML.replace(/__I__/g, String(next++));
+                var wrap = document.createElement('div');
+                wrap.innerHTML = html;
+                var l = wrap.firstElementChild;
+                box.appendChild(l);
+                sync(l);
+                renumber();
+            });
+        }
+        box.addEventListener('click', function (e) {
+            var rm = e.target.closest('[data-remove-line]');
+            if (rm && box.querySelectorAll('[data-line]').length > 1) { rm.closest('[data-line]').remove(); renumber(); return; }
+            var chk = e.target.closest('[data-check]');
+            if (!chk) { return; }
+            var l = chk.closest('[data-line]'), what = chk.getAttribute('data-check');
+            var out = l.querySelector('[data-check-result="' + what + '"]');
+            var fd = new FormData();
+            fd.append('_token', order.querySelector('input[name=_token]').value);
+            fd.append('what', what);
+            fd.append('carrier', l.querySelector('[data-carrier]').value);
+            fd.append('iccid', (l.querySelector('[data-iccid]') || {}).value || '');
+            if (what === 'port') { fd.append('number', l.querySelector('[data-port-number]').value); }
+            out.className = 'hint'; out.textContent = 'Checking…';
+            fetch(order.getAttribute('data-check-url'), {method: 'POST', body: fd, headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+                .then(function (r) { return r.json(); })
+                .then(function (j) { out.className = 'hint ' + (j.ok ? 'check-ok' : 'check-bad'); out.textContent = j.message || (j.ok ? 'OK.' : 'Not OK.'); })
+                .catch(function () { out.className = 'hint check-bad'; out.textContent = 'Check not sent: try again.'; });
+        });
+        box.addEventListener('change', function (e) { var l = e.target.closest('[data-line]'); if (l) { sync(l); } renumber(); });
+        box.querySelectorAll('[data-line]').forEach(sync);
+        renumber();
+        order.addEventListener('submit', function () {
+            var b = order.querySelector('button[type=submit]');
+            if (b && b.getAttribute('data-submit-label')) { setTimeout(function () { b.disabled = true; b.textContent = b.getAttribute('data-submit-label'); }, 0); }
+        });
+    }
 })();

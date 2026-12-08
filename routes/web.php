@@ -76,6 +76,13 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
     Route::middleware('staff.role:admin')->group(function () {
         Route::get('/customers/new', [CustomerController::class, 'create'])->name('staff.customers.new');
+        // Activation orders (owner, Dec 8 2026: the dealer portal's flow, docs/portal-activation-spec.md).
+        Route::get('/activation', [\App\Http\Controllers\Staff\OrderController::class, 'create'])->name('staff.orders.new');
+        Route::post('/activation', [\App\Http\Controllers\Staff\OrderController::class, 'store'])->middleware('throttle:10,1')->name('staff.orders.store');
+        Route::get('/activation/add-line', [\App\Http\Controllers\Staff\OrderController::class, 'addLine'])->middleware('throttle:30,1')->name('staff.orders.add-line');
+        Route::post('/activation/add-line/{customer}', [\App\Http\Controllers\Staff\OrderController::class, 'storeAdd'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.orders.store-add');
+        Route::post('/activation/check', [\App\Http\Controllers\Staff\OrderController::class, 'check'])->middleware('throttle:60,1')->name('staff.orders.check');
+        Route::get('/orders/{order}', [\App\Http\Controllers\Staff\OrderController::class, 'show'])->whereNumber('order')->name('staff.orders.show');
         Route::post('/customers', [CustomerController::class, 'store'])->middleware('throttle:30,1')->name('staff.customers.store');
         Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->whereNumber('customer')->name('staff.customers.edit');
         Route::post('/customers/{customer}', [CustomerController::class, 'update'])->whereNumber('customer')->name('staff.customers.update');
