@@ -35,3 +35,6 @@ Schedule::command('telispire:rotate-password')->dailyAt('04:23')->name('telispir
 
 // Port-ins (owner, Dec 8 2026): open ports are checked at the carrier every 15 minutes; auto-cancel after 30 days.
 Schedule::command('lines:check-ports')->everyFifteenMinutes()->name('lines-check-ports')->withoutOverlapping();
+
+// Activation orders (docs/portal-activation-spec.md): unanswered activations and paid lines not finished, every minute.
+Schedule::command('orders:watch')->everyMinute()->name('orders-watch')->withoutOverlapping(10);

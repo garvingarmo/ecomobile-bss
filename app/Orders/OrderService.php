@@ -34,6 +34,9 @@ final class OrderService
 
     public const NOTHING = 'Nothing was activated or charged. Please fix the highlighted lines.';
 
+    /** Seconds an order waits for the activation gate (tests set 0). */
+    public static int $gateWait = 75;
+
     public function __construct(private readonly LineService $lines, private readonly PlanPricing $pricing) {}
 
     /**
@@ -178,6 +181,25 @@ final class OrderService
             throw $e;
         }
 
+        // One order at a time goes to the carriers (the portal's activation gate): from its first check until its last
+        // line is answered. Waits up to 75 s; then nothing is sent.
+        $gate = \Illuminate\Support\Facades\Cache::lock('activation-gate', 600);
+        try {
+            $gate->block(self::$gateWait);
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            $order->delete();
+            throw ValidationException::withMessages(['order' => 'Many activations are being sent right now. Nothing was activated or charged: please try again in a minute.']);
+        }
+        try {
+            return $this->send($order, $lines, $customerData, $addTo, $zip, $paid, $by);
+        } finally {
+            $gate->release();
+        }
+    }
+
+    /** The carrier part of an order, inside the gate. */
+    private function send(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by): Order
+    {
         // Every line checked before anything is created: nothing is activated when one fails.
         $problems = [];
         foreach ($lines as $i => $l) {
@@ -243,13 +265,16 @@ final class OrderService
         };
         $message = match ($status) {
             'active' => $line->attention ?: 'Activated.',
-            'waiting' => 'Activated; waiting for payment'.($line->attention ? ': '.$line->attention : '.'),
+            'waiting' => $ol->order->paid ? 'Activated; the top-up has not gone through yet'.($line->attention ? ': '.$line->attention : '.').' The order keeps trying.'
+                : 'Activated; waiting for payment (Top up on the line).',
             'port_pending' => 'Port submitted: the line activates when the number moves.',
-            'checking' => $line->attention ?: 'No answer from the carrier: checking.',
+            'checking' => 'No answer from the carrier: the SIM is held and checked every minute.',
             default => $problem ?? $line?->attention ?? 'Not activated.',
         };
+        $watch = $status === 'checking' || ($status === 'waiting' && $ol->order->paid);
         $ol->update(['status' => $status, 'line_id' => $line?->exists ? $line->id : null, 'msisdn' => $line?->msisdn,
-            'message' => mb_substr($message, 0, 255), 'lock_key' => $status === 'failed' ? null : $ol->lock_key]);
+            'message' => mb_substr($message, 0, 255), 'lock_key' => $status === 'failed' ? null : $ol->lock_key,
+            'next_check_at' => $watch ? now()->addMinute() : null]);
     }
 
     /** The port part of one order line as the request portFields() reads. */

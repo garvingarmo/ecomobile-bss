@@ -22,8 +22,8 @@ The full study text is kept below the plan.
 | Guards: rate limits, daily limits, catalog, balance, service switches, Turnstile | none | BSS: rate limits, service switches per carrier, plan offered in the state; dealer balance, catalogs and limits stay in the portal (the portal checks before it calls the BSS API) |
 | Dealer emails (port completed / resolution / cancelled / expired), alerts to EcoMobile | none | notices workstream |
 
-Build order: (1) ✅ Dec 8 2026: orders + order lines + multi-line New activation page and Add a line (/activation, /activation/add-line, /orders/{id}); (2) the step engine (gate,
-pre-checks, checking / rechecks, line watch); (3) order queue page; (4) eSIM QR; (5) bulk activation; (6) the same
+Build order: (1) ✅ Dec 8 2026: orders + order lines + multi-line New activation page and Add a line (/activation, /activation/add-line, /orders/{id}); (2) ✅ Dec 8 2026: the step engine (gate,
+pre-checks, checking / rechecks, order watch: `orders:watch`); (3) order queue page; (4) eSIM QR; (5) bulk activation; (6) the same
 engine behind the BSS API for the portal.
 
 ## Study: how the portal works today (release/3.20)

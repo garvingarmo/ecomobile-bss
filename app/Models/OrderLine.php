@@ -11,11 +11,11 @@ class OrderLine extends Model
         'checking' => 'Checking', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
 
     protected $fillable = ['order_id', 'line_no', 'carrier_id', 'plan_id', 'retail_cents', 'is_esim', 'iccid', 'imei', 'is_port', 'port_number',
-        'lock_key', 'wifi_calling', 'status', 'line_id', 'msisdn', 'message'];
+        'lock_key', 'wifi_calling', 'status', 'line_id', 'msisdn', 'message', 'checks', 'next_check_at', 'alerted_at'];
 
     protected function casts(): array
     {
-        return ['is_esim' => 'boolean', 'is_port' => 'boolean', 'wifi_calling' => 'boolean'];
+        return ['is_esim' => 'boolean', 'is_port' => 'boolean', 'wifi_calling' => 'boolean', 'next_check_at' => 'datetime', 'alerted_at' => 'datetime'];
     }
 
     public function order(): BelongsTo

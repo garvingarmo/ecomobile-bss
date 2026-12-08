@@ -26,8 +26,29 @@ class FakeSupplier implements Supplier
         return $this->code;
     }
 
+    /** Test switches: activations with no answer (by SIM), SIM status per SIM (INUSE, AVAILABLE), plan changes refused. */
+    public static array $noAnswer = [];
+
+    public static array $simStatus = [];
+
+    public static bool $refusePlans = false;
+
+    public static function reset(): void
+    {
+        self::$noAnswer = [];
+        self::$simStatus = [];
+        self::$refusePlans = false;
+        self::$portStatus = [];
+    }
+
     public function querySim(string $iccid): SupplierResult
     {
+        if (isset(self::$simStatus[$iccid])) {
+            $inUse = strtoupper(self::$simStatus[$iccid]) === 'INUSE';
+
+            return $this->ok(['iccid' => $iccid, 'status' => strtolower(self::$simStatus[$iccid]), 'activation_eligible' => ! $inUse]);
+        }
+
         return match (true) {
             str_ends_with($iccid, '0000') => $this->failed('SIM_NOT_FOUND', 'SIM not found.'),
             str_ends_with($iccid, '9999') => $this->unknown(),
@@ -37,6 +58,9 @@ class FakeSupplier implements Supplier
 
     public function activate(ActivationRequest $request): SupplierResult
     {
+        if (in_array($request->iccid, self::$noAnswer, true)) {
+            return $this->unknown();
+        }
         if (str_ends_with($request->iccid, '0000')) {
             return $this->failed('SIM_NOT_AVAILABLE', 'SIM cannot be activated.');
         }
@@ -64,11 +88,19 @@ class FakeSupplier implements Supplier
     /** A plan code ending in FAIL is refused; one ending in NOANSWER gets no answer. */
     public function purchasePlan(string $msisdn, string $planCode, ?Address $e911 = null): SupplierResult
     {
+        if (self::$refusePlans) {
+            return $this->failed('REFUSED', 'Plan refused (test).');
+        }
+
         return $this->byCode($planCode, ['msisdn' => $msisdn, 'plan_code' => $planCode]);
     }
 
     public function changePlan(string $msisdn, string $iccid, string $planCode, ?Address $e911 = null): SupplierResult
     {
+        if (self::$refusePlans) {
+            return $this->failed('REFUSED', 'Plan refused (test).');
+        }
+
         return $this->byCode($planCode, ['msisdn' => $msisdn, 'plan_code' => $planCode]);
     }
 

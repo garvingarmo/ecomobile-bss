@@ -221,6 +221,56 @@ class LineService
     }
 
     /**
+     * An activation the carrier did not answer (line "activating"): asks for the SIM. In use → it was activated; the
+     * line is completed as a normal activation, except that the number is unknown (staff enter it from the carrier's
+     * portal; the order watch then tops it up). Still free → 'free' (the caller decides when to give up). Returns
+     * 'activated', 'free' or 'unknown'.
+     */
+    public function recheckActivation(Line $line, string $by): string
+    {
+        if ($line->status !== 'activating') {
+            return 'activated';
+        }
+        $r = $this->call($line, 'sim_status', 'SIM check after no answer', $by, fn (Supplier $s) => $s->querySim($line->iccid));
+        if (! $r->ok()) {
+            return 'unknown';
+        }
+        $status = strtolower((string) ($r->data['status'] ?? ''));
+        $inUse = ($r->data['activation_eligible'] ?? null) === false || in_array($status, ['inuse', 'in_use', 'active', 'used'], true);
+        if (! $inUse) {
+            return 'free';
+        }
+        $cp = $this->carrierPlan($line->plan, $line->carrier);
+        $startPlan = $this->activationPlan($line->carrier) ?? $cp;
+        $waiting = $startPlan->id !== $cp->id;
+        $line->update(['status' => $waiting ? 'pending_payment' : 'active', 'carrier_plan_id' => $startPlan->id,
+            'home_billing_code_id' => $cp->billing_code_id, 'billing_code_id' => $cp->billing_code_id, 'activated_at' => now(), 'hotlined' => $waiting,
+            'paid_through' => $waiting ? null : $this->periodEnd($line->plan),
+            'attention' => 'Activated at '.$line->carrier->name.' (its answer was lost): enter the number from the carrier\'s portal.']);
+        $reservation = \App\Models\Sim::where('iccid', $line->iccid)->value('reservation');
+        if ($reservation) {
+            $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
+        }
+        $this->event($line, 'activated', 'Activated (found by the SIM check after no answer); number unknown', ['sim_status' => $status], $by);
+
+        return 'activated';
+    }
+
+    /** An unanswered activation that never went through: the line fails and its SIM goes back to stock. */
+    public function abandonActivation(Line $line, string $by, string $why): void
+    {
+        if ($line->status !== 'activating') {
+            return;
+        }
+        $line->update(['status' => 'failed', 'attention' => $why]);
+        $reservation = \App\Models\Sim::where('iccid', $line->iccid)->value('reservation');
+        if ($reservation) {
+            $this->inventory->release($reservation, 'not activated: '.$why, $by);
+        }
+        $this->event($line, 'step_failed', 'Not activated: '.$why, [], $by);
+    }
+
+    /**
      * Asks the carrier where a port-in stands and acts on it: completed → the line activates (and is topped up when it was
      * paid); cancelled → the line fails; needs a fix → staff are told. Returns the status.
      */

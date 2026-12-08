@@ -70,6 +70,13 @@ final class SettingsRegistry
             ['required' => 'Required', 'optional' => 'Optional', 'off' => 'Not asked']],
         'activation.sim_in_inventory' => ['activation', 'SIM must be in BSS inventory', 'bool', false, null, null,
             'On: a SIM not in the BSS inventory is refused. Off: it is checked with the carrier only (until the carrier\'s SIM files are imported). A SIM that is in inventory must always be free and belong to the chosen carrier.'],
+        // The order engine (dealer portal flow, docs/portal-activation-spec.md, Dec 8 2026).
+        'activation.noanswer_minutes' => ['activation', 'No answer: keep checking for (minutes)', 'int', 15, 5, 120,
+            'When the carrier does not answer an activation, the SIM stays held and is checked every minute for this long. In use at the carrier: activated (staff enter the number). Still free after this time: not activated, the SIM is freed.'],
+        'activation.watch_alert_minutes' => ['activation', 'Waiting line: alert after (minutes)', 'int', 60, 10, 1440,
+            'A paid line still waiting (top-up not through, or number unknown) is flagged for staff after this long.'],
+        'activation.watch_give_up_hours' => ['activation', 'Waiting line: give up after (hours)', 'int', 72, 1, 336,
+            'After this long the order stops trying; the line stays as it is at the carrier and is flagged for staff to finish or disconnect.'],
         'activation.send_holder_to_carrier' => ['activation', 'Send the service address as the E911 address', 'bool', true, null, null,
             'On: the service address goes to the carrier as the E911 address (Wi-Fi Calling) with the activation, plan purchases and plan changes, and Wi-Fi Calling is added when the carrier did not. Off: no E911 address is sent.'],
 

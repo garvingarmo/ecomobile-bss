@@ -83,6 +83,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/activation/add-line/{customer}', [\App\Http\Controllers\Staff\OrderController::class, 'storeAdd'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.orders.store-add');
         Route::post('/activation/check', [\App\Http\Controllers\Staff\OrderController::class, 'check'])->middleware('throttle:60,1')->name('staff.orders.check');
         Route::get('/orders/{order}', [\App\Http\Controllers\Staff\OrderController::class, 'show'])->whereNumber('order')->name('staff.orders.show');
+        Route::post('/orders/{order}/lines/{orderLine}/check', [\App\Http\Controllers\Staff\OrderController::class, 'checkLine'])->whereNumber(['order', 'orderLine'])->middleware('throttle:20,1')->name('staff.orders.line.check');
         Route::post('/customers', [CustomerController::class, 'store'])->middleware('throttle:30,1')->name('staff.customers.store');
         Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->whereNumber('customer')->name('staff.customers.edit');
         Route::post('/customers/{customer}', [CustomerController::class, 'update'])->whereNumber('customer')->name('staff.customers.update');

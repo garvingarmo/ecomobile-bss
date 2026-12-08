@@ -64,6 +64,22 @@ class OrderController
         return view('staff.orders.show', ['order' => $order->load(['lines.carrier', 'lines.plan', 'lines.line', 'customerRecord'])]);
     }
 
+    /** "Check now" on a line that is checking or waiting. */
+    public function checkLine(Request $request, Order $order, \App\Models\OrderLine $orderLine, \App\Orders\OrderWatch $watch): RedirectResponse
+    {
+        abort_unless($orderLine->order_id === $order->id, 404);
+        if (! in_array($orderLine->status, ['checking', 'waiting'], true)) {
+            return back()->with('ok', 'This line is '.(\App\Models\OrderLine::LABELS[$orderLine->status] ?? $orderLine->status).'.');
+        }
+        try {
+            $r = $watch->check($orderLine, $request->user()->name.' <'.$request->user()->email.'>');
+        } catch (LineProblem $e) {
+            return back()->withErrors(['line' => $e->getMessage()]);
+        }
+
+        return back()->with($r === 'activated' ? 'ok' : 'warn', 'Line '.$orderLine->line_no.': '.$orderLine->fresh()->message);
+    }
+
     /** Live check of one SIM or port number (Check buttons). Read-only. */
     public function check(Request $request, LineService $lines): JsonResponse
     {

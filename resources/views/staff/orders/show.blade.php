@@ -10,6 +10,7 @@
         <x-slot:actions><a class="btn ghost" href="{{ route('staff.orders.new') }}">New activation</a>@if ($order->customerRecord?->status === 'active')<a class="btn ghost" href="{{ route('staff.orders.add-line', ['customer' => $order->customer_id]) }}">Add a line</a>@endif</x-slot:actions>
     </x-head>
 
+    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
     <x-section flush>
         <div class="table-scroll"><table>
             <thead><tr><th>#</th><th>Network</th><th>Plan</th><th>Retail</th><th>Status</th><th>Number</th><th>SIM</th><th>Wi-Fi Calling</th><th>Message</th></tr></thead>
@@ -24,7 +25,7 @@
                     <td>@if ($ol->line && $ol->msisdn)<a href="{{ route('staff.lines.show', $ol->line) }}"><b>{{ $ol->line->number() }}</b></a>@elseif ($ol->line)<a href="{{ route('staff.lines.show', $ol->line) }}">Open line</a>@else – @endif @if ($ol->is_port)<span class="sub">Port {{ \App\Lines\LineService::formatNumber((string) $ol->port_number) }}</span>@endif</td>
                     <td><span class="code">{{ $ol->iccid ?? '–' }}</span><span class="sub">{{ $ol->is_esim ? 'eSIM' : 'Physical SIM' }}</span></td>
                     <td>{{ $ol->wifi_calling ? ($ol->line?->wifi_calling === 'on' ? 'On' : 'On (asked)') : 'Off' }}</td>
-                    <td class="wrap">{{ $ol->message }}</td>
+                    <td class="wrap">{{ $ol->message }}@if (in_array($ol->status, ['checking', 'waiting'], true))<form method="post" action="{{ route('staff.orders.line.check', [$order, $ol]) }}" style="margin-top:6px">@csrf<button class="btn ghost sm" type="submit">Check now</button>@if ($ol->next_check_at)<span class="sub" style="display:inline;margin-left:6px">next automatic check {{ $ol->next_check_at->diffForHumans() }}</span>@endif</form>@endif</td>
                 </tr>
             @endforeach
             </tbody>
