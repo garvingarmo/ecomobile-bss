@@ -9,13 +9,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** An activation order: one customer, 1–10 lines (docs/portal-activation-spec.md). */
 class Order extends Model
 {
-    public const STATUSES = ['processing' => 'Processing', 'done' => 'Completed', 'waiting' => 'Waiting', 'partial' => 'Partly done', 'failed' => 'Failed'];
+    public const STATUSES = ['saved' => 'Saved', 'processing' => 'Processing', 'done' => 'Completed', 'partial' => 'Partly done', 'failed' => 'Failed',
+        'waiting' => 'Waiting', 'cancelled' => 'Cancelled'];
 
-    protected $fillable = ['kind', 'status', 'customer_id', 'customer', 'line_count', 'retail_cents', 'paid', 'channel', 'dealer_ref', 'message', 'created_by'];
+    protected $fillable = ['kind', 'status', 'customer_id', 'customer', 'line_count', 'retail_cents', 'paid', 'channel', 'dealer_ref', 'message', 'draft', 'created_by'];
 
     protected function casts(): array
     {
-        return ['customer' => 'array', 'paid' => 'boolean'];
+        return ['customer' => 'array', 'paid' => 'boolean', 'draft' => 'encrypted:array'];
     }
 
     public function lines(): HasMany
@@ -44,8 +45,20 @@ class Order extends Model
         $this->update(['status' => $status, 'message' => "{$ok} of {$s->count()} line(s) activated".($wait ? ", {$wait} waiting" : '').'.']);
     }
 
+    protected $hidden = ['draft'];
+
     public function label(): string
     {
-        return '#'.$this->id;
+        return ($this->status === 'saved' || $this->status === 'cancelled' && $this->draft ? 'Q-' : '#').$this->id;
+    }
+
+    /** "TMO new (SIM): waiting", one per line, for the queue. */
+    public function summary(): string
+    {
+        if ($this->draft) {
+            return collect((array) ($this->draft['lines'] ?? []))->map(fn ($l) => (($l['type'] ?? 'new') === 'port' ? 'port' : 'new').' ('.(($l['esim'] ?? '0') === '1' ? 'eSIM' : 'SIM').')')->implode(', ');
+        }
+
+        return $this->lines->map(fn ($l) => ($l->is_port ? 'port' : 'new').' ('.($l->is_esim ? 'eSIM' : 'SIM').'): '.strtolower(OrderLine::LABELS[$l->status] ?? $l->status))->implode(', ');
     }
 }

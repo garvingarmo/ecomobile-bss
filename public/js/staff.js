@@ -142,4 +142,18 @@
             if (b && b.getAttribute('data-submit-label')) { setTimeout(function () { b.disabled = true; b.textContent = b.getAttribute('data-submit-label'); }, 0); }
         });
     }
+
+    // Order queue: auto refresh (remembered in this browser).
+    var auto = document.querySelector('input[data-auto-refresh]');
+    if (auto) {
+        var key = 'bss-auto-refresh:' + location.pathname;
+        try { auto.checked = localStorage.getItem(key) === '1'; } catch (e) { /* storage off */ }
+        var timer = null;
+        var arm = function () {
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (auto.checked) { timer = setTimeout(function () { location.reload(); }, parseInt(auto.getAttribute('data-auto-refresh'), 10) * 1000); }
+        };
+        auto.addEventListener('change', function () { try { localStorage.setItem(key, auto.checked ? '1' : '0'); } catch (e) { /* storage off */ } arm(); });
+        arm();
+    }
 })();

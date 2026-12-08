@@ -26,6 +26,7 @@
     @if ($action)
         <form method="post" action="{{ $action }}" autocomplete="off" data-order data-check-url="{{ route('staff.orders.check') }}">
             @csrf
+            @if ($draft ?? null)<input type="hidden" name="resume" value="{{ $draft->id }}"><p class="msg warn">Resumed saved order Q-{{ $draft->id }}. Port PINs are never saved: enter them again.</p>@endif
             @if ($mode === 'new')
                 <x-section title="Customer" lead="The ZIP decides the plans offered in that state and the area code of new numbers; it is also the Wi-Fi Calling (E911) address.">
                     @include('staff.customers._fields', ['customer' => new \App\Models\Customer])
@@ -41,7 +42,7 @@
                 <template data-line-template>@include('staff.orders._line', ['i' => '__I__', 'l' => [], 'errors' => new \Illuminate\Support\ViewErrorBag])</template>
                 <button type="button" class="btn ghost" data-add-line style="margin-top:12px">Add another line</button>
                 <div class="field wide checks" style="margin-top:16px"><label><input type="hidden" name="paid" value="0"><input type="checkbox" name="paid" value="1" @checked(old('paid', '1') === '1')> Top-up paid: start the plans right after activation</label><div class="hint">Off: the lines wait on the carrier's activation plan (hotlined) until Top up is pressed on each line.</div></div>
-                <div class="form-foot"><span class="order-total" data-total></span><button class="btn" type="submit" data-submit-label="Activating… (up to a minute per line)">Activate</button></div>
+                <div class="form-foot"><span class="order-total" data-total></span><button class="btn ghost" type="submit" name="action" value="save" formnovalidate>Save order</button><button class="btn" type="submit" name="action" value="activate" data-submit-label="Activating… (up to a minute per line)">Activate</button></div>
             </x-section>
         </form>
     @endif
