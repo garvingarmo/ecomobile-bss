@@ -74,7 +74,21 @@ class Bridge
 
         return ['status' => trim((string) ($q['LINE_INQ']['ACCOUNTSTATUS'] ?? ($b['ACCOUNTSTATUS'] ?? ''))),
             'renews' => self::date($b['NEXT_RENEWAL'] ?? null), 'data_kb' => is_numeric($b['DATA'] ?? null) ? (float) $b['DATA'] : null,
-            'activated' => self::date($q['LINE_INQ']['ACTIVATIONDATE'] ?? null), 'mdn' => trim((string) ($q['LINE_INQ']['MDN'] ?? ($q['MDN'] ?? '')))];
+            'activated' => self::date($q['LINE_INQ']['ACTIVATIONDATE'] ?? null), 'talk' => $b['TALK'] ?? null, 'text' => $b['TEXT'] ?? null, 'mdn' => trim((string) ($q['LINE_INQ']['MDN'] ?? ($q['MDN'] ?? '')))];
+    }
+
+    /** The carrier's status in plain words, as the dealer portal (CustomerLookup::liveWord): wording and case vary. */
+    public static function liveWord(string $s): string
+    {
+        $u = strtoupper(trim($s));
+
+        return match (true) {
+            $u === '' => '–',
+            str_starts_with($u, 'A') => 'Active',
+            str_starts_with($u, 'S') || str_contains($u, 'HOTLINE') => 'Suspended',
+            str_starts_with($u, 'D') || str_starts_with($u, 'C') => 'Deactivated',
+            default => trim($s),
+        };
     }
 
     /** A line found by number: Telgoo5's record, compared with the BSS line when there is one. */

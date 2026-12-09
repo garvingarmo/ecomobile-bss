@@ -79,7 +79,7 @@ class Telgoo5BridgeTest extends StaffTestCase
         }
         if ($action === 'line_inquiry') {
             return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
-                'LINE_INQ' => ['ACCOUNTSTATUS' => 'Active', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
+                'LINE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE-ON', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
         if ($action === 'add_wallet') {
             return $ok(['wallet_balance' => $p['amount']]);
@@ -248,6 +248,7 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->post(route('staff.profile.live', [$line->customer, $line]))->assertSessionHas('live');
         $this->assertSame('3055550101', $this->sent('customer_info')[0]['mdn']);
         $this->assertSame('A1001', $this->sent('line_inquiry')[0]['enrollment_id']);
+        $this->assertSame(['Active', 'Suspended', 'Suspended', 'Deactivated', '–'], array_map([\App\Telgoo5\Bridge::class, 'liveWord'], ['active', 'SUSPEND', 'Hotlined-HOTLINE', 'Deactivate', '']));
         $this->assertSame(['A1001', '102718'], [$line->fresh()->t5_enrollment_id, $line->customer->fresh()->t5_account_number]);
         $live = session('live')['facts'];
         $this->assertSame(['Active', '2026-12-20', '2026-01-05', '2.00 GB'], [$live['Status at the carrier'], $live['Next renewal'], $live['Activated at the carrier'], $live['Carrier package balance']]);

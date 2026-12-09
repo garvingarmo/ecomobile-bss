@@ -146,7 +146,8 @@ class ProfileController
                     }
                 }
                 $l = $bridge->live($line->t5_enrollment_id);
-                $out = $l === null ? null : ['Status at the carrier' => $l['status'] ?: '–', 'Next renewal' => $l['renews'] ?? '–',
+                $out = $l === null ? null : ['Status at the carrier' => \App\Telgoo5\Bridge::liveWord((string) $l['status']), 'Next renewal' => $l['renews'] ?? '–',
+                    'Talk / text balance' => ($l['talk'] ?? '–').' / '.($l['text'] ?? '–'),
                     'Activated at the carrier' => $l['activated'] ?? '–',
                     'Carrier package balance' => $l['data_kb'] !== null ? number_format($l['data_kb'] / 1048576, 2).' GB' : '–', 'Source' => 'Telgoo5 Live Status (line_inquiry)'];
             } else {
