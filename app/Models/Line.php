@@ -28,6 +28,26 @@ class Line extends Model
         return $this->managed_by === 'telgoo5' || $this->customer?->managed_by === 'telgoo5';
     }
 
+    public function ildAccount(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(IldAccount::class);
+    }
+
+    protected static function booted(): void
+    {
+        // a number set or changed, or a line started: its NetworkIP PIN is created / re-linked right after (App\Ild\IldService)
+        static::saved(function (Line $line) {
+            if (($line->wasChanged('msisdn') || $line->wasChanged('status') || $line->wasRecentlyCreated) && config('services.networkip.enabled')) {
+                $id = $line->id;
+                dispatch(function () use ($id) {
+                    if ($l = Line::with('carrier')->find($id)) {
+                        app(\App\Ild\IldService::class)->ensure($l, 'line change');
+                    }
+                })->afterCommit();
+            }
+        });
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);

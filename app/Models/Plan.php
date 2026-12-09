@@ -15,6 +15,8 @@ class Plan extends Model
 
     public const ADDON_TYPES = ['data' => 'Data', 'ild' => 'International calling', 'service' => 'Third-party service (e.g. handset insurance)', 'other' => 'Other'];
 
+    public const ILD_KINDS = ['unlimited' => 'Unlimited ILD', 'paygo' => 'PayGo (pay as you go)', 'promo' => 'Promo'];
+
     public const LINK_GIVEN = ['activation_renewal' => 'At activation and every renewal', 'activation' => 'Only at activation'];
 
     public const PLAN_TYPES = ['talk_text_data' => 'Talk, text & data', 'data_only' => 'Data only', 'talk_text' => 'Talk & text', 'other' => 'Other'];
@@ -24,7 +26,7 @@ class Plan extends Model
     public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'Staff (CSR)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
     public const NETWORKS = ['tmo' => 'T-Mobile', 'att' => 'AT&T', 'vzw' => 'Verizon'];
 
-    protected $fillable = ['code', 'kind', 'addon_validity', 'addon_type', 'portal_plan_id', 't5_plan_code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    protected $fillable = ['code', 'kind', 'addon_validity', 'addon_type', 'ild_kind', 'portal_plan_id', 't5_plan_code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'status', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'allow_new', 'allow_port_in', 'esim_allowed', 'physical_allowed',

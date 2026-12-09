@@ -19,7 +19,7 @@ use InvalidArgumentException;
 class PlanService
 {
     /** Fields edited on the plan form. */
-    public const DETAIL_FIELDS = ['kind', 'addon_validity', 'addon_type', 'internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    public const DETAIL_FIELDS = ['kind', 'addon_validity', 'addon_type', 'ild_kind', 'internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'allow_new', 'allow_port_in', 'esim_allowed', 'physical_allowed',

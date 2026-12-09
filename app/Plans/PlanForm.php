@@ -20,7 +20,7 @@ final class PlanForm
             'internal_name' => ['required', 'string', 'max:150'],
             'kind' => ['nullable', Rule::in(array_keys(Plan::KINDS))],
             'addon_validity' => ['nullable', Rule::in(array_keys(Plan::ADDON_VALIDITY))],
-            'addon_type' => ['nullable', Rule::in(array_keys(Plan::ADDON_TYPES))],
+            'ild_kind' => ['nullable', Rule::in(array_keys(Plan::ILD_KINDS))], 'addon_type' => ['nullable', Rule::in(array_keys(Plan::ADDON_TYPES))],
             't5_plan_code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/'],
             'portal_plan_id' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9-]+$/', Rule::unique('plans', 'portal_plan_id')->ignore($plan?->id)],
             'name' => ['required', 'string', 'max:150'],
@@ -61,7 +61,7 @@ final class PlanForm
 
     public static function data(Request $request): array
     {
-        $d = $request->only(['code', 'kind', 'addon_validity', 'addon_type', 'internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+        $d = $request->only(['code', 'kind', 'addon_validity', 'addon_type', 'ild_kind', 'internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
             'group', 'display_order', 'max_lines', 'networks', 'talk_minutes', 'texts', 'data_mb', 'high_speed_mb',
             'after_high_speed', 'hotspot_mb', 'cycle_type', 'cycle_days', 'grace_days', 'number_retention_days',
             'fallback_plan_id', 'max_cycles_per_customer', 'advance_months_max', 'advance_discount_pct', 'tax_mode',
@@ -73,6 +73,7 @@ final class PlanForm
         $d['kind'] = in_array($d['kind'] ?? null, array_keys(Plan::KINDS), true) ? $d['kind'] : 'plan';
         $d['addon_validity'] = $d['kind'] === 'addon' ? ($d['addon_validity'] ?? 'period') : null;
         $d['addon_type'] = in_array($d['addon_type'] ?? null, array_keys(Plan::ADDON_TYPES), true) ? $d['addon_type'] : 'data';
+        $d['ild_kind'] = $d['addon_type'] === 'ild' && in_array($d['ild_kind'] ?? null, array_keys(Plan::ILD_KINDS), true) ? $d['ild_kind'] : null;
         // sold for new numbers / port-ins: on unless switched off (the form sends 0 for an unticked box; a plan file may leave them out)
         $d['allow_new'] = $request->boolean('allow_new', true);
         $d['allow_port_in'] = $request->boolean('allow_port_in', true);

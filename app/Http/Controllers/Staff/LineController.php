@@ -197,6 +197,22 @@ class LineController
         });
     }
 
+    /** NetworkIP PIN: create / re-link it now. */
+    public function ildEnsure(Request $request, Line $line, \App\Ild\IldService $ild): RedirectResponse
+    {
+        return back()->with('ok', 'International calling: '.$ild->ensure($line->load('carrier'), $this->by($request)).'.');
+    }
+
+    /** An international calling top-up (Unlimited, PayGo, Promo) on the line's PIN: paid, or free (payment skipped). */
+    public function ildTopUp(Request $request, Line $line, \App\Ild\IldService $ild): RedirectResponse
+    {
+        $d = $request->validate(['addon' => ['required', 'string', 'max:40'], 'free' => ['required', 'in:0,1'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $addon = Plan::where('code', $d['addon'])->where('kind', 'addon')->where('status', 'active')->firstOrFail();
+        $r = $ild->topUp($line->load('carrier'), $addon, $d['free'] === '1', $this->by($request).' ('.$d['reason'].')');
+
+        return $r['ok'] ? back()->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
+    }
+
     private function run(callable $fn): RedirectResponse
     {
         try {

@@ -94,11 +94,15 @@ final class Integrations
             ],
             'networkip' => [
                 'name' => 'NetworkIP', 'kind' => 'International calling',
-                'used_for' => 'International calling (ILD) for PWG lines: every PWG activation needs a NetworkIP account. Today Telgoo5 creates them for the lines it activates. The BSS will create them itself once it creates PWG lines directly or takes customers over from Telgoo5. Not connected yet: the dealer portal had a manual NetworkIP page (createAccount, findPinByRegisteredPhoneNumber, addRegisteredPhoneNumber), removed Nov 2026; the BSS connection is built from it when needed.',
+                'used_for' => 'International calling (ILD) for PWG lines: every PWG activation needs a NetworkIP account. Today Telgoo5 creates them for the lines it activates. The BSS will create them itself once it creates PWG lines directly or takes customers over from Telgoo5. Connection built from the dealer portal\'s old NetworkIP page (createAccount, findPinByRegisteredPhoneNumber, addRegisteredPhoneNumber, requestAccountReload); PayGo / Promo codes and removing an old number wait for NetworkIP\'s full documentation.',
                 'secrets' => ['NETWORKIP_USERNAME' => ['services.networkip.username', 'Username'], 'NETWORKIP_CHECK_KEY' => ['services.networkip.check_key', 'Check key']],
                 'plain' => ['base_url' => ['services.networkip.base_url', 'API address', 'url', 'NETWORKIP_BASE_URL', null, 'SOAP service (the dealer portal used /mobileopild).'],
                     'customer' => ['services.networkip.customer', 'Customer ID', 'text', 'NETWORKIP_CUSTOMER', null, null],
-                    'sub_customer' => ['services.networkip.sub_customer', 'Sub-customer ID', 'text', 'NETWORKIP_SUB_CUSTOMER', null, null]],
+                    'sub_customer' => ['services.networkip.sub_customer', 'Sub-customer ID', 'text', 'NETWORKIP_SUB_CUSTOMER', null, null],
+                    'enabled' => ['services.networkip.enabled', 'PINs for BSS lines', 'bool', 'NETWORKIP_ENABLED', null, 'On: every PWG line the BSS runs gets its NetworkIP PIN, linked to its number (re-linked when it changes). Lines Telgoo5 runs: Telgoo5 does it.'],
+                    'trans_code_unlimited' => ['services.networkip.trans_code_unlimited', 'Unlimited ILD top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_UNLIMITED', null, 'UILD in the old connection.'],
+                    'trans_code_paygo' => ['services.networkip.trans_code_paygo', 'PayGo top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_PAYGO', null, 'From NetworkIP\'s documentation; empty = not offered yet.'],
+                    'trans_code_promo' => ['services.networkip.trans_code_promo', 'Promo top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_PROMO', null, 'From NetworkIP\'s documentation; empty = not offered yet.']],
             ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',

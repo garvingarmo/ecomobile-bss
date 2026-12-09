@@ -119,7 +119,7 @@ class PlanCatalog
                 $price = $this->pricing->current($p);
 
                 return ['code' => $p->code, 'name' => $p->name, 'description' => $p->description, 'short_name' => self::shortName($p),
-                    'type' => $p->addon_type ?? 'data',
+                    'type' => $p->addon_type ?? 'data', 'ild_kind' => $p->ild_kind,
                     'data_mb' => $p->unlimited_data ? 'unlimited' : (int) ($p->high_speed_mb ?: $p->data_mb),
                     'validity' => $p->addon_validity === 'days' ? ['type' => 'days', 'days' => (int) $p->cycle_days] : ['type' => 'period'],
                     'price_cents' => $price ? array_diff_key($price, ['source' => 1, 'first_line' => 1, 'extra_line' => 1]) : null,

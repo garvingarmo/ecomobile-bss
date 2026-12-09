@@ -38,3 +38,6 @@ Schedule::command('lines:check-ports')->everyFifteenMinutes()->name('lines-check
 
 // Activation orders (docs/portal-activation-spec.md): unanswered activations and paid lines not finished, every minute.
 Schedule::command('orders:watch')->everyMinute()->name('orders-watch')->withoutOverlapping(10);
+
+// NetworkIP PINs for BSS-run PWG lines: created / re-linked to the number (owner, Dec 9 2026)
+Schedule::command('ild:ensure')->everyFifteenMinutes()->name('ild-ensure')->withoutOverlapping();

@@ -74,6 +74,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
         Route::get('/port-ins', [LineController::class, 'portIns'])->name('staff.port-ins');
         Route::post('/lines/{line}/esim', [LineController::class, 'esim'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.esim');
+        Route::post('/lines/{line}/ild', [LineController::class, 'ildEnsure'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.ild.ensure');
         Route::post('/lines/{line}/port/check', [LineController::class, 'portCheck'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.check');
         Route::post('/lines/{line}/telgoo5/check', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'check'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.check');
     });
@@ -108,6 +109,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/telgoo5/give-top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'giveTopup'])->middleware('throttle:10,1')->name('staff.telgoo5.give-topup');
         Route::post('/telgoo5/top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'topUp'])->middleware('throttle:10,1')->name('staff.telgoo5.top-up');
         Route::post('/lines/{line}/telgoo5/take', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'take'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.take');
+        Route::post('/lines/{line}/ild/top-up', [LineController::class, 'ildTopUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.ild.top-up');
         Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
         Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
         Route::post('/lines/{line}/wifi-calling', [LineController::class, 'wifiCalling'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.wifi-calling');

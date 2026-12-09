@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature\Ild;
+
+use App\Ild\IldService;
+use App\Models\Carrier;
+use App\Models\Customer;
+use App\Models\IldAccount;
+use App\Models\Line;
+use App\Models\Plan;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\Staff\StaffTestCase;
+
+/** NetworkIP PINs (owner, Dec 9 2026): every BSS-run PWG line has one, linked to its number; international calling top-ups. */
+class NetworkIpTest extends StaffTestCase
+{
+    /** NetworkIP's accounts: pin => registered numbers */
+    private array $pins = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        Carrier::where('code', 'pwg')->update(['handled_by' => 'bss']);
+        config(['services.networkip' => array_merge(config('services.networkip'), ['enabled' => true, 'base_url' => 'https://nip.test/mobileopild',
+            'username' => 'eco', 'check_key' => 'not-a-real-key', 'customer' => 'CUST', 'sub_customer' => 'ECOMOBILEAPI'])]);
+        Http::fake(function (HttpRequest $r) {
+            $f = $r->data();
+            $ok = fn (array $x = []) => Http::response(http_build_query(['faultCode' => 0, 'faultString' => 'OK'] + $x));
+
+            return match ($f['method']) {
+                'findPinByRegisteredPhoneNumber' => ($pin = collect($this->pins)->search(fn ($n) => in_array($f['phoneNumber'], $n, true))) !== false
+                    ? $ok(['pin' => $pin]) : Http::response('faultCode=404&faultString=PIN not found'),
+                'createAccount' => tap($ok(), function () use ($f) { $this->pins[$f['account']] = []; }),
+                'addRegisteredPhoneNumber' => tap($ok(), function () use ($f) { $this->pins[$f['pin']][] = $f['phoneNumber']; }),
+                'requestAccountReload' => $ok(['unlimitedEnabled' => 'true']),
+                default => Http::response('faultCode=1&faultString=unknown'),
+            };
+        });
+    }
+
+    private function line(string $msisdn = '3055550170'): Line
+    {
+        $c = Customer::create(['first_name' => 'Ana', 'last_name' => 'Ruiz', 'pin' => '4821', 'created_by' => 'test']);
+
+        return Line::create(['customer_id' => $c->id, 'carrier_id' => Carrier::where('code', 'pwg')->value('id'), 'plan_id' => Plan::first()->id,
+            'msisdn' => $msisdn, 'iccid' => '8901260000000001700', 'zip' => '33101', 'status' => 'active', 'created_by' => 'test']);
+    }
+
+    public function test_a_line_gets_its_pin_linked_to_its_number_and_relinked_when_the_number_changes(): void
+    {
+        $line = $this->line();   // the line's start creates the PIN at once
+        $a = IldAccount::where('line_id', $line->id)->sole();
+        $this->assertSame(['3055550170', '3055550170', 'active'], [$a->pin, $a->registered_msisdn, $a->status]);
+        $this->assertSame(['3055550170'], $this->pins['3055550170']);
+        $first = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('method', 'createAccount');
+        $this->assertSame([md5('not-a-real-key3055550170'), 'CUST', 'ECOMOBILEAPI', 'PAYGo', 'Unlimited'],
+            [$first['check'], $first['customer'], $first['dnisSet'], $first['retailPlan'], $first['unlimitedRatePlan']]);
+
+        $line->update(['msisdn' => '3055550171']);   // number change
+        $this->assertSame(['3055550171', '3055550170'], [$a->fresh()->registered_msisdn, $a->fresh()->pin]);   // same PIN, new number
+        $this->assertContains('3055550171', $this->pins['3055550170']);
+        $this->assertSame(1, \App\Models\SupplierCall::where('supplier', 'networkip')->where('operation', 'createAccount')->count());
+        $this->assertArrayNotHasKey('check', \App\Models\SupplierCall::where('supplier', 'networkip')->first()->request);   // never logged
+    }
+
+    public function test_lines_run_by_telgoo5_or_with_networkip_off_get_nothing_and_the_command_catches_up(): void
+    {
+        config(['services.networkip.enabled' => false]);
+        $line = $this->line();
+        $this->assertSame(0, IldAccount::count());
+        config(['services.networkip.enabled' => true]);
+        $this->artisan('ild:ensure')->assertSuccessful();
+        $this->assertSame('active', IldAccount::where('line_id', $line->id)->value('status'));
+
+        config(['services.networkip.enabled' => false]);
+        $t5 = $this->line('3055550180');
+        $t5->update(['managed_by' => 'telgoo5']);
+        config(['services.networkip.enabled' => true]);
+        $this->assertSame('not needed', app(IldService::class)->ensure($t5));
+    }
+
+    public function test_an_unlimited_ild_top_up_free_by_staff_and_paygo_waits_for_its_code(): void
+    {
+        $line = $this->line();
+        $base = Plan::first();
+        $svc = app(\App\Plans\PlanService::class);
+        $mk = function (string $code, string $kind) use ($svc, $base) {
+            $p = $svc->create(array_merge($base->only(\App\Plans\PlanService::DETAIL_FIELDS), ['code' => $code, 'kind' => 'addon', 'addon_type' => 'ild', 'ild_kind' => $kind,
+                'portal_plan_id' => null, 't5_plan_code' => 'X', 'name' => $code]), 'test', 'test');
+            $svc->setPrice($p, ['price' => 1000, 'activation_fee' => 0, 'sim_fee' => 0], null, 'next_renewal', 'test', 'test');
+            $svc->setStatus($p->fresh(), 'active', 'test', 'test');
+
+            return $p;
+        };
+        $mk('ILD-UNL', 'unlimited');
+        $mk('ILD-PAYGO', 'paygo');
+        $this->staff('admin');
+        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('International calling')->assertSee('Set (…0170)');
+        $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-UNL', 'free' => '1', 'reason' => 'courtesy'])->assertSessionHas('ok', 'ILD-UNL given free.');
+        $reload = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('method', 'requestAccountReload');
+        $this->assertSame(['UILD', 'Unlimited', '10.00', '3055550170'], [$reload['transCode'], $reload['retailPlan'], $reload['adjustment'], $reload['account']]);
+        $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-PAYGO', 'free' => '0', 'reason' => 'bought'])->assertSessionHasErrors('line');
+    }
+}
