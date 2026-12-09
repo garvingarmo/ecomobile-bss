@@ -87,6 +87,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/notes/{note}/void', [\App\Http\Controllers\Staff\ProfileController::class, 'voidNote'])->whereNumber(['customer', 'note'])->name('staff.profile.notes.void');
         Route::post('/customers/{customer}/notifications', [\App\Http\Controllers\Staff\ProfileController::class, 'notifications'])->whereNumber('customer')->name('staff.profile.notifications');
         Route::post('/customers/{customer}/lines/{line}/live', [\App\Http\Controllers\Staff\ProfileController::class, 'live'])->whereNumber(['customer', 'line'])->middleware('throttle:20,1')->name('staff.profile.live');
+        Route::post('/lines/{line}/swap-request', [\App\Http\Controllers\Staff\LineRequestController::class, 'store'])->whereNumber('line')->middleware('throttle:10,1')->name('staff.lines.swap-request');
+        Route::post('/approvals/{lineRequest}/reject', [\App\Http\Controllers\Staff\LineRequestController::class, 'reject'])->whereNumber('lineRequest')->name('staff.approvals.reject');
         Route::post('/customers/{customer}/lines/{line}/send-qr', [\App\Http\Controllers\Staff\ProfileController::class, 'sendQr'])->whereNumber(['customer', 'line'])->middleware('throttle:5,1')->name('staff.profile.send-qr');
     });
     Route::middleware('staff.role:admin')->group(function () {
@@ -119,6 +121,9 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
+        Route::post('/telgoo5/plan', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'plan'])->middleware('throttle:20,1')->name('staff.telgoo5.plan');
+        Route::get('/approvals', [\App\Http\Controllers\Staff\LineRequestController::class, 'index'])->name('staff.approvals');
+        Route::post('/approvals/{lineRequest}/approve', [\App\Http\Controllers\Staff\LineRequestController::class, 'approve'])->whereNumber('lineRequest')->middleware('throttle:20,1')->name('staff.approvals.approve');
         Route::post('/telgoo5/give-top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'giveTopup'])->middleware('throttle:10,1')->name('staff.telgoo5.give-topup');
         Route::post('/telgoo5/top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'topUp'])->middleware('throttle:10,1')->name('staff.telgoo5.top-up');
         Route::post('/lines/{line}/telgoo5/take', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'take'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.take');

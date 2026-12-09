@@ -88,8 +88,19 @@ class CustomerLookupTest extends StaffTestCase
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'number', 'zip' => '92101', 'reason' => 'harassment'])
             ->assertRedirect(route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
         $this->assertSame('6195550000', $line->fresh()->msisdn);
-        $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'sim', 'new_sim' => '8901260000000009876', 'sim_reason' => 'lost', 'reason' => 'lost phone'])
+        // a SIM swap needs a second person: asked here, refused for the one who asked, approved by another admin
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '6195550000', 'change' => 'sim', 'reason' => 'x x x'])->assertSessionHasErrors('change');
+        $this->post(route('staff.lines.swap-request', $line), ['kind' => 'sim_swap', 'new_sim' => '8901260000000009876', 'sim_reason' => 'lost', 'reason' => 'lost phone'])
             ->assertSessionHas('ok');
+        $req = \App\Models\LineRequest::sole();
+        $this->post(route('staff.approvals.approve', $req))->assertSessionHasErrors('line');
+        $this->assertCount(0, Http::recorded()->filter(fn ($x) => ($x[0]->data()['action'] ?? '') === 'sim_swap'));
+        $second = \App\Models\User::factory()->create(['role' => 'admin', 'email' => 'second-admin@example.test']);
+        $second->forceFill(['two_factor_secret' => (new \App\Staff\TwoFactor)->newSecret(), 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($second);
+        $this->get(route('staff.approvals'))->assertOk()->assertSee('Approve and send')->assertSee('…9876');
+        $this->post(route('staff.approvals.approve', $req))->assertSessionHas('ok');
+        $this->assertSame('done', $req->fresh()->status);
         $swap = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('action', 'sim_swap');
         $this->assertSame(['8901260000000009876', 'LOST_BY_CUSTOMER', '55', 'eco', 'N'], [$swap['new_esn'], $swap['change_reason_process'], $swap['model_id'], $swap['store_id'], $swap['is_esim_swap']]);
     }

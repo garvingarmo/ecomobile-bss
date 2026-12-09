@@ -90,6 +90,8 @@ return [
         'timeout' => (int) env('TELGOO5_TIMEOUT', 50),
         // Telgoo5 raises an alarm above 50 requests a minute to one endpoint + action (owner, Dec 9 2026): each waits to stay at or under this
         'per_minute' => (int) env('TELGOO5_PER_MINUTE', 45),
+        // the disconnection reason (Telgoo5 PC448) sent when staff cancel a line
+        'cancel_issue_id' => env('TELGOO5_CANCEL_ISSUE_ID', ''),
         // new activations of carriers "Activated by Telgoo5" go through Telgoo5 (needs the bridge on too)
         'activations' => (bool) env('TELGOO5_ACTIVATIONS', false),
         // a free top-up (payment skipped, given by staff) is sent to Telgoo5's add_topup with this payment method

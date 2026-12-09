@@ -90,6 +90,7 @@ final class Integrations
                     'free_topup_method' => ['services.telgoo5.free_topup_method', 'Free top-up payment method', 'choice', 'TELGOO5_FREE_TOPUP_METHOD',
                         ['OTHER_PAYMENT_OPTION' => 'OTHER_PAYMENT_OPTION', 'CASH' => 'CASH'], 'What a free top-up (payment skipped) is sent as. Paid top-ups are sent as CASH (the money is taken before), as the dealer portal does.'],
                     'sim_swap_model_id' => ['services.telgoo5.sim_swap_model_id', 'SIM change: model ID of the new SIM', 'text', 'TELGOO5_SIM_SWAP_MODEL_ID', null, 'Empty: the line\'s current model (as the dealer portal\'s sim_swap_model_id setting).'],
+                    'cancel_issue_id' => ['services.telgoo5.cancel_issue_id', 'Cancel line: disconnection reason ID', 'text', 'TELGOO5_CANCEL_ISSUE_ID', null, 'Telgoo5 > Settings > Other Settings > Disconnection Reason (PC448). Needed for Cancel line on a line run by Telgoo5.'],
                     'per_minute' => ['services.telgoo5.per_minute', 'Requests per minute, per endpoint and action (at most)', 'int', 'TELGOO5_PER_MINUTE', null, 'Telgoo5 raises an alarm above 50 a minute to the same endpoint and action (e.g. customer_info). Each one is counted on its own across pages, API and commands, and waits to stay at or under this; 50 is the highest allowed.'],
                     'timeout' => ['services.telgoo5.timeout', 'Timeout (seconds)', 'int', 'TELGOO5_TIMEOUT', null, 'Calls that reach the carrier can take up to 50 seconds.'],
                 ],

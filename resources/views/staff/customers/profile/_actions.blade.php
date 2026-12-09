@@ -1,117 +1,197 @@
 {{--
-    Line actions (admin), the same cards for every line (owner, Dec 9 2026): a line flagged as run by Telgoo5 sends them to
-    Telgoo5, any other line to the BSS. Expects $l (the line), $t5Line, $c, $esim.
+    Line actions, the same cards for every line (owner, Dec 9 2026): a line flagged as run by Telgoo5 sends them to Telgoo5,
+    any other line to the BSS. Admins change lines; CSR staff can ask for a SIM / eSIM swap (another admin approves).
+    Expects $l (the line), $t5Line, $c, $esim, $admin.
 --}}
 @php
     $n = (string) $l->msisdn;
-    $canTopUp = in_array($l->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true);
+    $inService = in_array($l->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true);
     $ref = session('t5_topup_ref');
     $addons = $t5Line ? \App\Models\Plan::where('kind', 'addon')->where('status', 'active')->whereNotNull('t5_plan_code')->orderBy('display_order')->get()
         ->filter(fn ($a) => ($a->networks ?? []) === [] || array_intersect((array) $a->networks, (array) $l->carrier->networks)) : collect();
-    $plans = $t5Line ? collect() : \App\Http\Controllers\Staff\LineController::plans($l->carrier_id);
+    $plans = $t5Line
+        ? \App\Models\Plan::where('kind', 'plan')->where('status', 'active')->whereNotNull('t5_plan_code')->orderBy('display_order')->orderBy('name')->get()
+            ->filter(fn ($p) => ($p->networks ?? []) === [] || array_intersect((array) $p->networks, (array) $l->carrier->networks))
+        : \App\Http\Controllers\Staff\LineController::plans($l->carrier_id);
+    $currentPlanCode = $t5Line ? ($l->t5_data['plan_code'] ?? null) : null;
+    $pendingSwap = \App\Models\LineRequest::with('requester')->where('line_id', $l->id)->where('status', 'pending')->first();
+    $reasonField = '<input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">';
 @endphp
 <div class="full">
     <div class="sub-title" style="margin:4px 0 10px">Line actions{{ $t5Line ? ' · sent to Telgoo5' : '' }}</div>
+    @if (! $inService && $t5Line)
+        <div class="msg warn" style="margin:0 0 12px">This line is not in service ({{ Fmt::label($l->status) }}): Telgoo5 only takes changes on a line that is Active, Suspend or Dispatched.</div>
+    @endif
     <div class="pf-grid">
-        <x-section title="Top up / renew" :lead="$t5Line ? 'Cash already taken: the amount goes onto the line (a family member\'s renewal goes to the main line). Only Dispatched, Active or Suspend.' : 'Takes the plan price from the account wallet (a payment is added first for what the wallet is short of).'">
-            @if (! $canTopUp || ($t5Line && ! $n))
-                <p class="empty" style="margin:0">This line cannot be topped up now ({{ Fmt::label($l->status) }}).</p>
-            @elseif ($t5Line)
-                <form method="post" action="{{ route('staff.telgoo5.top-up') }}" autocomplete="off" data-confirm="Add this amount to {{ $l->number() }}?" class="pf-form">@csrf
-                    <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="ref" value="{{ $ref }}">
-                    <input type="number" name="amount" step="0.01" min="1" max="200" required placeholder="Amount $" aria-label="Amount">
-                    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
-                    <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                    <button class="btn" type="submit">Top up</button>
-                    @error('code')<div class="err">{{ $message }}</div>@enderror
-                </form>
-            @else
-                <form method="post" action="{{ route('staff.lines.top-up', $l) }}" data-confirm="Renew {{ $l->number() }} with this plan?" class="pf-form">@csrf
-                    <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $l->plan_id)>{{ $p->name }}</option>@endforeach</select>
-                    <select name="method" aria-label="Paid by"><option value="cash">Cash</option><option value="card">Card at the store</option><option value="other">Other</option></select>
-                    <button class="btn" type="submit">Top up</button>
-                </form>
-            @endif
-        </x-section>
-
-        <x-section title="Give a top-up" lead="Data or international calling. Paid: the money was taken. Free: payment skipped; your reason is kept.">
-            @if ($t5Line)
-                @if (in_array($l->status, ['active', 'suspended'], true) && $addons->isNotEmpty() && $n)
-                    <form method="post" action="{{ route('staff.telgoo5.give-topup') }}" autocomplete="off" data-confirm="Give this top-up to {{ $l->number() }}?" class="pf-form">@csrf
+        @if ($admin)
+            <x-section title="Top up" :lead="$t5Line ? 'Cash already taken: the amount goes onto the line\'s wallet (a family member\'s renewal goes to the main line).' : 'Takes the plan price from the account wallet (a payment is added first for what the wallet is short of).'">
+                @if (! $inService || ($t5Line && ! $n))
+                    <p class="empty" style="margin:0">This line cannot be topped up now ({{ Fmt::label($l->status) }}).</p>
+                @elseif ($t5Line)
+                    <form method="post" action="{{ route('staff.telgoo5.top-up') }}" autocomplete="off" data-confirm="Add this amount to {{ $l->number() }}?" class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="ref" value="{{ $ref }}">
-                        <select name="addon" aria-label="Top-up">@foreach ($addons as $a)<option value="{{ $a->code }}">{{ $a->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($a)['price'] ?? 0) }}</option>@endforeach</select>
-                        <select name="free" aria-label="Paid or free"><option value="0">Paid (money taken)</option><option value="1">Free (skip payment)</option></select>
+                        <input type="number" name="amount" step="0.01" min="1" max="200" required placeholder="Amount $" aria-label="Amount">
                         <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
-                        <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                        <button class="btn" type="submit">Give top-up</button>
+                        {!! $reasonField !!}
+                        <button class="btn" type="submit">Top up</button>
+                        @error('code')<div class="err">{{ $message }}</div>@enderror
                     </form>
                 @else
-                    <p class="empty" style="margin:0">{{ $addons->isEmpty() ? 'No top-ups for this network in the BSS.' : 'A top-up needs an active line.' }}</p>
+                    <form method="post" action="{{ route('staff.lines.top-up', $l) }}" data-confirm="Renew {{ $l->number() }} with this plan?" class="pf-form">@csrf
+                        <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $l->plan_id)>{{ $p->name }}</option>@endforeach</select>
+                        <select name="method" aria-label="Paid by"><option value="cash">Cash</option><option value="card">Card at the store</option><option value="other">Other</option></select>
+                        <button class="btn" type="submit">Top up and renew</button>
+                    </form>
                 @endif
-            @elseif ($l->ildAccount)
-                <p style="margin:0">International calling top-ups are on the <a href="{{ route('staff.lines.show', $l) }}">line page</a>. Data top-ups for BSS lines come with step 2.</p>
-            @else
-                <p class="empty" style="margin:0">Top-ups for lines the BSS runs come with step 2.</p>
-            @endif
-        </x-section>
+            </x-section>
 
-        <x-section title="Wi-Fi Calling" :lead="$t5Line ? 'ON is sent OFF then ON, with the service address as the 911 address.' : 'At the carrier, with the 911 address.'">
             @if ($t5Line)
-                <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Change Wi-Fi Calling on {{ $l->number() }}?" class="pf-form">@csrf
-                    <input type="hidden" name="number" value="{{ $n }}">
-                    <select name="change" aria-label="Wi-Fi Calling"><option value="wifi_on">Turn on</option><option value="wifi_off">Turn off</option></select>
-                    <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                    <button class="btn ghost" type="submit">Save</button>
-                </form>
-            @else
-                <form method="post" action="{{ route('staff.lines.wifi-calling', $l) }}" data-confirm="Change Wi-Fi Calling on {{ $l->number() }}?" class="pf-form">@csrf
-                    <select name="action" aria-label="Wi-Fi Calling"><option value="add">Turn on</option><option value="remove">Turn off</option><option value="check">Check at the carrier</option></select>
-                    <button class="btn ghost" type="submit">Save</button>
-                </form>
+                <x-section title="Renew / change plan" lead="Paid from the customer's wallet (top up first if it is short). Renew keeps the plan; change picks another. Starts now.">
+                    @if (! $inService || ! $n)
+                        <p class="empty" style="margin:0">Only a line in service.</p>
+                    @elseif ($plans->isEmpty())
+                        <p class="empty" style="margin:0">No BSS plan has a Telgoo5 code for this network (Plans).</p>
+                    @else
+                        <form method="post" action="{{ route('staff.telgoo5.plan') }}" data-confirm="Renew or change the plan of {{ $l->number() }}, paid from the wallet?" class="pf-form">@csrf
+                            <input type="hidden" name="number" value="{{ $n }}">
+                            <select name="renew" aria-label="Renew or change"><option value="1">Renew</option><option value="0">Change plan</option></select>
+                            <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($currentPlanCode !== null && (string) $p->t5_plan_code === (string) $currentPlanCode)>{{ $p->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($p)['price'] ?? 0) }}</option>@endforeach</select>
+                            {!! $reasonField !!}
+                            <button class="btn" type="submit">Send</button>
+                        </form>
+                    @endif
+                </x-section>
             @endif
-        </x-section>
 
-        <x-section title="Suspend / restore" lead="Lost or stolen phone, or the customer asks: a hotline is added; the plan and renewals continue.">
-            @if ($t5Line)
-                <p class="empty" style="margin:0">Through Telgoo5's own screens for now; comes with step 2.</p>
-            @elseif ($l->hotlined)
-                <form method="post" action="{{ route('staff.lines.unsuspend', $l) }}" data-confirm="Lift the suspension on {{ $l->number() }}?" class="pf-form">@csrf<button class="btn ghost" type="submit">Restore</button></form>
-            @elseif ($l->status === 'active')
-                <form method="post" action="{{ route('staff.lines.suspend', $l) }}" data-confirm="Suspend {{ $l->number() }}?" class="pf-form">@csrf
-                    <select name="reason" aria-label="Why">@foreach (\App\Lines\LineService::HOTLINE_REASONS as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
-                    <button class="btn ghost" type="submit">Suspend</button>
-                </form>
-            @else
-                <p class="empty" style="margin:0">Only an active line can be suspended.</p>
-            @endif
-        </x-section>
+            <x-section title="Give a top-up" lead="Data or international calling. Paid: the money was taken. Free: payment skipped; your reason is kept.">
+                @if ($t5Line)
+                    @if (in_array($l->status, ['active', 'suspended'], true) && $addons->isNotEmpty() && $n)
+                        <form method="post" action="{{ route('staff.telgoo5.give-topup') }}" autocomplete="off" data-confirm="Give this top-up to {{ $l->number() }}?" class="pf-form">@csrf
+                            <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="ref" value="{{ $ref }}">
+                            <select name="addon" aria-label="Top-up">@foreach ($addons as $a)<option value="{{ $a->code }}">{{ $a->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($a)['price'] ?? 0) }}</option>@endforeach</select>
+                            <select name="free" aria-label="Paid or free"><option value="0">Paid (money taken)</option><option value="1">Free (skip payment)</option></select>
+                            <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                            {!! $reasonField !!}
+                            <button class="btn" type="submit">Give top-up</button>
+                        </form>
+                    @else
+                        <p class="empty" style="margin:0">{{ $addons->isEmpty() ? 'No top-ups for this network in the BSS.' : 'A top-up needs an active line.' }}</p>
+                    @endif
+                @elseif ($l->ildAccount)
+                    <p style="margin:0">International calling top-ups are on the <a href="{{ route('staff.lines.show', $l) }}">line page</a>. Data top-ups for BSS lines come with the carrier connection.</p>
+                @else
+                    <p class="empty" style="margin:0">Top-ups for lines the BSS runs come with the carrier connection.</p>
+                @endif
+            </x-section>
 
-        <x-section title="MDN change" lead="A new phone number; the current one is lost.">
-            @if ($t5Line && $n)
-                <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Give {{ $l->number() }} a NEW phone number? The current number is lost." class="pf-form">@csrf
-                    <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="number">
-                    <input type="text" name="zip" inputmode="numeric" maxlength="5" placeholder="ZIP for the new number (optional)" aria-label="ZIP">
-                    <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                    <button class="btn ghost" type="submit">Change number</button>
-                </form>
-            @else
-                <p class="empty" style="margin:0">For lines the BSS runs: comes with step 2.</p>
-            @endif
-        </x-section>
+            <x-section title="Wi-Fi Calling" :lead="$t5Line ? 'ON is sent OFF then ON, with the service address as the 911 address.' : 'At the carrier, with the 911 address.'">
+                @if ($t5Line)
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Change Wi-Fi Calling on {{ $l->number() }}?" class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}">
+                        <select name="change" aria-label="Wi-Fi Calling"><option value="wifi_on">Turn on</option><option value="wifi_off">Turn off</option></select>
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Save</button>
+                    </form>
+                @else
+                    <form method="post" action="{{ route('staff.lines.wifi-calling', $l) }}" data-confirm="Change Wi-Fi Calling on {{ $l->number() }}?" class="pf-form">@csrf
+                        <select name="action" aria-label="Wi-Fi Calling"><option value="add">Turn on</option><option value="remove">Turn off</option><option value="check">Check at the carrier</option></select>
+                        <button class="btn ghost" type="submit">Save</button>
+                    </form>
+                @endif
+            </x-section>
 
-        <x-section title="SIM / eSIM swap" lead="The number stays; the old SIM stops working.">
-            @if ($t5Line && $n)
-                <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Change the SIM of {{ $l->number() }}? The old SIM stops working." class="pf-form">@csrf
-                    <input type="hidden" name="number" value="{{ $n }}">
-                    <select name="change" aria-label="SIM or eSIM"><option value="sim">New physical SIM</option><option value="esim">New eSIM</option></select>
+            <x-section title="Voicemail and network" lead="Voicemail reset: the customer sets a new voicemail password. Network reset: refreshes the line at the carrier (the customer restarts the phone).">
+                @if ($t5Line && $n && $inService)
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Send this reset for {{ $l->number() }}?" class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}">
+                        <select name="change" aria-label="Reset"><option value="vm_reset">Voicemail reset</option><option value="network_reset">Network reset</option></select>
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Send</button>
+                    </form>
+                @else
+                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                @endif
+            </x-section>
+
+            <x-section title="Device swap" lead="A new phone on the line; the number and SIM stay.">
+                @if ($t5Line && $n && $inService)
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Put the new phone on {{ $l->number() }}?" class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="device">
+                        <input type="text" name="imei" inputmode="numeric" maxlength="16" required placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
+                        <select name="device_reason" aria-label="Why">@foreach (\App\Telgoo5\Bridge::DEVICE_REASONS as $k => [$label])<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Swap device</button>
+                        @error('imei')<div class="err">{{ $message }}</div>@enderror
+                    </form>
+                @else
+                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                @endif
+            </x-section>
+
+            <x-section title="MDN change" lead="A new phone number; the current one is lost.">
+                @if ($t5Line && $n && $inService)
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Give {{ $l->number() }} a NEW phone number? The current number is lost." class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="number">
+                        <input type="text" name="zip" inputmode="numeric" maxlength="5" placeholder="ZIP for the new number (optional)" aria-label="ZIP">
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Change number</button>
+                    </form>
+                @else
+                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                @endif
+            </x-section>
+        @endif
+
+        <x-section title="SIM / eSIM swap" lead="The number stays; the old SIM stops working. Needs a second person: you ask, another admin approves under Approvals.">
+            @if ($pendingSwap)
+                <p style="margin:0 0 8px"><b>Waiting for approval:</b> {{ \App\Models\LineRequest::KINDS[$pendingSwap->kind] }}, asked by {{ $pendingSwap->requester?->name }} {{ Fmt::dateTime($pendingSwap->created_at) }} ({{ $pendingSwap->reason }}).</p>
+                @if ($pendingSwap->requested_by === auth()->id())
+                    <form method="post" action="{{ route('staff.approvals.reject', $pendingSwap) }}" data-confirm="Withdraw your request?">@csrf<button class="btn ghost sm" type="submit">Withdraw</button></form>
+                @elseif ($admin)
+                    <a class="btn sm" href="{{ route('staff.approvals') }}">Approvals</a>
+                @endif
+            @elseif ($t5Line && $n && $inService)
+                <form method="post" action="{{ route('staff.lines.swap-request', $l) }}" class="pf-form">@csrf
+                    <select name="kind" aria-label="SIM or eSIM"><option value="sim_swap">New physical SIM</option><option value="esim_swap">New eSIM</option></select>
                     <input type="text" name="new_sim" inputmode="numeric" maxlength="22" placeholder="New SIM number (physical)" aria-label="New SIM number">
                     <select name="sim_reason" aria-label="Why">@foreach (\App\Telgoo5\Bridge::SIM_REASONS as $k => [$label])<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
-                    <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                    <button class="btn ghost" type="submit">Change SIM</button>
+                    {!! $reasonField !!}
+                    <button class="btn ghost" type="submit">Ask for approval</button>
+                    @error('new_sim')<div class="err">{{ $message }}</div>@enderror
                 </form>
             @else
-                <p class="empty" style="margin:0">For lines the BSS runs: comes with step 2 (with a second person approving).</p>
+                <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
             @endif
         </x-section>
+
+        @if ($admin)
+            <x-section title="Suspend / restore" lead="Lost or stolen phone, or the customer asks: a hotline is added; the plan and renewals continue.">
+                @if ($t5Line)
+                    <p class="empty" style="margin:0">Telgoo5 lines: in Telgoo5's own screens for now (a restore there sets the account Active).</p>
+                @elseif ($l->hotlined)
+                    <form method="post" action="{{ route('staff.lines.unsuspend', $l) }}" data-confirm="Lift the suspension on {{ $l->number() }}?" class="pf-form">@csrf<button class="btn ghost" type="submit">Restore</button></form>
+                @elseif ($l->status === 'active')
+                    <form method="post" action="{{ route('staff.lines.suspend', $l) }}" data-confirm="Suspend {{ $l->number() }}?" class="pf-form">@csrf
+                        <select name="reason" aria-label="Why">@foreach (\App\Lines\LineService::HOTLINE_REASONS as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
+                        <button class="btn ghost" type="submit">Suspend</button>
+                    </form>
+                @else
+                    <p class="empty" style="margin:0">Only an active line can be suspended.</p>
+                @endif
+            </x-section>
+
+            <x-section title="Cancel line" lead="Disconnects the line at the carrier. The customer loses service and, after the carrier's hold, the number. Authenticator code needed.">
+                @if ($t5Line && $n && $inService)
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="cancel">
+                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        {!! $reasonField !!}
+                        <button class="btn danger" type="submit">Cancel line</button>
+                    </form>
+                @else
+                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                @endif
+            </x-section>
+        @endif
     </div>
 </div>

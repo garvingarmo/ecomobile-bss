@@ -64,3 +64,23 @@ wallet, IMEI, plan code) come from Telgoo5 when the profile opens.
 - After the load: `php artisan telgoo5:refresh` (dry run: one call, prints the field names customer_info returns and
   whether a PIN is among them) then `--apply` refreshes every Telgoo5 line in service not refreshed in the last hour
   (`--all` includes past lines, `--limit=N`). One call after another, no pauses.
+
+## Step 2: line functions (Dec 9 2026)
+
+Customer profile > Lines > Line actions. For a line run by Telgoo5 (almost all today), through Telgoo5:
+
+| Action | Telgoo5 call | Who |
+|---|---|---|
+| Top up (cash taken) | add_wallet | admin + authenticator code |
+| Renew / change plan, from the wallet | change_plan (WALLET, RENEW_PLAN / CHANGE_PLAN, IMMEDIATE), plan_id from plan_list | admin |
+| Give a top-up (paid / free) | add_topup | admin + code |
+| Wi-Fi Calling on / off | change_feature (OFF then ON) | admin |
+| Voicemail reset, network reset | vm_reset, network_reset | admin |
+| Device swap | device_swap (new IMEI) | admin |
+| MDN change | mdn_change | admin |
+| SIM / eSIM swap | sim_swap, **after a second admin approves** (Approvals) | anyone asks; another admin approves |
+| Cancel line | change_account_status Inactive, Electronically, issue_id from Integrations | admin + code |
+
+A family member's plan is renewed from the main line. Suspend / restore of Telgoo5 lines stays in Telgoo5 (a restore sets
+the account Active, which the BSS never does by itself). Still to come: port in an existing number, add / remove a line
+on a family account; the same functions for lines the BSS runs come with each carrier's connection.

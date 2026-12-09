@@ -135,9 +135,7 @@
             @endif
         </x-section>
 
-        @if ($admin)
-            @include('staff.customers.profile._actions')
-        @endif
+        @include('staff.customers.profile._actions')
 
         @if ($l->t5_diff && ! $t5Line)
             <x-section title="Compared with Telgoo5" class="full">

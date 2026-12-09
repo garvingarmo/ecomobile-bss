@@ -401,6 +401,132 @@ class Bridge
         return ['ok' => true, 'message' => $esim ? 'A new eSIM was made; the old one stops working. Show its QR code from the lookup.' : 'The SIM was changed; the old one stops working.'];
     }
 
+    public const DEVICE_REASONS = ['upgrade' => ['New phone (upgrade)', 'FREE'], 'damaged' => ['Damaged or not working', 'BAD'], 'lost' => ['Lost or stolen', 'REMOVED']];
+
+    /** A new phone on the line (device_swap: the new IMEI); the number and SIM stay. */
+    public function deviceSwap(string $number, string $imei, string $reason, string $by, ?Line $line = null): array
+    {
+        $imei = preg_replace('/\D/', '', $imei);
+        if (strlen($imei) < 14 || strlen($imei) > 16) {
+            return ['ok' => false, 'message' => 'Enter the new phone\'s IMEI (15 digits: dial *#06#).'];
+        }
+        $d = $this->inService($number);
+        if (is_string($d)) {
+            return ['ok' => false, 'message' => $d];
+        }
+        $r = $this->t5->call('/inventory', ['action' => 'device_swap', 'enrollment_id' => strtoupper((string) $d['enrollment_id']), 'new_device_id' => $imei,
+            'change_device_reason_status' => self::DEVICE_REASONS[$reason][1] ?? 'FREE', 'model_id' => '', 'external_transaction_id' => self::txId('DS')], 90, true);
+        if (! $r->ok()) {
+            $this->event($line, 'step_failed', 'Device swap through Telgoo5 not done: '.mb_substr($r->message(), 0, 150), $by);
+
+            return ['ok' => false, 'message' => 'The phone could not be changed: '.$r->message()];
+        }
+        $this->event($line, 'device_changed', 'Device swap through Telgoo5: IMEI …'.substr($imei, -4), $by);
+        $line?->update(['imei' => $imei]);
+
+        return ['ok' => true, 'message' => 'The new phone is on the line.'];
+    }
+
+    /**
+     * Renew the plan, or change it, paid from the customer's Telgoo5 wallet (change_plan, WALLET, IMMEDIATE, as the dealer
+     * portal's renewal). The wallet must hold the price: top up first. A family member's plan is renewed from the main line.
+     */
+    public function changePlan(string $number, \App\Models\Plan $plan, bool $renew, string $by, ?Line $line = null): array
+    {
+        $d = $this->inService($number);
+        if (is_string($d)) {
+            return ['ok' => false, 'message' => $d];
+        }
+        $parent = self::ten((string) ($d['parent_info']['telephone_number'] ?? ''));
+        if ($parent !== '' && $parent !== self::ten((string) $d['mdn'])) {
+            return ['ok' => false, 'message' => 'This line is part of a family: renew or change the plan from the main line ('.$parent.').'];
+        }
+        $zip = substr(preg_replace('/\D/', '', (string) ($d['service_zip'] ?? $d['zip_code'] ?? '')), 0, 5);
+        $state = strtoupper(substr((string) ($d['service_state'] ?? $d['state'] ?? ''), 0, 2));
+        $carrier = $line?->carrier ?? \App\Models\Carrier::where('code', 'pwg')->first();
+        $planId = $carrier ? app(Activation::class)->planId($plan, $zip, $state, $carrier) : null;
+        if (! $planId) {
+            return ['ok' => false, 'message' => 'Telgoo5 has no plan with code '.($plan->t5_plan_code ?: '(none)').' for '.$state.' '.$zip.'. Check the plan\'s Telgoo5 code (Plans).'];
+        }
+        $wallet = is_numeric($d['wallet_balance'] ?? null) ? (int) round((float) $d['wallet_balance'] * 100) : 0;
+        $price = (int) (app(\App\Plans\PlanPricing::class)->current($plan, $state)['price'] ?? 0);
+        if ($price > 0 && $wallet < $price) {
+            return ['ok' => false, 'message' => 'The wallet has $'.number_format($wallet / 100, 2).'; '.$plan->name.' costs $'.number_format($price / 100, 2).'. Top up the difference first, then renew.'];
+        }
+        $e = strtoupper((string) $d['enrollment_id']);
+        $type = $renew ? 'RENEW_PLAN' : 'CHANGE_PLAN';
+        $members = array_values(array_filter(array_map('strtoupper', array_keys((array) ($d['child_info'] ?? [])))));
+        $r = $this->t5->call('/plan', ['action' => 'change_plan', 'enrollment_id' => $e, 'enrollment_ids' => array_values(array_unique(array_merge([$e], $members))),
+            'plan_id' => $planId, 'no_of_months' => 1, 'payment_type' => $type, 'change_plan_type' => $type, 'change_type' => 'IMMEDIATE',
+            'keep_original_expiry' => 'N', 'coupon_info' => null, 'payment_method' => 'WALLET',
+            'billing_state' => (string) ($d['billing_state'] ?? $state), 'billing_city' => (string) ($d['billing_city'] ?? ($d['service_city'] ?? '')),
+            'billing_zip' => (string) ($d['billing_zip_code'] ?? $zip), 'billing_address1' => (string) ($d['service_address_one'] ?? ''), 'billing_address2' => '',
+            'email' => (string) ($d['email_id'] ?? ''), 'external_transaction_id' => self::txId('CP')], 90, true);
+        if (! $r->ok()) {
+            $this->event($line, 'step_failed', ($renew ? 'Renewal' : 'Plan change').' through Telgoo5 not done: '.mb_substr($r->message(), 0, 150), $by);
+
+            return ['ok' => false, 'message' => ($renew ? 'The plan could not be renewed: ' : 'The plan could not be changed: ').$r->message()];
+        }
+        $this->event($line, $renew ? 'renewed' : 'plan_change', ($renew ? 'Renewed' : 'Plan changed to').' '.$plan->name.' through Telgoo5 (from the wallet)', $by);
+
+        return ['ok' => true, 'message' => ($renew ? 'Renewed: ' : 'Plan changed to ').$plan->name.', paid from the wallet. It can take a minute or two to show on the account'
+            .(strtolower((string) ($d['status'] ?? '')) === 'suspend' ? '; the line stays suspended until Telgoo5 restores it.' : '.')];
+    }
+
+    /** Voicemail reset (vm_reset) or network reset (network_reset) on the line. */
+    public function feature(string $number, string $what, string $by, ?Line $line = null): array
+    {
+        $d = $this->inService($number);
+        if (is_string($d)) {
+            return ['ok' => false, 'message' => $d];
+        }
+        $vm = $what === 'vm_reset';
+        $r = $this->t5->call('/features', ['action' => $vm ? 'vm_reset' : 'network_reset', 'enrollment_id' => strtoupper((string) $d['enrollment_id'])]
+            + ($vm ? ['old_voice_mail_pwd' => '', 'enable' => 'Y'] : []) + ['external_transaction_id' => self::txId($vm ? 'VM' : 'NR')], 60, true);
+        $label = $vm ? 'Voicemail reset' : 'Network reset';
+        $this->event($line, $r->ok() ? ($vm ? 'voicemail_reset' : 'network_reset') : 'step_failed', $label.' through Telgoo5'.($r->ok() ? '' : ' not done: '.mb_substr($r->message(), 0, 150)), $by);
+
+        return $r->ok() ? ['ok' => true, 'message' => $vm ? 'Voicemail reset: the customer sets a new voicemail password when they next call voicemail.' : 'Network reset sent: the customer restarts the phone.']
+            : ['ok' => false, 'message' => $label.' not done: '.$r->message()];
+    }
+
+    /** Cancel the line at the carrier (change_account_status Inactive, Electronically, with the disconnection reason set in Integrations). */
+    public function cancelLine(string $number, string $by, ?Line $line = null): array
+    {
+        $issue = (int) config('services.telgoo5.cancel_issue_id');
+        if ($issue < 1) {
+            return ['ok' => false, 'message' => 'Set the disconnection reason ID first (Settings > Integrations > Telgoo5; Telgoo5 PC448).'];
+        }
+        $d = $this->info(['mdn' => self::ten($number)]);
+        if ($d === null) {
+            return ['ok' => false, 'message' => 'No line with this number.'];
+        }
+        $r = $this->t5->call('/customer', ['action' => 'change_account_status', 'enrollment_id' => strtoupper((string) $d['enrollment_id']), 'status' => 'Inactive',
+            'account_change_type' => 'Electronically', 'issue_id' => $issue, 'send_to_nlad' => 'N', 'external_transaction_id' => self::txId('CX')], 90, true);
+        if (! $r->ok()) {
+            $this->event($line, 'step_failed', 'Cancel through Telgoo5 not done: '.mb_substr($r->message(), 0, 150), $by);
+
+            return ['ok' => false, 'message' => 'The line could not be cancelled: '.$r->message()];
+        }
+        $this->event($line, 'cancelled', 'Line cancelled at the carrier through Telgoo5', $by);
+        if ($line) {
+            $line->forceFill(['status' => 'deactivated', 'msisdn' => null, 't5_data' => ['former_mdn' => (string) $line->msisdn] + (array) $line->t5_data])->save();
+        }
+
+        return ['ok' => true, 'message' => 'The line is cancelled at the carrier. Its number is kept on the line as its former number.'];
+    }
+
+    /** customer_info for a line that is in service (Active, Suspend, Dispatched), or why not. @return array|string */
+    private function inService(string $number): array|string
+    {
+        $d = $this->info(['mdn' => self::ten($number)]);
+        if ($d === null) {
+            return 'No line with this number.';
+        }
+
+        return in_array(strtolower((string) ($d['status'] ?? '')), ['active', 'suspend', 'suspended', 'dispatched'], true) ? $d : 'Only a line in service can be changed (Telgoo5 says '.($d['status'] ?? '?').').';
+    }
+
     private function event(?Line $line, string $event, string $summary, string $by): void
     {
         if ($line) {

@@ -38,9 +38,7 @@
             $esim = collect(json_decode($raw['e_sim_details'] ?? '[]', true) ?: [])->first();
             $isEsim = $esim && (string) ($esim['is_esim'] ?? '1') !== '0';
             $liveWord = $live ? \App\Telgoo5\Bridge::liveWord((string) $live['status']) : null;
-            $topups = $admin ? \App\Models\Plan::where('kind', 'addon')->where('status', 'active')->whereNotNull('t5_plan_code')->orderBy('display_order')->get()
-                ->filter(fn ($a) => (\App\Models\Plan::NETWORKS[($a->networks ?? [])[0] ?? ''] ?? null) === $api['network']) : collect();
-            $tabs = ['overview' => 'Overview', 'line' => 'Line', 'actions' => $admin ? 'Actions' : null, 'ild' => 'International calling', 'telgoo5' => 'Telgoo5 fields'];
+            $tabs = ['overview' => 'Overview', 'line' => 'Line', 'ild' => 'International calling', 'telgoo5' => 'Telgoo5 fields'];
         @endphp
 
         <section class="pf-hero">
@@ -162,73 +160,6 @@
                 </x-section>
             </div>
         </div>
-
-        @if ($admin)
-            <div class="pf-panel" id="t-actions">
-                <div class="pf-grid">
-                    <x-section title="Top up" lead="Cash already taken: the amount goes onto the line (a family member's renewal goes to the main line). Only Dispatched, Active or Suspend.">
-                        @if (in_array($api['status'], ['pending_payment', 'active', 'suspended'], true))
-                            <form method="post" action="{{ route('staff.telgoo5.top-up') }}" autocomplete="off" data-confirm="Add this amount to {{ $api['number'] }}?" class="pf-form">
-                                @csrf
-                                <input type="hidden" name="number" value="{{ $api['number'] }}"><input type="hidden" name="ref" value="{{ $ref }}">
-                                <input type="number" name="amount" step="0.01" min="1" max="200" required placeholder="Amount $" aria-label="Amount">
-                                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
-                                <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                                <button class="btn" type="submit">Top up</button>
-                                @error('code')<div class="err">{{ $message }}</div>@enderror
-                            </form>
-                        @else
-                            <p class="empty" style="margin:0">This line cannot be topped up now ({{ str_replace('_', ' ', $api['status']) }}).</p>
-                        @endif
-                    </x-section>
-
-                    <x-section title="Give a top-up" lead="Data or international calling. Paid: the money was taken. Free: payment skipped; your reason is kept.">
-                        @if (in_array($api['status'], ['active', 'suspended'], true) && $topups->isNotEmpty())
-                            <form method="post" action="{{ route('staff.telgoo5.give-topup') }}" autocomplete="off" data-confirm="Give this top-up to {{ $api['number'] }}?" class="pf-form">
-                                @csrf
-                                <input type="hidden" name="number" value="{{ $api['number'] }}"><input type="hidden" name="ref" value="{{ $ref }}">
-                                <select name="addon" aria-label="Top-up">@foreach ($topups as $a)<option value="{{ $a->code }}">{{ $a->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($a)['price'] ?? 0) }}</option>@endforeach</select>
-                                <select name="free" aria-label="Paid or free"><option value="0">Paid (money taken)</option><option value="1">Free (skip payment)</option></select>
-                                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
-                                <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                                <button class="btn" type="submit">Give top-up</button>
-                            </form>
-                        @else
-                            <p class="empty" style="margin:0">{{ $topups->isEmpty() ? 'No top-ups for this network in the BSS.' : 'A top-up needs an active line.' }}</p>
-                        @endif
-                    </x-section>
-
-                    <x-section title="Wi-Fi Calling" lead="ON is sent OFF then ON, with the service address as the 911 address.">
-                        <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Change Wi-Fi Calling on {{ $api['number'] }}?" class="pf-form">
-                            @csrf<input type="hidden" name="number" value="{{ $api['number'] }}">
-                            <select name="change" aria-label="Wi-Fi Calling"><option value="wifi_on">Turn on</option><option value="wifi_off">Turn off</option></select>
-                            <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                            <button class="btn ghost" type="submit">Save</button>
-                        </form>
-                    </x-section>
-
-                    <x-section title="MDN change" lead="A new phone number; the current one is lost.">
-                        <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Give {{ $api['number'] }} a NEW phone number? The current number is lost." class="pf-form">
-                            @csrf<input type="hidden" name="number" value="{{ $api['number'] }}"><input type="hidden" name="change" value="number">
-                            <input type="text" name="zip" inputmode="numeric" maxlength="5" placeholder="ZIP for the new number (optional)" aria-label="ZIP">
-                            <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                            <button class="btn ghost" type="submit">Change number</button>
-                        </form>
-                    </x-section>
-
-                    <x-section title="SIM / eSIM swap" lead="The number stays; the old SIM stops working." class="full">
-                        <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Change the SIM of {{ $api['number'] }}? The old SIM stops working." class="pf-form">
-                            @csrf<input type="hidden" name="number" value="{{ $api['number'] }}">
-                            <select name="change" aria-label="SIM or eSIM"><option value="sim">New physical SIM</option><option value="esim">New eSIM</option></select>
-                            <input type="text" name="new_sim" inputmode="numeric" maxlength="22" placeholder="New SIM number (physical)" aria-label="New SIM number">
-                            <select name="sim_reason" aria-label="Why">@foreach (\App\Telgoo5\Bridge::SIM_REASONS as $k => [$label])<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
-                            <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
-                            <button class="btn ghost" type="submit">Change SIM</button>
-                        </form>
-                    </x-section>
-                </div>
-            </div>
-        @endif
 
         <div class="pf-panel" id="t-ild">
             <x-section title="International calling (NetworkIP)" lead="Read from NetworkIP by the phone number. Nothing is changed.">

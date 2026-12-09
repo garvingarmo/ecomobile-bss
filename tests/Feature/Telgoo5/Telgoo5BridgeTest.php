@@ -81,6 +81,12 @@ class Telgoo5BridgeTest extends StaffTestCase
             return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
                 'LINE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE-ON', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
+        if (in_array($action, ['device_swap', 'change_plan', 'vm_reset', 'network_reset', 'change_account_status'], true)) {
+            return $ok(['STATUSCODE' => '00']);
+        }
+        if ($action === 'plan_list') {
+            return $ok([['plan_id' => '3785', 'plan_code' => '2068', 'plan_state' => '', 'carrier' => ['TMB']]]);
+        }
         if ($action === 'add_wallet') {
             return $ok(['wallet_balance' => $p['amount']]);
         }
@@ -340,6 +346,62 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertEqualsWithDelta(2.0, $this->telgoo5Waits[0], 0.5);
     }
 
+    /** Step 2 line functions through Telgoo5: device swap, renew / change plan from the wallet, resets, cancel. */
+    public function test_line_functions_through_telgoo5(): void
+    {
+        $line = $this->bssLine();
+        $user = $this->staff('admin');
+        $code = fn () => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret);
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->travel(3)->minutes();
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()
+            ->assertSee('Renew / change plan')->assertSee('Device swap')->assertSee('Voicemail and network')->assertSee('Cancel line')->assertSee('Ask for approval');
+
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'device', 'imei' => '35693803564380', 'device_reason' => 'upgrade', 'reason' => 'new phone'])->assertSessionHas('ok');
+        $this->assertSame(['A1001', '35693803564380', 'FREE'], [$this->sent('device_swap')[0]['enrollment_id'], $this->sent('device_swap')[0]['new_device_id'], $this->sent('device_swap')[0]['change_device_reason_status']]);
+        $this->assertSame('35693803564380', $line->fresh()->imei);
+
+        foreach (['vm_reset', 'network_reset'] as $what) {
+            $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => $what, 'reason' => 'no voicemail'])->assertSessionHas('ok');
+            $this->assertCount(1, $this->sent($what));
+        }
+
+        $plan = \App\Models\Plan::where('code', 'ECO-1GB')->sole();
+        $plan->update(['t5_plan_code' => '2068']);
+        $this->post(route('staff.telgoo5.plan'), ['number' => '3055550101', 'plan' => $plan->id, 'renew' => '1', 'reason' => 'renew'])->assertSessionHasErrors('line');   // $3.50 in the wallet
+        $this->assertCount(0, $this->sent('change_plan'));
+        $this->t5['3055550101']['wallet_balance'] = '50.00';
+        $this->post(route('staff.telgoo5.plan'), ['number' => '3055550101', 'plan' => $plan->id, 'renew' => '1', 'reason' => 'renew'])->assertSessionHas('ok');
+        $cp = $this->sent('change_plan')[0];
+        $this->assertSame(['A1001', '3785', 'RENEW_PLAN', 'WALLET', 'IMMEDIATE', ['A1001', 'A1002']], [$cp['enrollment_id'], $cp['plan_id'], $cp['change_plan_type'], $cp['payment_method'], $cp['change_type'], $cp['enrollment_ids']]);
+        $this->post(route('staff.telgoo5.plan'), ['number' => '3055550102', 'plan' => $plan->id, 'renew' => '1', 'reason' => 'renew'])->assertSessionHasErrors('line');   // a family member: from the main line
+
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'cancel', 'code' => $code(), 'reason' => 'customer left'])->assertSessionHasErrors('line');   // no reason ID set
+        config(['services.telgoo5.cancel_issue_id' => '12']);
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'cancel', 'code' => '000000', 'reason' => 'customer left'])->assertSessionHasErrors('code');
+        \Illuminate\Support\Facades\Cache::forget('staff-2fa-last:'.$user->id);   // each code works once: as if the next code came
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'cancel', 'code' => $code(), 'reason' => 'customer left'])->assertSessionHas('ok');
+        $cx = $this->sent('change_account_status')[0];
+        $this->assertSame(['A1001', 'Inactive', 'Electronically', 12], [$cx['enrollment_id'], $cx['status'], $cx['account_change_type'], $cx['issue_id']]);
+        $line->refresh();
+        $this->assertSame(['deactivated', null, '3055550101'], [$line->status, $line->msisdn, $line->t5_data['former_mdn']]);
+    }
+
+    /** A CSR can ask for a SIM swap but not change the line. */
+    public function test_csr_asks_for_a_sim_swap_only(): void
+    {
+        $line = $this->bssLine();
+        $this->staff('csr');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Ask for approval')->assertDontSee('Cancel line')->assertDontSee('Device swap');
+        $this->post(route('staff.lines.swap-request', $line), ['kind' => 'esim_swap', 'sim_reason' => 'lost', 'reason' => 'lost phone'])->assertSessionHas('ok');
+        $this->post(route('staff.lines.swap-request', $line), ['kind' => 'esim_swap', 'sim_reason' => 'lost', 'reason' => 'again'])->assertSessionHasErrors('line');
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'device', 'imei' => '35693803564380', 'reason' => 'x x x'])->assertForbidden();
+        $this->get(route('staff.approvals'))->assertForbidden();
+        $this->post(route('staff.approvals.reject', \App\Models\LineRequest::sole()))->assertSessionHas('ok', 'Request withdrawn.');
+        $this->assertSame('cancelled', \App\Models\LineRequest::sole()->status);
+    }
+
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void
     {
         $line = $this->bssLine(['paid_through' => now()->subDay()]);
@@ -368,7 +430,7 @@ class Telgoo5BridgeTest extends StaffTestCase
     {
         $user = $this->staff('admin');
         $code = fn () => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret);
-        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550102']))->assertOk()->assertSee('Give a top-up');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550102']))->assertOk();   // sets the one-time form reference
         $ref = session('t5_topup_ref');
         $form = fn (string $c) => ['number' => '3055550102', 'amount' => '25', 'ref' => $ref, 'code' => $c, 'reason' => 'test top-up'];
 
@@ -425,7 +487,7 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertCount(1, $this->sent('add_topup'));
 
         $user = $this->staff('admin');
-        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550101']))->assertOk()->assertSee('Give a top-up')->assertSee('1GB data top-up');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550101']))->assertOk();
         $this->post(route('staff.telgoo5.give-topup'), ['number' => '3055550101', 'addon' => 'TOPUP-TMO-1GB', 'free' => '1', 'ref' => session('t5_topup_ref'),
             'code' => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret), 'reason' => 'extra data after an outage'])->assertSessionHas('ok');
         $this->assertSame('OTHER_PAYMENT_OPTION', $this->sent('add_topup')[1]['payment_method']);

@@ -132,18 +132,25 @@ class Telgoo5Controller
     }
 
     /** Line changes through Telgoo5 (admin, reason): Wi-Fi Calling on / off, new number, new SIM, new eSIM. */
-    public function lineChange(Request $request, Bridge $bridge): RedirectResponse
+    public function lineChange(Request $request, Bridge $bridge, \App\Staff\TwoFactor $twoFactor): RedirectResponse
     {
-        $d = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'change' => ['required', 'in:wifi_on,wifi_off,number,sim,esim'],
-            'zip' => ['nullable', 'digits:5'], 'new_sim' => ['nullable', 'string', 'max:30'], 'sim_reason' => ['nullable', 'in:'.implode(',', array_keys(Bridge::SIM_REASONS))],
-            'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        // SIM and eSIM swaps are not here: they need a second person (LineRequestController)
+        $d = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'change' => ['required', 'in:wifi_on,wifi_off,number,device,vm_reset,network_reset,cancel'],
+            'zip' => ['nullable', 'digits:5'], 'imei' => ['nullable', 'required_if:change,device', 'string', 'max:20'],
+            'device_reason' => ['nullable', 'in:'.implode(',', array_keys(Bridge::DEVICE_REASONS))], 'code' => ['nullable', 'required_if:change,cancel', 'string'],
+            'reason' => ['required', 'string', 'min:3', 'max:200']], ['imei.required_if' => 'Enter the new phone\'s IMEI.', 'code.required_if' => 'Enter your authenticator code to cancel a line.']);
+        if ($d['change'] === 'cancel' && ! $twoFactor->check($request->user(), (string) $d['code'])) {
+            return back()->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $d['code'])]);
+        }
         $by = $request->user()->name.' <'.$request->user()->email.'> ('.$d['reason'].')';
         $line = \App\Models\Line::where('msisdn', $d['number'])->latest('id')->first();
         try {
             $r = match ($d['change']) {
                 'wifi_on', 'wifi_off' => $bridge->wifiCalling($d['number'], $d['change'] === 'wifi_on', $by, $line),
                 'number' => $bridge->changeNumber($d['number'], (string) ($d['zip'] ?? ''), $by, $line),
-                'sim', 'esim' => $bridge->changeSim($d['number'], (string) ($d['new_sim'] ?? ''), $d['change'] === 'esim', (string) ($d['sim_reason'] ?? 'courtesy'), $by, $line),
+                'device' => $bridge->deviceSwap($d['number'], (string) $d['imei'], (string) ($d['device_reason'] ?? 'upgrade'), $by, $line),
+                'vm_reset', 'network_reset' => $bridge->feature($d['number'], $d['change'], $by, $line),
+                'cancel' => $bridge->cancelLine($d['number'], $by, $line),
             };
         } catch (Unavailable $e) {
             return back()->withErrors(['line' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()]);
@@ -152,6 +159,22 @@ class Telgoo5Controller
         $q = $d['change'] === 'number' && ! empty($r['new']) ? $r['new'] : $d['number'];
 
         return $r['ok'] ? $this->backTo($q)->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
+    }
+
+    /** Renew the plan, or change it, through Telgoo5, paid from the customer's Telgoo5 wallet (admin, reason). */
+    public function plan(Request $request, Bridge $bridge): RedirectResponse
+    {
+        $d = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'plan' => ['required', 'integer'], 'renew' => ['required', 'in:0,1'],
+            'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $plan = \App\Models\Plan::where('kind', 'plan')->whereIn('status', ['active', 'hidden'])->whereNotNull('t5_plan_code')->findOrFail($d['plan']);
+        $line = \App\Models\Line::where('msisdn', $d['number'])->latest('id')->first();
+        try {
+            $r = $bridge->changePlan($d['number'], $plan, $d['renew'] === '1', $request->user()->name.' <'.$request->user()->email.'> ('.$d['reason'].')', $line);
+        } catch (Unavailable $e) {
+            return back()->withErrors(['line' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()]);
+        }
+
+        return $r['ok'] ? $this->backTo($d['number'])->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
     }
 
     /** After an action: the customer's profile on that line (every Telgoo5 customer has its BSS copy), else the Telgoo5 view. */
