@@ -16,7 +16,8 @@ use Illuminate\Console\Command;
 class Telgoo5Refresh extends Command
 {
     protected $signature = 'telgoo5:refresh {--apply : save what Telgoo5 answers} {--limit=0 : at most this many lines (0 = all)}'
-        .' {--all : also past (deactivated) lines} {--older=60 : only lines not refreshed in the last N minutes}';
+        .' {--all : also past (deactivated) lines} {--older=60 : only lines not refreshed in the last N minutes}'
+        .' {--per-minute=30 : this command\'s own pace, under the BSS-wide limit (Telgoo5 alarms above 50 a minute)}';
 
     protected $description = 'Refresh the BSS copies of Telgoo5 lines from customer_info (lines in service by default)';
 
@@ -37,6 +38,10 @@ class Telgoo5Refresh extends Command
         $limit = (int) $this->option('limit');
         $this->line(($apply ? 'REFRESHING' : 'DRY RUN (only the first answer is read; add --apply to refresh all)').": {$total} lines".($limit ? ", at most {$limit}" : '').'.');
 
+        // its own pace, below the BSS-wide limit (App\Telgoo5\Client::pace), so pages and the API keep room
+        $gap = 60 / max(1, min((int) config('services.telgoo5.per_minute', 45), (int) $this->option('per-minute')));
+        $this->line('Pace: at most '.round(60 / $gap).' requests a minute (about '.round($total * $gap / 60).' minutes for '.$total.' lines).');
+        $last = 0.0;
         $n = $ok = $missing = $failed = 0;
         $fields = null;
         foreach ($q->lazyById(200) as $line) {
@@ -44,6 +49,10 @@ class Telgoo5Refresh extends Command
                 break;
             }
             $n++;
+            if (($wait = $last + $gap - microtime(true)) > 0) {
+                (\App\Telgoo5\Client::$sleep ?? fn (float $s) => usleep((int) ($s * 1_000_000)))($wait);
+            }
+            $last = microtime(true);
             try {
                 $d = $bridge->info($line->t5_enrollment_id ? ['enrollment_id' => $line->t5_enrollment_id] : ['mdn' => (string) $line->msisdn]);
             } catch (Unavailable $e) {

@@ -88,6 +88,8 @@ return [
         'agent_id' => env('TELGOO5_AGENT_ID'),
         'token_id' => env('TELGOO5_TOKEN_ID'),
         'timeout' => (int) env('TELGOO5_TIMEOUT', 50),
+        // Telgoo5 raises an alarm above 50 requests a minute (owner, Dec 9 2026): every request waits to stay at or under this
+        'per_minute' => (int) env('TELGOO5_PER_MINUTE', 45),
         // new activations of carriers "Activated by Telgoo5" go through Telgoo5 (needs the bridge on too)
         'activations' => (bool) env('TELGOO5_ACTIVATIONS', false),
         // a free top-up (payment skipped, given by staff) is sent to Telgoo5's add_topup with this payment method

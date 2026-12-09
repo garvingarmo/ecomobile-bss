@@ -309,6 +309,34 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Refreshed 0')->assertSuccessful();   // refreshed within the hour
     }
 
+    /** Telgoo5 alarms above 50 requests a minute: every request waits to stay under the limit; the refresh keeps its own slower pace. */
+    public function test_requests_to_telgoo5_stay_under_the_per_minute_limit(): void
+    {
+        config(['services.telgoo5.per_minute' => 3]);
+        foreach (range(1, 3) as $i) {
+            \App\Telgoo5\Client::pace();
+        }
+        $this->assertSame([], $this->telgoo5Waits);   // under the limit: no wait
+        \App\Telgoo5\Client::pace();
+        $this->assertCount(1, $this->telgoo5Waits);
+        $this->assertGreaterThan(59, $this->telgoo5Waits[0]);
+
+        config(['services.telgoo5.per_minute' => 99]);   // never above 50
+        \Illuminate\Support\Facades\Cache::put('telgoo5:sent', array_fill(0, 50, microtime(true)), 120);
+        \App\Telgoo5\Client::pace();
+        $this->assertCount(2, $this->telgoo5Waits);
+
+        // the refresh: 30 a minute by default, one line every 2 seconds
+        \Illuminate\Support\Facades\Cache::forget('telgoo5:sent');
+        config(['services.telgoo5.per_minute' => 45]);
+        $this->telgoo5Waits = [];
+        $this->bssLine(['paid_through' => null]);
+        $this->bssLine(['msisdn' => '3055550102', 'iccid' => '8901260000000001002', 't5_enrollment_id' => 'A1002']);
+        $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Pace: at most 30 requests a minute')->assertSuccessful();
+        $this->assertCount(1, $this->telgoo5Waits);   // before the second line
+        $this->assertEqualsWithDelta(2.0, $this->telgoo5Waits[0], 0.5);
+    }
+
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void
     {
         $line = $this->bssLine(['paid_through' => now()->subDay()]);

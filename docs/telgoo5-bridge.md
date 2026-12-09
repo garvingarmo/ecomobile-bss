@@ -100,3 +100,10 @@ This avoids building two paths in every front end.
 
 Waiting for: Telgoo5's export files (customers / enrollments, lines, wallet balance and history, payments and
 transactions, autopay, port-ins, notes, SIM / eSIM inventory).
+
+## Request limit (owner, Dec 9 2026)
+
+Telgoo5 raises an alarm above 50 requests a minute. Every request the BSS sends (log-ins included, from pages, the API
+and commands) goes through `App\Telgoo5\Client::pace()`: it waits until fewer than `services.telgoo5.per_minute`
+(Settings > Integrations > Telgoo5, default 45, never above 50) were sent in the last 60 seconds. `telgoo5:refresh`
+keeps its own slower pace (`--per-minute=30` by default) so staff pages and the dealer portal keep room.
