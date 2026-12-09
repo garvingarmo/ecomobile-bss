@@ -67,7 +67,8 @@ class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
             ['Enrollment ID' => 'A100', 'Account Number' => '5100', 'Customer ID' => '900', 'Subscriber Status' => 'Active', 'First Name' => 'MARIA', 'Last Name' => 'LOPEZ',
                 'SSN' => '123-45-6789', 'Cellular Phone' => '6195550100', 'Main MDN' => '6195550100', 'Address 1' => '1 Main St', 'City' => 'San Diego', 'State' => 'CA',
                 'ZIP' => '92101', 'Date of Birth' => '03/04/1988', 'Email Address' => 'maria@example.test', 'SIM' => '8901260000000001000',
-                'Activation Date' => '01-05-2025', 'Current Plan Name' => 'EcoMobile 5GB', 'Carrier' => 'Tmobile PWG'],
+                'Activation Date' => '01-05-2025', 'Current Plan Name' => 'EcoMobile 5GB', 'Carrier' => 'Tmobile PWG',
+                'Disconnection Date' => '06/01/2024'],   // reconnected since: Active wins over the old date
             // a family member listed before its main line
             ['Enrollment ID' => 'A101', 'Subscriber Status' => 'Active', 'First Name' => 'LUIS', 'Last Name' => 'LOPEZ', 'Cellular Phone' => '6195550101',
                 'Main MDN' => '6195550100', 'Carrier' => 'TMB', 'Customer ID' => '901'],
@@ -81,11 +82,12 @@ class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
         ], "\t");
 
         $this->artisan('telgoo5:load-customers', ['dir' => $this->dir])->expectsOutputToContain('DRY RUN')
-            ->expectsOutputToContain('Lines found: 3 (1 rows without')->expectsOutputToContain('New lines would be loaded: 3')->assertSuccessful();
+            ->expectsOutputToContain('Lines found: 3 (1 rows without')->expectsOutputToContain('Account Number: 1 different; shared by several lines: 0')->expectsOutputToContain('New lines would be loaded: 3')->assertSuccessful();
         $this->assertSame(0, Line::count());
 
         $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->expectsOutputToContain('New lines loaded: 3')->assertSuccessful();
         $maria = Line::where('msisdn', '6195550100')->sole();
+        $this->assertSame('active', $maria->status);
         $c = $maria->customer;
         $this->assertSame(['telgoo5', 'Maria', 'maria@example.test', '1988-03-04', '2025-01-05', 'A100', '5100', 'EcoMobile 5GB', 'PO Box 9'],
             [$c->managed_by, $c->first_name, $c->email, $c->dob->toDateString(), $maria->activated_at->toDateString(), $maria->t5_enrollment_id,

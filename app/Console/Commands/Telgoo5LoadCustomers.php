@@ -241,6 +241,24 @@ class Telgoo5LoadCustomers extends Command
         $noNumber = count($rows) - array_sum($all);
         $reused = count(array_filter($all, fn ($n) => $n > 1));
         $clash = count(array_filter($live, fn ($n) => $n > 1));
+        // how lines group into accounts: Telgoo5's account number and customer ID, shared by several lines or not
+        foreach (['account_no' => 'Account Number', 'customer_id' => 'Customer ID'] as $k => $label) {
+            $all2 = $live2 = [];
+            foreach ($rows as $r) {
+                $v = trim((string) ($r[$k] ?? ''));
+                if ($v === '') {
+                    continue;
+                }
+                $all2[$v] = ($all2[$v] ?? 0) + 1;
+                if (Bridge::status($this->customerInfo($r)) !== 'deactivated') {
+                    $live2[$v] = ($live2[$v] ?? 0) + 1;
+                }
+            }
+            $shared = array_filter($all2, fn ($n) => $n > 1);
+            $sharedLive = array_filter($live2, fn ($n) => $n > 1);
+            $this->line("{$label}: ".count($all2).' different; shared by several lines: '.count($shared).' (covering '.array_sum($shared).' lines, the most on one: '.($shared ? max($shared) : 0).')'
+                .'; shared by several lines in service: '.count($sharedLive).' (covering '.array_sum($sharedLive).' lines).');
+        }
         $this->line("Numbers: lines without one {$noNumber}; numbers on more than one line {$reused} (Telgoo5 reuses numbers: past lines keep theirs as their former number)"
             .($clash ? "; numbers on more than one line IN SERVICE {$clash} (only the first is loaded with it; the others are listed as failed)" : '').'.');
     }
@@ -310,8 +328,12 @@ class Telgoo5LoadCustomers extends Command
         if ($this->isMember($r)) {
             $r['parent_info'] = ['telephone_number' => Bridge::ten((string) $r['main_mdn'])];
         }
-        if (! empty($r['disconnection_date'])) {
+        // a line Telgoo5 lists as in service keeps an old disconnection date after a reconnection: its status wins
+        $inService = in_array(strtolower(trim((string) ($r['status'] ?? ''))), ['active', 'suspend', 'suspended', 'dispatched'], true);
+        if (! empty($r['disconnection_date']) && ! $inService) {
             $r['is_disconnected'] = 'Y';
+        } elseif ($inService) {
+            unset($r['disconnection_date']);
         }
         unset($r['main_mdn'], $r['approved_date2'], $r['approved_date3']);
 
