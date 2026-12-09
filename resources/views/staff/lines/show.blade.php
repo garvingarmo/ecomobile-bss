@@ -3,6 +3,7 @@
 @section('content')
     @php
         $admin = auth()->user()->hasRole('admin');
+        $manager = auth()->user()->hasRole('csr_manager');   // line changes: CSR Manager and admin
         $suspendPlan = (string) $line->carrier->setting('suspend_plan');
         $grace = $line->plan->lifecycle()['grace_days']['value'];
     @endphp
@@ -88,7 +89,7 @@
         ]" />
     </x-section>
 
-    @if ($admin && in_array($line->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true))
+    @if ($manager && in_array($line->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true))
         <x-section title="Top up" :lead="$line->status === 'pending_payment'
             ? 'The payment is added to the account wallet and the period is taken from it. The line waits on the activation plan: the top-up moves it to the plan (the plan period starts today), then the hotline comes off.'
             : ($line->status === 'suspended'
@@ -152,7 +153,7 @@
                 </details>
             </x-section>
         @endif
-        @if (in_array($line->status, ['active', 'hotlined'], true) || ($line->status === 'suspended' && $line->attention))
+        @if ($admin && (in_array($line->status, ['active', 'hotlined'], true) || ($line->status === 'suspended' && $line->attention)))
             <details class="section edit-block" style="padding:0 18px">
                 <summary class="edit-summary">Non-payment suspension (for testing)</summary>
                 <p class="hint">Normally automatic: when the plan expires unpaid, the line moves to {{ $line->carrier->name }} plan {{ $suspendPlan ?: '(not set)' }}, hotlined; the customer keeps {{ $line->plan->name }} and a top-up brings it back.</p>
@@ -186,7 +187,7 @@
                 'Status' => $ild ? ucfirst($ild->status).($ild->last_error ? ': '.$ild->last_error : '') : (config('services.networkip.enabled') ? 'Waiting' : 'NetworkIP is off (Settings > Integrations)'),
             ]" />
             <form method="post" action="{{ route('staff.lines.ild.ensure', $line) }}" style="margin-top:10px">@csrf<button class="btn ghost" type="submit">Create / re-link now</button></form>
-            @if ($admin && $ildTopups->isNotEmpty() && $ild?->status === 'active')
+            @if ($manager && $ildTopups->isNotEmpty() && $ild?->status === 'active')
                 <form method="post" action="{{ route('staff.lines.ild.top-up', $line) }}" data-confirm="Give this international calling top-up?" style="margin-top:12px">
                     @csrf
                     <div class="inline-form" style="flex-wrap:wrap;gap:8px">

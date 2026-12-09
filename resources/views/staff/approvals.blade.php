@@ -2,7 +2,7 @@
 @section('title', 'Approvals')
 @section('content')
     {{-- SIM and eSIM swaps need a second person (owner, Dec 9 2026): another admin approves before the swap is sent. --}}
-    <x-head title="Approvals" lead="SIM and eSIM swaps asked for by staff. Another admin approves before anything is sent; you cannot approve your own request." />
+    <x-head title="Approvals" lead="SIM and eSIM swaps asked for by staff. A CSR Manager or admin approves before anything is sent; nobody approves their own request." />
 
     <x-section :title="'Waiting ('.$pending->count().')'" flush>
         @if ($pending->isEmpty())

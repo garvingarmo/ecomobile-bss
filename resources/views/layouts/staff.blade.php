@@ -40,7 +40,7 @@
         </nav>
     @endunless
     <div class="side-user">
-        <div class="side-who"><b>{{ $u->name }}</b><span>{{ $u->role }}</span></div>
+        <div class="side-who"><b>{{ $u->name }}</b><span>{{ \App\Models\User::ROLE_LABELS[$u->role] ?? $u->role }}</span></div>
         <form method="post" action="{{ route('staff.logout') }}">@csrf<button type="submit">Sign out</button></form>
     </div>
 </aside>

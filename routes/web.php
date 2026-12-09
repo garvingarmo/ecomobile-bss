@@ -91,6 +91,20 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/approvals/{lineRequest}/reject', [\App\Http\Controllers\Staff\LineRequestController::class, 'reject'])->whereNumber('lineRequest')->name('staff.approvals.reject');
         Route::post('/customers/{customer}/lines/{line}/send-qr', [\App\Http\Controllers\Staff\ProfileController::class, 'sendQr'])->whereNumber(['customer', 'line'])->middleware('throttle:5,1')->name('staff.profile.send-qr');
     });
+    // CSR Manager (owner, Dec 9 2026): changes lines (top-ups, plans, features, swaps, cancel) and approves SIM swaps; admin too
+    Route::middleware('staff.role:csr_manager')->group(function () {
+        Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
+        Route::post('/telgoo5/plan', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'plan'])->middleware('throttle:20,1')->name('staff.telgoo5.plan');
+        Route::get('/approvals', [\App\Http\Controllers\Staff\LineRequestController::class, 'index'])->name('staff.approvals');
+        Route::post('/approvals/{lineRequest}/approve', [\App\Http\Controllers\Staff\LineRequestController::class, 'approve'])->whereNumber('lineRequest')->middleware('throttle:20,1')->name('staff.approvals.approve');
+        Route::post('/telgoo5/give-top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'giveTopup'])->middleware('throttle:10,1')->name('staff.telgoo5.give-topup');
+        Route::post('/telgoo5/top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'topUp'])->middleware('throttle:10,1')->name('staff.telgoo5.top-up');
+        Route::post('/lines/{line}/ild/top-up', [LineController::class, 'ildTopUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.ild.top-up');
+        Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
+        Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
+        Route::post('/lines/{line}/wifi-calling', [LineController::class, 'wifiCalling'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.wifi-calling');
+        Route::post('/lines/{line}/unsuspend', [LineController::class, 'unsuspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.unsuspend');
+    });
     Route::middleware('staff.role:admin')->group(function () {
         Route::post('/customers/{customer}/identity', [\App\Http\Controllers\Staff\ProfileController::class, 'identity'])->whereNumber('customer')->name('staff.profile.identity');
         Route::post('/customers/{customer}/lines/{line}/details', [\App\Http\Controllers\Staff\ProfileController::class, 'lineDetails'])->whereNumber(['customer', 'line'])->name('staff.profile.line');
@@ -120,18 +134,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/addresses/{kind}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeAddress'])->whereNumber('customer')->whereIn('kind', ['mailing', 'billing', 'shipping'])->name('staff.accounts.addresses.remove');
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
-        Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
-        Route::post('/telgoo5/plan', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'plan'])->middleware('throttle:20,1')->name('staff.telgoo5.plan');
-        Route::get('/approvals', [\App\Http\Controllers\Staff\LineRequestController::class, 'index'])->name('staff.approvals');
-        Route::post('/approvals/{lineRequest}/approve', [\App\Http\Controllers\Staff\LineRequestController::class, 'approve'])->whereNumber('lineRequest')->middleware('throttle:20,1')->name('staff.approvals.approve');
-        Route::post('/telgoo5/give-top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'giveTopup'])->middleware('throttle:10,1')->name('staff.telgoo5.give-topup');
-        Route::post('/telgoo5/top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'topUp'])->middleware('throttle:10,1')->name('staff.telgoo5.top-up');
         Route::post('/lines/{line}/telgoo5/take', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'take'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.take');
-        Route::post('/lines/{line}/ild/top-up', [LineController::class, 'ildTopUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.ild.top-up');
-        Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
-        Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
-        Route::post('/lines/{line}/wifi-calling', [LineController::class, 'wifiCalling'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.wifi-calling');
-        Route::post('/lines/{line}/unsuspend', [LineController::class, 'unsuspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.unsuspend');
         Route::post('/lines/{line}/suspend-unpaid', [LineController::class, 'suspendUnpaid'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend-unpaid');
         Route::post('/lines/{line}/port/fix', [LineController::class, 'portFix'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.fix');
         Route::post('/lines/{line}/port/cancel', [LineController::class, 'portCancel'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.cancel');

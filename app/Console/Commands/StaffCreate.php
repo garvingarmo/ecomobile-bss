@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class StaffCreate extends Command
 {
-    protected $signature = 'staff:create {email} {name?} {--role=csr : admin, csr or inventory}
+    protected $signature = 'staff:create {email} {name?} {--role=csr : admin, csr_manager, csr or inventory} {--set-role : change the role of an existing account to --role}
         {--reset-password : new temporary password for an existing account}
         {--reset-2fa : the account must set up two-factor again}
         {--disable : switch the account off} {--enable : switch it back on}
@@ -57,6 +57,13 @@ class StaffCreate extends Command
             return self::SUCCESS;
         }
 
+        if ($user !== null && $this->option('set-role')) {
+            $user->forceFill(['role' => $role])->save();
+            $this->info("{$email}: role is now ".(User::ROLE_LABELS[$role] ?? $role).'.');
+
+            return self::SUCCESS;
+        }
+
         if ($user !== null && $this->option('reset-2fa')) {
             $user->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
             app(TrustedDevices::class)->forgetAll($user);
@@ -67,7 +74,7 @@ class StaffCreate extends Command
         }
 
         if ($user !== null && ! $this->option('reset-password')) {
-            $this->error("{$email} exists. Use --reset-password, --reset-2fa, --disable or --enable.");
+            $this->error("{$email} exists. Use --set-role, --reset-password, --reset-2fa, --disable or --enable.");
 
             return self::FAILURE;
         }

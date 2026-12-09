@@ -1,9 +1,10 @@
 {{--
     Line actions, the same cards for every line (owner, Dec 9 2026): a line flagged as run by Telgoo5 sends them to Telgoo5,
-    any other line to the BSS. Admins change lines; CSR staff can ask for a SIM / eSIM swap (another admin approves).
-    Expects $l (the line), $t5Line, $c, $esim, $admin.
+    any other line to the BSS. CSR Managers (and admins) change lines; CSR staff can ask for a SIM / eSIM swap (another admin approves).
+    Expects $l (the line), $t5Line, $c, $esim. Line changes: CSR Manager and admin.
 --}}
 @php
+    $manager = auth()->user()->hasRole('csr_manager');
     $n = (string) $l->msisdn;
     $inService = in_array($l->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true);
     $ref = session('t5_topup_ref');
@@ -23,7 +24,7 @@
         <div class="msg warn" style="margin:0 0 12px">This line is not in service ({{ Fmt::label($l->status) }}): Telgoo5 only takes changes on a line that is Active, Suspend or Dispatched.</div>
     @endif
     <div class="pf-grid">
-        @if ($admin)
+        @if ($manager)
             <x-section title="Top up" :lead="$t5Line ? 'Cash already taken: the amount goes onto the line\'s wallet (a family member\'s renewal goes to the main line).' : 'Takes the plan price from the account wallet (a payment is added first for what the wallet is short of).'">
                 @if (! $inService || ($t5Line && ! $n))
                     <p class="empty" style="margin:0">This line cannot be topped up now ({{ Fmt::label($l->status) }}).</p>
@@ -142,12 +143,12 @@
             </x-section>
         @endif
 
-        <x-section title="SIM / eSIM swap" lead="The number stays; the old SIM stops working. Needs a second person: you ask, another admin approves under Approvals.">
+        <x-section title="SIM / eSIM swap" lead="The number stays; the old SIM stops working. Needs a second person: you ask, a CSR Manager (not you) approves under Approvals.">
             @if ($pendingSwap)
                 <p style="margin:0 0 8px"><b>Waiting for approval:</b> {{ \App\Models\LineRequest::KINDS[$pendingSwap->kind] }}, asked by {{ $pendingSwap->requester?->name }} {{ Fmt::dateTime($pendingSwap->created_at) }} ({{ $pendingSwap->reason }}).</p>
                 @if ($pendingSwap->requested_by === auth()->id())
                     <form method="post" action="{{ route('staff.approvals.reject', $pendingSwap) }}" data-confirm="Withdraw your request?">@csrf<button class="btn ghost sm" type="submit">Withdraw</button></form>
-                @elseif ($admin)
+                @elseif ($manager)
                     <a class="btn sm" href="{{ route('staff.approvals') }}">Approvals</a>
                 @endif
             @elseif ($t5Line && $n && $inService)
@@ -164,7 +165,7 @@
             @endif
         </x-section>
 
-        @if ($admin)
+        @if ($manager)
             <x-section title="Suspend / restore" lead="Lost or stolen phone, or the customer asks: a hotline is added; the plan and renewals continue.">
                 @if ($t5Line)
                     <p class="empty" style="margin:0">Telgoo5 lines: in Telgoo5's own screens for now (a restore there sets the account Active).</p>

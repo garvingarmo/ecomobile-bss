@@ -81,7 +81,7 @@ class Telgoo5BridgeTest extends StaffTestCase
             return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
                 'LINE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE-ON', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
-        if (in_array($action, ['device_swap', 'change_plan', 'vm_reset', 'network_reset', 'change_account_status'], true)) {
+        if (in_array($action, ['device_swap', 'change_plan', 'vm_reset', 'network_reset', 'change_account_status', 'sim_swap'], true)) {
             return $ok(['STATUSCODE' => '00']);
         }
         if ($action === 'plan_list') {
@@ -400,6 +400,27 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->get(route('staff.approvals'))->assertForbidden();
         $this->post(route('staff.approvals.reject', \App\Models\LineRequest::sole()))->assertSessionHas('ok', 'Request withdrawn.');
         $this->assertSame('cancelled', \App\Models\LineRequest::sole()->status);
+    }
+
+    /** Roles (owner, Dec 9 2026): a CSR asks; a CSR Manager changes lines and approves others' SIM swaps; admin keeps the rest. */
+    public function test_csr_manager_changes_lines_and_approves_but_is_not_admin(): void
+    {
+        $line = $this->bssLine();
+        $csr = $this->staff('csr');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->post(route('staff.lines.swap-request', $line), ['kind' => 'esim_swap', 'sim_reason' => 'lost', 'reason' => 'lost phone'])->assertSessionHas('ok');
+
+        $mgr = $this->staff('csr_manager');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Device swap')->assertSee('Cancel line')
+            ->assertDontSee('Change date of birth and Telgoo5 IDs');
+        $this->get(route('staff.customers'))->assertOk()->assertSee('Approvals')->assertSee('CSR Manager');
+        $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'vm_reset', 'reason' => 'no voicemail'])->assertSessionHas('ok');
+        $this->post(route('staff.approvals.approve', \App\Models\LineRequest::sole()))->assertSessionHas('ok');
+        $this->assertSame('done', \App\Models\LineRequest::sole()->status);
+        $this->post(route('staff.profile.identity', $line->customer), ['dob' => '1990-01-01'])->assertForbidden();   // admin only
+        $this->get(route('staff.integrations'))->assertForbidden();
+        $this->assertTrue($mgr->hasRole('csr') && ! $csr->hasRole('csr_manager'));
     }
 
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void

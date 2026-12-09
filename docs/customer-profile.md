@@ -84,3 +84,13 @@ Customer profile > Lines > Line actions. For a line run by Telgoo5 (almost all t
 A family member's plan is renewed from the main line. Suspend / restore of Telgoo5 lines stays in Telgoo5 (a restore sets
 the account Active, which the BSS never does by itself). Still to come: port in an existing number, add / remove a line
 on a family account; the same functions for lines the BSS runs come with each carrier's connection.
+
+## Roles (owner, Dec 9 2026)
+
+| Role | Can do |
+|---|---|
+| CSR (`csr`) | Find customers, verify callers, notes, notification settings, Live status, eSIM QR, ask for a SIM / eSIM swap, the other pages CSR already had |
+| CSR Manager (`csr_manager`) | Everything a CSR does, plus every line change (top up, renew / change plan, give a top-up, Wi-Fi Calling, resets, device swap, MDN change, suspend / restore, cancel line) and approving other people's SIM swaps (Approvals) |
+| Admin (`admin`) | Everything, including settings, plans, editing accounts and IDs, activations |
+
+`php artisan staff:create <email> --role=csr_manager --set-role` changes an existing account's role.

@@ -18,7 +18,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
-    public const ROLES = ['admin', 'csr', 'inventory'];
+    public const ROLES = ['admin', 'csr_manager', 'csr', 'inventory'];
+
+    public const ROLE_LABELS = ['admin' => 'Admin', 'csr_manager' => 'CSR Manager', 'csr' => 'CSR', 'inventory' => 'Inventory'];
 
     protected $fillable = ['name', 'email', 'password', 'role', 'active', 'must_change_password'];
 
@@ -39,7 +41,9 @@ class User extends Authenticatable
 
     public function hasRole(string ...$roles): bool
     {
-        return $this->role === 'admin' || in_array($this->role, $roles, true);
+        // admin passes every check; a CSR Manager also passes every CSR check (owner, Dec 9 2026)
+        return $this->role === 'admin' || in_array($this->role, $roles, true)
+            || ($this->role === 'csr_manager' && in_array('csr', $roles, true));
     }
 
     public function hasTwoFactor(): bool

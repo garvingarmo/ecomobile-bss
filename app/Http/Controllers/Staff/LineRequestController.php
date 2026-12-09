@@ -36,7 +36,7 @@ class LineRequestController
         $line->events()->create(['event' => 'swap_requested', 'summary' => LineRequest::KINDS[$r->kind].' asked for, waiting for a second person to approve ('.$d['reason'].')',
             'by' => $this->by($request)]);
 
-        return $back->with('ok', LineRequest::KINDS[$r->kind].' asked for. Another admin approves it under Approvals before it is sent.');
+        return $back->with('ok', LineRequest::KINDS[$r->kind].' asked for. A CSR Manager (not you) approves it under Approvals before it is sent.');
     }
 
     public function index(): View
