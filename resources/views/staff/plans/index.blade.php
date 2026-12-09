@@ -40,7 +40,7 @@
                         @php($p = $r['plan'])
                         <tr>
                             <td><input type="checkbox" name="codes[]" value="{{ $p->code }}" aria-label="Compare {{ $p->name }}"></td>
-                            <td><a href="{{ route('staff.plans.show', $p) }}"><b>{{ $p->name }}</b></a>@if ($p->kind === 'addon') {!! Fmt::badge('neutral', (\App\Models\Plan::ADDON_TYPES[$p->addon_type ?? 'data'] ?? 'Top-up').($p->ild_kind ? ' · '.(\App\Models\Plan::ILD_KINDS[$p->ild_kind] ?? $p->ild_kind) : '')) !!}@endif<span class="sub"><span class="code">{{ $p->code }}</span> · {{ $p->internal_name }}</span></td>
+                            <td><a href="{{ route('staff.plans.show', $p) }}"><b>{{ $p->name }}</b></a>@if ($p->kind === 'addon') {!! Fmt::badge('neutral', (\App\Models\Plan::ADDON_TYPES[$p->addon_type ?? 'data'] ?? strtoupper((string) $p->addon_type)).($p->ild_kind ? ' · '.(\App\Models\Plan::ILD_KINDS[$p->ild_kind] ?? $p->ild_kind) : '')) !!}@endif<span class="sub"><span class="code">{{ $p->code }}</span> · {{ $p->internal_name }}</span></td>
                             <td><x-status :value="$p->status" /></td>
                             <td class="num">{{ $r['price'] ? Fmt::money($r['price']['price']) : '–' }}<span class="sub">per {{ $p->cycle_type === 'month' ? 'month' : $p->cycle_days.' days' }}</span></td>
                             <td class="wrap">{{ Fmt::allowance($p) }}</td>

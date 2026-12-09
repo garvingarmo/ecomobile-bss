@@ -13,7 +13,8 @@ class Plan extends Model
 
     public const ADDON_VALIDITY = ['period' => 'Until the end of the line\'s plan period', 'days' => 'A number of days from purchase'];
 
-    public const ADDON_TYPES = ['data' => 'Data', 'ild' => 'International calling', 'service' => 'Third-party service (e.g. handset insurance)', 'other' => 'Other'];
+    /** Top-up types (owner, Dec 9 2026): DATA, ILD, INSURANCE, FEATURE, TOPUP, ADDON. */
+    public const ADDON_TYPES = ['data' => 'Data', 'ild' => 'ILD', 'insurance' => 'Insurance', 'feature' => 'Feature', 'topup' => 'Top-up', 'addon' => 'Add-on'];
 
     public const ILD_KINDS = ['unlimited' => 'Unlimited ILD', 'paygo' => 'PayGo (pay as you go)', 'promo' => 'Promo'];
 

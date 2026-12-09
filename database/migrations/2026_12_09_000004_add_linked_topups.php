@@ -14,7 +14,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('plans', function (Blueprint $table) {
-            $table->string('addon_type', 12)->default('data')->after('addon_validity');     // data, ild, service (third-party, e.g. handset insurance), other
+            $table->string('addon_type', 12)->default('data')->after('addon_validity');     // data, ild, insurance, feature, topup, addon
         });
         Schema::create('plan_linked_addons', function (Blueprint $table) {
             $table->id();

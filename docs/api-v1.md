@@ -130,8 +130,8 @@ numbers not loaded into the BSS yet) by asking that system: the same endpoints, 
   {type: days, days}), `price_cents`, `tax`, `networks`, `states`, `channels`, `status`, `display_order`,
   `legacy_plan_code` (the current activation system's top-up code), `changed_at`.
   Plans also carry `bundled_addons` ([{code, given: activation_renewal | activation}]): top-ups bundled in the plan, free
-  (e.g. unlimited international calling). Add-ons carry `type`: data, ild (international calling), service (third-party,
-  e.g. handset insurance), other.
+  (e.g. unlimited international calling). Add-ons carry `type`: data, ild, insurance, feature, topup, addon (and `ild_kind`
+  unlimited / paygo / promo for ILD).
 - `POST /lines/{number}/top-ups` `{reference, addon}`: a top-up the caller was paid for (lines on the earlier system for
   now). Free top-ups (payment skipped) are given by EcoMobile staff only.
 - `GET /plans?channel=&state=&zip=&network=&sim=&carrier=` → what can be sold there now; `GET /plans/{code}` → one plan.
