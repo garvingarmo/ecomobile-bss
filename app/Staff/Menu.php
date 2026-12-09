@@ -18,10 +18,10 @@ final class Menu
                 ['label' => 'Home', 'route' => 'staff.home', 'on' => ['staff.home'], 'roles' => null],
             ],
             'Customers' => [
+                ['label' => 'Customer lookup', 'route' => 'staff.lookup', 'on' => ['staff.lookup', 'staff.lookup.show', 'staff.telgoo5.lookup'], 'roles' => ['csr']],
                 ['label' => 'Customers', 'route' => 'staff.customers', 'on' => ['staff.customers', 'staff.customers.show', 'staff.customers.edit', 'staff.customers.new'], 'roles' => ['csr']],
                 ['label' => 'Lines', 'route' => 'staff.lines', 'on' => ['staff.lines', 'staff.lines.show'], 'roles' => ['csr']],
                 ['label' => 'Port-ins', 'route' => 'staff.port-ins', 'on' => ['staff.port-ins'], 'roles' => ['csr']],
-                ['label' => 'Telgoo5 lookup', 'route' => 'staff.telgoo5.lookup', 'on' => ['staff.telgoo5.lookup'], 'roles' => ['admin']],
                 ['label' => 'New activation', 'route' => 'staff.orders.new', 'on' => ['staff.orders.new', 'staff.lines.new', 'staff.customers.new'], 'roles' => ['admin']],
                 ['label' => 'Order queue', 'route' => 'staff.orders.queue', 'on' => ['staff.orders.queue', 'staff.orders.show'], 'roles' => ['admin']],
                 ['label' => 'Add a line', 'route' => 'staff.orders.add-line', 'on' => ['staff.orders.add-line', 'staff.customers.activate'], 'roles' => ['admin']],

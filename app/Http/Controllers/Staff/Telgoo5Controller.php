@@ -49,7 +49,7 @@ class Telgoo5Controller
     public function lookup(Request $request, Bridge $bridge): \Illuminate\View\View
     {
         $q = strtoupper(preg_replace('/[\s\-().+]/', '', (string) $request->query('q', '')));
-        $out = ['q' => $request->query('q', ''), 'on' => $bridge->on(), 'error' => null, 'api' => null, 'raw' => null, 'live' => null, 'line' => null, 'ild' => null];
+        $out = ['q' => $request->query('q', ''), 'on' => $bridge->on(), 'error' => null, 'api' => null, 'raw' => null, 'live' => null, 'line' => null, 'ild' => null, 'usage' => null];
         if ($q === '') {
             return view('staff.telgoo5-lookup', $out);
         }
@@ -94,7 +94,9 @@ class Telgoo5Controller
         $nip = app(\App\Ild\NetworkIp::class);
         $ild = $nip->configured() && strlen((string) $api['number']) === 10 ? $nip->lookup((string) $api['number']) : null;
 
-        return view('staff.telgoo5-lookup', ['ild' => $ild, 'ref' => $ref, 'api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
+        $usage = $bridge->usage(strtoupper((string) $d['enrollment_id']), self::day($d['plan_start_date'] ?? null));
+
+        return view('staff.telgoo5-lookup', ['usage' => $usage, 'ild' => $ild, 'ref' => $ref, 'api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
     }
 
     /**
@@ -127,6 +129,36 @@ class Telgoo5Controller
         \Illuminate\Support\Facades\Log::warning('Telgoo5 top-up by staff', ['number' => '…'.substr($data['number'], -4), 'cents' => $cents, 'ok' => $r['ok'], 'by' => $request->user()->email, 'reason' => $data['reason']]);
 
         return $r['ok'] ? $back->with('ok', $r['message']) : $back->withErrors(['line' => $r['message']]);
+    }
+
+    /** Line changes through Telgoo5 (admin, reason): Wi-Fi Calling on / off, new number, new SIM, new eSIM. */
+    public function lineChange(Request $request, Bridge $bridge): RedirectResponse
+    {
+        $d = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'change' => ['required', 'in:wifi_on,wifi_off,number,sim,esim'],
+            'zip' => ['nullable', 'digits:5'], 'new_sim' => ['nullable', 'string', 'max:30'], 'sim_reason' => ['nullable', 'in:'.implode(',', array_keys(Bridge::SIM_REASONS))],
+            'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $by = $request->user()->name.' <'.$request->user()->email.'> ('.$d['reason'].')';
+        $line = \App\Models\Line::where('msisdn', $d['number'])->latest('id')->first();
+        try {
+            $r = match ($d['change']) {
+                'wifi_on', 'wifi_off' => $bridge->wifiCalling($d['number'], $d['change'] === 'wifi_on', $by, $line),
+                'number' => $bridge->changeNumber($d['number'], (string) ($d['zip'] ?? ''), $by, $line),
+                'sim', 'esim' => $bridge->changeSim($d['number'], (string) ($d['new_sim'] ?? ''), $d['change'] === 'esim', (string) ($d['sim_reason'] ?? 'courtesy'), $by, $line),
+            };
+        } catch (Unavailable $e) {
+            return back()->withErrors(['line' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()]);
+        }
+        \Illuminate\Support\Facades\Log::info('Telgoo5 line change by staff', ['change' => $d['change'], 'number' => '…'.substr($d['number'], -4), 'ok' => $r['ok'], 'by' => $request->user()->email]);
+        $q = $d['change'] === 'number' && ! empty($r['new']) ? $r['new'] : $d['number'];
+
+        return $r['ok'] ? redirect()->route('staff.telgoo5.lookup', ['q' => $q])->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
+    }
+
+    private static function day(mixed $v): ?string
+    {
+        $v = substr(trim((string) $v), 0, 10);
+
+        return preg_match('/^\d{4}-\d\d-\d\d$/', $v) ? $v : null;
     }
 
     /** Give a top-up (data, international calling) to a line run by Telgoo5: paid (money taken) or free (payment skipped). */

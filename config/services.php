@@ -92,6 +92,8 @@ return [
         'activations' => (bool) env('TELGOO5_ACTIVATIONS', false),
         // a free top-up (payment skipped, given by staff) is sent to Telgoo5's add_topup with this payment method
         'free_topup_method' => env('TELGOO5_FREE_TOPUP_METHOD', 'OTHER_PAYMENT_OPTION'),
+        // the new SIM's model in Telgoo5 for a SIM change (empty = the line's current model), as the portal's setting
+        'sim_swap_model_id' => env('TELGOO5_SIM_SWAP_MODEL_ID', ''),
         // the BSS carrier -> Telgoo5's carrier code, and whether Telgoo5 sets Wi-Fi Calling on it (as the dealer portal)
         'carriers' => [
             'pwg' => ['code' => 'TMB', 'wifi_calling' => true],

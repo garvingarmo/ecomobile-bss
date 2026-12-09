@@ -281,6 +281,118 @@ class Bridge
         return ['ok' => true, 'message' => $addon->name.($free ? ' given free.' : ' added.'), 'info' => $this->info(['enrollment_id' => $e]) ?? $d];
     }
 
+    /**
+     * Usage for the plan period (get_usage, as the portal's Customer lookup reads it): data in MB, voice minutes, texts.
+     * @return array{known: bool, data_mb?: float, minutes?: int, texts?: int, from: string, to: string}
+     */
+    public function usage(string $enrollment, ?string $from): array
+    {
+        $to = now()->toDateString();
+        $from = $from && $from <= $to ? $from : now()->subDays(30)->toDateString();
+        $r = $this->t5->call('/usage', ['action' => 'get_usage', 'enrollment_id' => $enrollment, 'start_date' => $from, 'end_date' => $to,
+            'external_transaction_id' => self::txId('US')], 40);
+        $t = $r->ok() ? $r->get('data.total_usage') : null;
+        if (! is_array($t)) {
+            return ['known' => false, 'from' => $from, 'to' => $to];
+        }
+        $n = fn ($v) => is_numeric($v) ? (float) $v : 0.0;
+
+        return ['known' => true, 'data_mb' => round($n($t['data'] ?? 0), 1), 'minutes' => (int) round($n($t['voice'] ?? 0)),
+            'texts' => (int) round($n($t['sms'] ?? 0) + $n($t['mms'] ?? 0)), 'from' => $from, 'to' => $to];
+    }
+
+    /** Wi-Fi Calling through Telgoo5 (change_feature WFC): ON is sent OFF then ON, with the line's service address as the 911 address. */
+    public function wifiCalling(string $number, bool $on, string $by, ?Line $line = null): array
+    {
+        $d = $this->info(['mdn' => self::ten($number)]);
+        if ($d === null) {
+            return ['ok' => false, 'message' => 'No line with this number.'];
+        }
+        $send = fn (string $action) => $this->t5->call('/features', ['action' => 'change_feature', 'feature_code' => 'WFC', 'feature_action' => $action,
+            'enrollment_id' => strtoupper((string) $d['enrollment_id']), 'address_one' => (string) ($d['service_address_one'] ?? ''),
+            'address_two' => (string) ($d['service_address_two'] ?? ''), 'city' => (string) ($d['service_city'] ?? ''), 'state' => (string) ($d['service_state'] ?? ''),
+            'zip_code' => substr(preg_replace('/\D/', '', (string) ($d['service_zip'] ?? '')), 0, 5), 'external_transaction_id' => self::txId('WF')], 50, true);
+        if ($on) {
+            $send('Inactive');
+        }
+        $r = $send($on ? 'Active' : 'Inactive');
+        $ok = $r->ok() || stripos($r->message(), 'already') !== false;
+        $this->event($line, $ok ? 'wifi_calling' : 'step_failed', 'Wi-Fi Calling '.($on ? 'on' : 'off').' through Telgoo5'.($ok ? '' : ' not done: '.mb_substr($r->message(), 0, 150)), $by);
+        if ($ok && $line) {
+            $line->update(['wifi_calling' => $on ? 'on' : 'off']);
+        }
+
+        return ['ok' => $ok, 'message' => $ok ? 'Wi-Fi Calling is '.($on ? 'on.' : 'off.') : 'Not done: '.$r->message()];
+    }
+
+    /** A new phone number (mdn_change, as the portal sends it); the SIM stays. Only an active or suspended line. */
+    public function changeNumber(string $number, string $zip, string $by, ?Line $line = null): array
+    {
+        $d = $this->info(['mdn' => self::ten($number)]);
+        if ($d === null) {
+            return ['ok' => false, 'message' => 'No line with this number.'];
+        }
+        if (! in_array(self::status($d), ['active', 'suspended'], true)) {
+            return ['ok' => false, 'message' => 'Only an active or suspended line can get a new number.'];
+        }
+        $r = $this->t5->call('/customer', array_filter(['action' => 'mdn_change', 'enrollment_id' => strtoupper((string) $d['enrollment_id']),
+            'zip_code' => substr(preg_replace('/\D/', '', $zip), 0, 5), 'external_transaction_id' => self::txId('MC')], fn ($v) => $v !== ''), 90, true);
+        $new = self::ten((string) ($r->get('data.MDN') ?? ''));
+        if (! $r->ok() || $new === '') {
+            $this->event($line, 'step_failed', 'Number change through Telgoo5 not done: '.mb_substr($r->message(), 0, 150), $by);
+
+            return ['ok' => false, 'message' => 'The number could not be changed: '.$r->message()];
+        }
+        $this->event($line, 'number_changed', 'Number changed through Telgoo5: '.self::ten($number).' → '.$new, $by);
+        if ($line && ! Line::where('msisdn', $new)->exists()) {
+            $line->update(['msisdn' => $new]);   // Telgoo5 wins
+        }
+
+        return ['ok' => true, 'message' => 'The new number is '.$new.'.', 'new' => $new];
+    }
+
+    public const SIM_REASONS = ['lost' => ['Lost or stolen', 'LOST_BY_CUSTOMER'], 'damaged' => ['Damaged or not working', 'BAD'], 'courtesy' => ['New phone or other reason', 'COURTESY_CHANGE']];
+
+    /** A new SIM ($newSim) or a new eSIM ($esim) through Telgoo5 (sim_swap, as the portal sends it); the number stays. */
+    public function changeSim(string $number, string $newSim, bool $esim, string $reason, string $by, ?Line $line = null): array
+    {
+        $d = $this->info(['mdn' => self::ten($number)]);
+        if ($d === null) {
+            return ['ok' => false, 'message' => 'No line with this number.'];
+        }
+        $newSim = preg_replace('/\D/', '', $newSim);
+        if (! $esim && (strlen($newSim) < 18 || strlen($newSim) > 22)) {
+            return ['ok' => false, 'message' => 'Enter the new SIM number (the 19 or 20 digits on the SIM card).'];
+        }
+        if (! in_array(strtolower((string) ($d['status'] ?? '')), ['active', 'suspend', 'suspended', 'dispatched'], true)) {
+            return ['ok' => false, 'message' => 'Only an active or suspended line can get a new '.($esim ? 'eSIM' : 'SIM').'.'];
+        }
+        $model = (string) config('services.telgoo5.sim_swap_model_id', '') ?: (string) ($d['make_model_id'] ?? '');
+        $r = $this->t5->call('/inventory', array_filter(['action' => 'sim_swap', 'enrollment_id' => strtoupper((string) $d['enrollment_id']), 'new_esn' => $esim ? '' : $newSim,
+            'model_id' => $model, 'change_type' => 'Electronic', 'change_reason_process' => self::SIM_REASONS[$reason][1] ?? 'COURTESY_CHANGE',
+            'store_id' => (string) config('services.telgoo5.agent_id'), 'is_esim_swap' => $esim ? 'Y' : 'N', 'external_transaction_id' => self::txId('SW')],
+            fn ($v) => $v !== ''), 90, true);
+        if (! $r->ok()) {
+            $this->event($line, 'step_failed', ($esim ? 'New eSIM' : 'SIM change').' through Telgoo5 not done: '.mb_substr($r->message(), 0, 150), $by);
+
+            return ['ok' => false, 'message' => ($esim ? 'The new eSIM could not be made: ' : 'The SIM could not be changed: ').$r->message()];
+        }
+        $got = $esim ? preg_replace('/\D/', '', (string) ($r->get('data.NEW_ESIM') ?? '')) : $newSim;
+        $this->event($line, 'sim_changed', ($esim ? 'New eSIM' : 'SIM changed').' through Telgoo5'.($got ? ': …'.substr($got, -4) : ''), $by);
+        if ($line && $got) {
+            $line->update(['iccid' => $got]);
+        }
+
+        return ['ok' => true, 'message' => $esim ? 'A new eSIM was made; the old one stops working. Show its QR code from the lookup.' : 'The SIM was changed; the old one stops working.'];
+    }
+
+    private function event(?Line $line, string $event, string $summary, string $by): void
+    {
+        if ($line) {
+            LineEvent::create(['line_id' => $line->id, 'event' => $event, 'summary' => mb_substr($summary, 0, 255), 'by' => mb_substr($by, 0, 150)]);
+        }
+    }
+
     /** The eSIM's activation code (customer_info e_sim_details), logged like every eSIM QR look. */
     public function esim(string $number, string $by, string $reason): ?array
     {

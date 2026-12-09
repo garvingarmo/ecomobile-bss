@@ -89,6 +89,7 @@ final class Integrations
                     'activations' => ['services.telgoo5.activations', 'New activations through Telgoo5', 'bool', 'TELGOO5_ACTIVATIONS', null, 'On: new lines of carriers "Activated by Telgoo5" (Carriers page) are created through Telgoo5, as the dealer portal does today. Each BSS plan needs its Telgoo5 plan code (Plans).'],
                     'free_topup_method' => ['services.telgoo5.free_topup_method', 'Free top-up payment method', 'choice', 'TELGOO5_FREE_TOPUP_METHOD',
                         ['OTHER_PAYMENT_OPTION' => 'OTHER_PAYMENT_OPTION', 'CASH' => 'CASH'], 'What a free top-up (payment skipped) is sent as. Paid top-ups are sent as CASH (the money is taken before), as the dealer portal does.'],
+                    'sim_swap_model_id' => ['services.telgoo5.sim_swap_model_id', 'SIM change: model ID of the new SIM', 'text', 'TELGOO5_SIM_SWAP_MODEL_ID', null, 'Empty: the line\'s current model (as the dealer portal\'s sim_swap_model_id setting).'],
                     'timeout' => ['services.telgoo5.timeout', 'Timeout (seconds)', 'int', 'TELGOO5_TIMEOUT', null, 'Calls that reach the carrier can take up to 50 seconds.'],
                 ],
             ],
