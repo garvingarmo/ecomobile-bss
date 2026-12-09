@@ -64,6 +64,16 @@
             @endif
         </x-section>
 
+        <x-section title="International calling (NetworkIP)" lead="Read from NetworkIP by the phone number (Telgoo5's API does not return the NETIP account ID). Nothing is changed.">
+            @if ($ild === null)
+                <p class="empty">NetworkIP keys are not set (Settings > Integrations > NetworkIP).</p>
+            @elseif ($ild['pin'])
+                <x-facts :items="['NETIP account / PIN' => $ild['pin']] + collect($ild['data'])->only(['pinStatus', 'retailPlan', 'unlimitedEnabled', 'unlimitedExpire', 'ildBalance', 'promoBalance', 'lastUseDate'])->filter(fn ($v) => $v !== '')->all()" />
+            @else
+                <p class="empty">No NetworkIP account is registered to this number ({{ $ild['message'] }}).</p>
+            @endif
+        </x-section>
+
         <x-section title="In the BSS">
             @if ($line)
                 <p><a href="{{ route('staff.lines.show', $line) }}">Line {{ $line->number() }}</a> · {{ $line->byTelgoo5() ? 'run by Telgoo5' : 'run by the BSS' }}

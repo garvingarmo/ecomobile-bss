@@ -18,11 +18,18 @@ class NetworkIp
 {
     public const DNIS_SET = 'ECOMOBILEAPI';
 
+    /** Creating / linking PINs for BSS lines is switched on (and the keys are in). */
     public function enabled(): bool
+    {
+        return (bool) config('services.networkip.enabled') && $this->configured();
+    }
+
+    /** The keys are in: read-only look-ups work even while PIN creation is off. */
+    public function configured(): bool
     {
         $c = (array) config('services.networkip');
 
-        return (bool) ($c['enabled'] ?? false) && ($c['username'] ?? '') !== '' && ($c['check_key'] ?? '') !== '' && ($c['customer'] ?? '') !== '';
+        return ($c['username'] ?? '') !== '' && ($c['check_key'] ?? '') !== '' && ($c['customer'] ?? '') !== '';
     }
 
     /** @return array{ok: bool, fault: string, message: string, data: array<string, string>} */
@@ -63,6 +70,15 @@ class NetworkIp
         }
 
         return ['ok' => $ok, 'fault' => $fault, 'message' => $message, 'data' => $data];
+    }
+
+    /** Read-only: the PIN registered to a phone number, with NetworkIP's answer. @return array{ok: bool, pin: ?string, message: string, data: array} */
+    public function lookup(string $phone): array
+    {
+        $r = $this->call('findPinByRegisteredPhoneNumber', $phone, ['phoneNumber' => $phone]);
+        $pin = (string) ($r['data']['pin'] ?? '');
+
+        return ['ok' => $r['ok'], 'pin' => $pin !== '' ? $pin : null, 'message' => $r['message'], 'data' => $r['data']];
     }
 
     /** The PIN registered to a phone number, or null. */

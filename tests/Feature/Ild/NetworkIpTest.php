@@ -29,6 +29,9 @@ class NetworkIpTest extends StaffTestCase
         config(['services.networkip' => array_merge(config('services.networkip'), ['enabled' => true, 'base_url' => 'https://nip.test/mobileopild',
             'username' => 'eco', 'check_key' => 'not-a-real-key', 'customer' => 'CUST', 'sub_customer' => 'ECOMOBILEAPI'])]);
         Http::fake(function (HttpRequest $r) {
+            if (! str_contains($r->url(), 'nip.test')) {
+                return null;   // another service's stand-in answers
+            }
             $f = $r->data();
             $ok = fn (array $x = []) => Http::response(http_build_query(['faultCode' => 0, 'faultString' => 'OK'] + $x));
 
@@ -108,5 +111,17 @@ class NetworkIpTest extends StaffTestCase
         $this->assertSame(['RILD', 'PAYGo'], array_values(collect(Http::recorded()->map(fn ($x) => $x[0]->data())->where('method', 'requestAccountReload')->last())->only(['transCode', 'retailPlan'])->all()));
         config(['services.networkip.trans_code_promo' => '']);   // a kind with no code is not sent
         $this->assertFalse(app(IldService::class)->topUp($line, tap(Plan::where('code', 'ILD-PAYGO')->sole())->forceFill(['ild_kind' => 'promo']), false, 'test')['ok']);
+    }
+
+    public function test_the_telgoo5_lookup_shows_the_netip_account_from_networkip_even_with_pin_creation_off(): void
+    {
+        config(['services.networkip.enabled' => false]);
+        $this->pins['10000897'] = ['6196777775'];
+        config(['services.telgoo5' => array_merge(config('services.telgoo5'), ['enabled' => true, 'base_url' => 'https://t5.test:8080', 'vendor_id' => 'V',
+            'username' => 'u', 'password' => 'not-a-real-password', 'pin' => '0', 'agent_id' => 'a'])]);
+        Http::fake(['t5.test*' => fn ($r) => str_ends_with($r->url(), '/authenticate') ? Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T'])
+            : Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T2', 'data' => [['enrollment_id' => 'A7', 'mdn' => '6196777775', 'status' => 'Active', 'carrier' => 'TMB']]])]);
+        $this->staff('admin');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('NETIP account / PIN')->assertSee('10000897');
     }
 }

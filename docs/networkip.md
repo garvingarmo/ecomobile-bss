@@ -21,3 +21,8 @@ phone number), `method`, `customer`, `dnisSet` ECOMOBILEAPI; answer `key=value&.
 Settings > Integrations > NetworkIP once known), removing an old number, balance / status queries, and how ILD use is
 billed. Keys: the same as the dealer portal's (username, check key, customer, sub-customer), entered on the Integrations
 page. Switched off until the owner turns "PINs for BSS lines" on.
+
+**NETIP account ID** (owner, Dec 9 2026): Telgoo5 shows it on the customer (e.g. 6196777775 → 10000897) but its
+customer_info API does not return it. NetworkIP does: `findPinByRegisteredPhoneNumber` by the line's number (read-only),
+shown on Telgoo5 lookup > International calling (NetworkIP) once the keys are in (PIN creation can stay off). At
+switch-over the BSS takes each customer's existing account from NetworkIP this way instead of creating a new one.

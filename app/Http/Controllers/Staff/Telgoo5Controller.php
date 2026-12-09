@@ -49,7 +49,7 @@ class Telgoo5Controller
     public function lookup(Request $request, Bridge $bridge): \Illuminate\View\View
     {
         $q = strtoupper(preg_replace('/[\s\-().+]/', '', (string) $request->query('q', '')));
-        $out = ['q' => $request->query('q', ''), 'on' => $bridge->on(), 'error' => null, 'api' => null, 'raw' => null, 'live' => null, 'line' => null];
+        $out = ['q' => $request->query('q', ''), 'on' => $bridge->on(), 'error' => null, 'api' => null, 'raw' => null, 'live' => null, 'line' => null, 'ild' => null];
         if ($q === '') {
             return view('staff.telgoo5-lookup', $out);
         }
@@ -90,7 +90,11 @@ class Telgoo5Controller
 
         $request->session()->put('t5_topup_ref', $ref = 'staff-'.\Illuminate\Support\Str::uuid());   // one form, one top-up
 
-        return view('staff.telgoo5-lookup', ['ref' => $ref, 'api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
+        // NetworkIP (international calling): Telgoo5's API does not return the NETIP account ID; NetworkIP does, by number (read-only)
+        $nip = app(\App\Ild\NetworkIp::class);
+        $ild = $nip->configured() && strlen((string) $api['number']) === 10 ? $nip->lookup((string) $api['number']) : null;
+
+        return view('staff.telgoo5-lookup', ['ild' => $ild, 'ref' => $ref, 'api' => $api, 'raw' => $raw, 'live' => $bridge->live(strtoupper((string) $d['enrollment_id'])), 'line' => $line?->fresh()] + $out);
     }
 
     /**
