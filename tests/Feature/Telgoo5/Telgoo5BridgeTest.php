@@ -305,7 +305,7 @@ class Telgoo5BridgeTest extends StaffTestCase
     {
         $user = $this->staff('admin');
         $code = fn () => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret);
-        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550102']))->assertOk()->assertSee('Top up through Telgoo5');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550102']))->assertOk()->assertSee('Give a top-up');
         $ref = session('t5_topup_ref');
         $form = fn (string $c) => ['number' => '3055550102', 'amount' => '25', 'ref' => $ref, 'code' => $c, 'reason' => 'test top-up'];
 

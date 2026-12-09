@@ -18,6 +18,33 @@
         }
     }, true);
 
+    // [data-pf-tabs]: tabs that show one .pf-panel at a time, without reloading (the link's #hash is kept)
+    var pfTabs = function () {
+        var nav = document.querySelector('[data-pf-tabs]');
+        if (!nav) { return; }
+        document.body.classList.add('pf-tabbed');
+        var show = function (id) {
+            var tab = nav.querySelector('[data-pf-tab="' + id + '"]') || nav.querySelector('[data-pf-tab]');
+            if (!tab) { return; }
+            id = tab.getAttribute('data-pf-tab');
+            Array.prototype.forEach.call(nav.querySelectorAll('[data-pf-tab]'), function (t) {
+                var on = t === tab;
+                t.classList.toggle('on', on);
+                if (on) { t.setAttribute('aria-current', 'page'); } else { t.removeAttribute('aria-current'); }
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('.pf-panel'), function (p) { p.classList.toggle('on', p.id === id); });
+        };
+        nav.addEventListener('click', function (e) {
+            var t = e.target.closest('[data-pf-tab]');
+            if (!t) { return; }
+            e.preventDefault();
+            show(t.getAttribute('data-pf-tab'));
+            if (history.replaceState) { history.replaceState(null, '', '#' + t.getAttribute('data-pf-tab')); }
+        });
+        show((location.hash || '').replace('#', ''));
+    };
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pfTabs); } else { pfTabs(); }
+
     window.bssPlaces = function () {
         if (!window.google || !google.maps || !google.maps.places) { return; }
         var input = document.getElementById('address1');

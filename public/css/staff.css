@@ -508,3 +508,18 @@ details.fold[open] > summary::before { content: '▾ '; }
     .pf-actions .btn { flex: 1; text-align: center; }
     .ln-num { font-size: 19px; }
 }
+
+/* in-page tabs (Telgoo5 customer view): every panel shows without JavaScript; with it, one at a time */
+.pf-panel { margin-bottom: 16px; }
+.pf-tabbed .pf-panel { display: none; }
+.pf-tabbed .pf-panel.on { display: block; }
+.pf-search { display: flex; gap: 8px; flex-wrap: wrap; }
+.pf-search input { flex: 1; min-width: 220px; font-size: 16px; }
+.pf-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pf-form input, .pf-form select { flex: 1 1 160px; min-width: 0; }
+.pf-form .btn { flex: none; }
+.pf-form .err { flex-basis: 100%; }
+.pf-stats.light { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pf-stats.light .pf-stat { background: var(--field); border-color: var(--line); }
+.pf-stats.light .pf-stat .l { color: var(--muted); }
+.pf-stats.light .pf-stat .n { color: var(--ink); }

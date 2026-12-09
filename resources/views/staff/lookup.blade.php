@@ -4,8 +4,8 @@
     <x-head title="Customer lookup" lead="Any customer, run by the BSS or still by Telgoo5: by phone number, SIM, IMEI, account (EM…), Telgoo5 enrollment, or name, email or address." />
 
     <x-section>
-        <form method="get" action="{{ route('staff.lookup') }}" class="inline-form" style="flex-wrap:wrap;gap:8px">
-            <input type="search" name="q" value="{{ $q }}" placeholder="Number, SIM, IMEI, account, enrollment, name, email or address" aria-label="Search" maxlength="80" autofocus style="min-width:320px">
+        <form method="get" action="{{ route('staff.lookup') }}" class="pf-search">
+            <input type="search" name="q" value="{{ $q }}" placeholder="Number, SIM, IMEI, account, enrollment, name, email or address" aria-label="Search" maxlength="80" autofocus>
             <button class="btn" type="submit">Look up</button>
         </form>
     </x-section>

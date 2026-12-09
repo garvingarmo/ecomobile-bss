@@ -70,7 +70,7 @@ class CustomerLookupTest extends StaffTestCase
         });
         $this->staff('admin');
         $this->get(route('staff.lookup', ['q' => '6196777775']))->assertRedirect(route('staff.telgoo5.lookup', ['q' => '6196777775']));
-        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('Jose Diaz')->assertSee('2.00 GB')->assertSee('Line changes');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('Jose Diaz')->assertSee('2.00 GB')->assertSee('MDN change');
 
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'wifi_on', 'reason' => 'customer asked'])->assertSessionHas('ok', 'Wi-Fi Calling is on.');
         $wfc = Http::recorded()->map(fn ($x) => $x[0]->data())->where('action', 'change_feature')->values();
@@ -91,7 +91,7 @@ class CustomerLookupTest extends StaffTestCase
         Http::fake(fn ($r) => str_ends_with($r->url(), '/authenticate') ? Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T'])
             : Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T2', 'data' => [['enrollment_id' => 'A9001', 'mdn' => '6196777775', 'status' => 'Active', 'carrier' => 'TMB']]]));
         $this->staff('csr');
-        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertDontSee('Top up through Telgoo5')->assertDontSee('Line changes');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertDontSee('Give a top-up')->assertDontSee('MDN change');
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'wifi_off', 'reason' => 'x x x'])->assertForbidden();
     }
 }

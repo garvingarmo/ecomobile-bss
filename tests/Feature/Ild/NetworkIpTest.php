@@ -122,6 +122,6 @@ class NetworkIpTest extends StaffTestCase
         Http::fake(['t5.test*' => fn ($r) => str_ends_with($r->url(), '/authenticate') ? Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T'])
             : Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T2', 'data' => [['enrollment_id' => 'A7', 'mdn' => '6196777775', 'status' => 'Active', 'carrier' => 'TMB']]])]);
         $this->staff('admin');
-        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('NETIP account / PIN')->assertSee('10000897');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('NetIP account ID')->assertSee('10000897');
     }
 }
