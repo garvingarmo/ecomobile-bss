@@ -11,11 +11,13 @@ class OrderLine extends Model
         'checking' => 'Checking', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
 
     protected $fillable = ['order_id', 'line_no', 'carrier_id', 'plan_id', 'retail_cents', 'is_esim', 'iccid', 'imei', 'is_port', 'port_number',
-        'lock_key', 'wifi_calling', 'status', 'line_id', 'msisdn', 'message', 'checks', 'next_check_at', 'alerted_at'];
+        'lock_key', 'wifi_calling', 'status', 'line_id', 'msisdn', 'message', 'checks', 'next_check_at', 'alerted_at',
+        't5_enrollment_id', 't5_funded_at', 't5_topup_tries', 't5_esim_tries', 't5_tried_at'];
 
     protected function casts(): array
     {
-        return ['is_esim' => 'boolean', 'is_port' => 'boolean', 'wifi_calling' => 'boolean', 'next_check_at' => 'datetime', 'alerted_at' => 'datetime'];
+        return ['is_esim' => 'boolean', 'is_port' => 'boolean', 'wifi_calling' => 'boolean', 'next_check_at' => 'datetime', 'alerted_at' => 'datetime',
+            't5_funded_at' => 'datetime', 't5_tried_at' => 'datetime'];
     }
 
     public function order(): BelongsTo

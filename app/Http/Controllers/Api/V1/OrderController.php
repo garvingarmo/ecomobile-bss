@@ -29,7 +29,8 @@ class OrderController
         return Idempotent::run($channel, 'order', $reference, function () use ($request, $orders, $channel, $reference) {
             $addTo = null;
             if ($request->filled('account')) {
-                $addTo = Customer::where('account_number', strtoupper((string) $request->input('account')))->where('status', 'active')->first();
+                $addTo = Customer::where('account_number', strtoupper((string) $request->input('account')))->where('status', 'active')->first()
+                    ?? app(\App\Telgoo5\Activation::class)->account((string) $request->input('account'));   // an account still run by Telgoo5 (number or enrollment)
                 if ($addTo === null) {
                     return Neutral::error('invalid', 'No active account with this account number.', ['account' => 'Not found or not active.']);
                 }
@@ -117,7 +118,7 @@ class OrderController
             $lines[] = ['carrier' => $carrier?->code, 'plan' => $plan?->id, 'esim' => ! empty($l['esim']) ? '1' : '0', 'iccid' => (string) ($l['iccid'] ?? ''),
                 'imei' => (string) ($l['imei'] ?? ''), 'type' => ($l['type'] ?? 'new') === 'port' ? 'port' : 'new',
                 'wifi_calling' => array_key_exists('wifi_calling', $l) && ! $l['wifi_calling'] ? '0' : '1',
-                'port' => $port ? ['number' => (string) ($port['number'] ?? ''), 'account' => (string) ($port['account'] ?? ''), 'pin' => (string) ($port['pin'] ?? ''),
+                'port' => $port ? ['carrier' => (string) ($port['carrier'] ?? ''), 'number' => (string) ($port['number'] ?? ''), 'account' => (string) ($port['account'] ?? ''), 'pin' => (string) ($port['pin'] ?? ''),
                     'same' => array_key_exists('same_as_customer', $port) && ! $port['same_as_customer'] ? '0' : '1',
                     'first_name' => $port['first_name'] ?? '', 'last_name' => $port['last_name'] ?? '', 'street1' => $port['address1'] ?? '',
                     'street2' => $port['address2'] ?? '', 'city' => $port['city'] ?? '', 'state' => $port['state'] ?? '', 'zip' => $port['zip'] ?? '',

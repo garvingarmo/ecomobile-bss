@@ -36,7 +36,7 @@ final class OrderWatch
                 Log::warning('Order watch: queued order failed to run', ['order' => $order->id, 'error' => mb_substr($e->getMessage(), 0, 300)]);
             }
         }
-        $due = OrderLine::with(['order', 'line.carrier', 'line.plan'])->whereIn('status', ['checking', 'waiting'])
+        $due = OrderLine::with(['order', 'line.carrier', 'line.plan'])->whereIn('status', ['checking', 'waiting', 'port_pending'])
             ->whereNotNull('next_check_at')->where('next_check_at', '<=', now())->orderBy('next_check_at')->limit($limit)->get();
         foreach ($due as $ol) {
             try {
@@ -61,7 +61,16 @@ final class OrderWatch
         $ol->increment('checks');
         $result = 'waiting';
 
-        if ($ol->status === 'checking' && $line) {
+        if ($ol->t5_enrollment_id !== null) {
+            // created through Telgoo5: Telgoo5 is asked (App\Telgoo5\Activation)
+            try {
+                $result = app(\App\Telgoo5\Activation::class)->watch($ol);
+            } catch (\App\Telgoo5\Unavailable) {
+                $ol->update(['next_check_at' => now()->addMinutes(5)]);
+            }
+            $ol->refresh();
+            $line = $ol->line;
+        } elseif ($ol->status === 'checking' && $line) {
             $found = $this->lines->recheckActivation($line, $by);
             if ($found === 'activated') {
                 $result = 'activated';
@@ -95,7 +104,14 @@ final class OrderWatch
 
         if (in_array($ol->status, ['checking', 'waiting'], true)) {
             $minutes = $ol->created_at->diffInMinutes(now());
-            if ($minutes >= 60 * (int) Settings::get('activation.watch_give_up_hours')) {
+            if ($ol->t5_enrollment_id !== null && $minutes >= 60 * (int) Settings::get('activation.watch_give_up_hours')) {
+                // Telgoo5 lines are never given up by themselves (owner's give-up order: debit the customer, Inactive, refund): staff decide
+                if ($line && ! str_starts_with((string) $line->attention, 'Urgent')) {
+                    $line->update(['attention' => 'Urgent: not finished after '.Settings::get('activation.watch_give_up_hours').' hours in Telgoo5. Staff: finish it or give it up in Telgoo5.']);
+                    Log::warning('Order watch: Telgoo5 line not finished', ['order' => $order->id, 'order_line' => $ol->id, 'enrollment' => $ol->t5_enrollment_id]);
+                }
+                $ol->update(['next_check_at' => now()->addHours(6)]);
+            } elseif ($minutes >= 60 * (int) Settings::get('activation.watch_give_up_hours')) {
                 $ol->update(['status' => 'cancelled', 'next_check_at' => null, 'lock_key' => null,
                     'message' => 'Gave up after '.Settings::get('activation.watch_give_up_hours').' hours: '.($line?->attention ?? 'not finished').' Staff: finish or disconnect the line.']);
                 $line?->update(['attention' => 'Urgent: the order gave up on this line. Finish it (number, top-up) or disconnect it at the carrier.']);

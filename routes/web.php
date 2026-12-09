@@ -134,6 +134,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
     Route::middleware('staff.role:admin')->group(function () {
         Route::post('/carriers/{carrier:code}/status', [CarrierController::class, 'status'])->name('staff.carriers.status');
+        Route::post('/carriers/{carrier:code}/handled-by', [CarrierController::class, 'handledBy'])->name('staff.carriers.handled-by');
         Route::post('/carriers/{carrier:code}/settings', [CarrierController::class, 'settings'])->name('staff.carriers.settings');
         Route::post('/carriers/{carrier:code}/contacts', [CarrierController::class, 'contacts'])->name('staff.carriers.contacts');
         Route::post('/carriers/{carrier:code}/functions/{function}', [CarrierController::class, 'function'])->name('staff.carriers.function');

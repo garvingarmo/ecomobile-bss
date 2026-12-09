@@ -70,12 +70,31 @@ This avoids building two paths in every front end.
   and an admin takes Telgoo5's values with one click (line event `synced`). Telgoo5 is never changed by a sync.
 - Tests: tests/Feature/Telgoo5/Telgoo5BridgeTest.php (a fake Telgoo5 with single-use tokens, families, statuses).
 
+- **New activations through Telgoo5** (Dec 9 2026, `App\Telgoo5\Activation`), copied from the portal's
+  OrderService / LineWatch. On when: the bridge is on, "New activations through Telgoo5" is on (Integrations > Telgoo5),
+  and the carrier's "New lines created by" is Telgoo5 (Carriers page; PWG and BlueConnects by default). The API, staff
+  orders, queue and statuses are unchanged; only how lines are created differs.
+  1. Checks in Telgoo5 before anything is created: SIM (get_inventory_sim_detail: this network, Free), IMEI
+     (get_query_device / check_device_compatibility: blacklisted refused; an eSIM line needs eSIM confirmed), port
+     (validate_portin), plan offered in the state (the plan's **Telgoo5 plan code** on the Plans page → plan_id from
+     plan_list for the state, kept 6 h), email present.
+  2. check_service_availability: the account's enrollment (line 1 of a new account); one per other line; Add a Line uses
+     the account's enrollment as parent (API `account` = an EM account, or a phone number / enrollment of an Active
+     Telgoo5 account).
+  3. One create_prepaid_postpaid_customer_v2, parent_enrollment_id also inside each line; answers matched by enrollment.
+     No answer: lines "checking" with the SIM held; the order watch finishes them if created, else fails them after
+     activation.noanswer_minutes (SIM freed).
+  4. First top-up on the line itself (add_wallet CASH, the plan's price) only when Dispatched / Active (read at once, then
+     every 2 s for ~8 s; otherwise the watch sends it); at most once (a no-answer counts as sent and is flagged).
+  5. Wi-Fi Calling OFF then ON with the 911 address (not wanted: OFF); 6. the number once Telgoo5 starts the line;
+     eSIM without ICCID: assign_esim (≤3, hourly); 7. ports: query_portin every 15 min; complete → top-up → active.
+  The customer and lines are kept in the BSS as run by Telgoo5; money stays in Telgoo5 (not the BSS wallet). A line not
+  finished after activation.watch_give_up_hours is flagged Urgent for staff, never given up by itself (the owner's
+  give-up order: debit, Inactive, refund, is not automated here).
+
 ### Next
 
-- New activations through Telgoo5 from the BSS API (check_service_availability → create_prepaid_postpaid_customer_v2 →
-  add_wallet → assign_esim → Wi-Fi Calling OFF then ON → customer_info until the number shows), copied from the portal's
-  OrderService with its quirks; SIM / device / port checks through Telgoo5 with it. Until then the portal activates
-  through Telgoo5 itself.
+- Give up on a line through Telgoo5 (XML DR debit, change_account_status Inactive) as a staff action.
 - Plan change and reconnect of a lapsed line through Telgoo5 (change_plan, change_account_status); Wi-Fi Calling.
 - Nightly comparison report.
 

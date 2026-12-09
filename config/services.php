@@ -69,6 +69,13 @@ return [
         'agent_id' => env('TELGOO5_AGENT_ID'),
         'token_id' => env('TELGOO5_TOKEN_ID'),
         'timeout' => (int) env('TELGOO5_TIMEOUT', 50),
+        // new activations of carriers "Activated by Telgoo5" go through Telgoo5 (needs the bridge on too)
+        'activations' => (bool) env('TELGOO5_ACTIVATIONS', false),
+        // the BSS carrier -> Telgoo5's carrier code, and whether Telgoo5 sets Wi-Fi Calling on it (as the dealer portal)
+        'carriers' => [
+            'pwg' => ['code' => 'TMB', 'wifi_calling' => true],
+            'bc' => ['code' => 'BLUECONNECTSATT', 'wifi_calling' => false],
+        ],
     ],
 
 ];

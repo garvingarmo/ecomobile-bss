@@ -111,7 +111,12 @@ numbers not loaded into the BSS yet) by asking that system: the same endpoints, 
   refused (422). `wallet_cents` is the line's balance. 502 with `"unknown": true` = no clear answer: look the line up
   before sending money again under a new reference.
 - `GET /lines/{number}/esim`, `POST /lines/{number}/port/fix`, `POST /lines/{number}/port/cancel`: as above.
-- Orders, checks and accounts: BSS only for now (new activations through the earlier system come next).
+- Orders: when new lines of a network are created through the earlier system, `POST /orders` works the same (202
+  queued, then follow the order). Differences: `customer.email` is required; a port line should send
+  `port.carrier` (the old provider's name); Add a Line takes `account` as an EM account number **or** the phone number
+  or enrollment ID of an active account on the earlier system. The checks run on the earlier system before anything is
+  created (same 422 "refused" with fields). Lines finish by themselves (status waiting → active); the number arrives when
+  the line starts.
 
 ## Not yet
 

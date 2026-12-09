@@ -141,6 +141,14 @@
                 <div class="form-foot"><x-reason /><button class="btn" type="submit">Change status</button></div>
             </form>
         </x-section>
+        <x-section title="New lines created by" lead="Telgoo5: new lines are created through Telgoo5 as the dealer portal does today (needs the bridge and New activations through Telgoo5 on, Integrations > Telgoo5). The BSS: created directly at this carrier.">
+            <form method="post" action="{{ route('staff.carriers.handled-by', $carrier) }}" data-confirm="Change who creates this carrier's new lines?">
+                @csrf
+                <div class="form-grid"><div class="field"><label>Created by</label><select name="handled_by"><option value="telgoo5" @selected($carrier->handled_by !== 'bss')>Telgoo5</option><option value="bss" @selected($carrier->handled_by === 'bss')>The BSS (direct)</option></select>
+                    <div class="hint">Now: {{ $carrier->handled_by === 'bss' ? 'the BSS' : 'Telgoo5' }}{{ $carrier->handled_by !== 'bss' && ! app(\App\Telgoo5\Activation::class)->routes($carrier) ? ' (not in use yet: the Telgoo5 switches are off, or this carrier has no Telgoo5 code)' : '' }}.</div></div></div>
+                <div class="form-foot"><x-reason /><button class="btn" type="submit">Save</button></div>
+            </form>
+        </x-section>
     @endif
 
     <x-section title="Connection">

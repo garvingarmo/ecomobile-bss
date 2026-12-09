@@ -87,6 +87,20 @@ class CarrierController
             (in_array($data['status'], ['live', 'sandbox'], true) ? ' Waiting requests go out within a minute.' : ' New requests will wait in the queue.'));
     }
 
+    /** Who creates this carrier's new lines: the BSS directly, or Telgoo5 (owner, Dec 8 2026: Telgoo5 first). */
+    public function handledBy(Request $request, Carrier $carrier): RedirectResponse
+    {
+        $data = $request->validate(['handled_by' => ['required', 'in:bss,telgoo5'], 'reason' => ['required', 'string', 'min:5', 'max:255']]);
+        $old = $carrier->handled_by;
+        $carrier->update(['handled_by' => $data['handled_by']]);
+        Log::warning('Carrier activations moved', ['carrier' => $carrier->code, 'from' => $old, 'to' => $data['handled_by'],
+            'by' => $request->user()->email, 'reason' => $data['reason']]);
+        $t5 = app(\App\Telgoo5\Activation::class);
+
+        return back()->with('ok', "{$carrier->name}: new lines are now created by ".($data['handled_by'] === 'bss' ? 'the BSS directly.' : 'Telgoo5'
+            .($t5->routes($carrier) ? '.' : ' once "New activations through Telgoo5" is on (Integrations > Telgoo5)'.(\App\Telgoo5\Activation::code($carrier) ? '.' : ' and this carrier has a Telgoo5 code.'))));
+    }
+
     public function settings(Request $request, Carrier $carrier): RedirectResponse
     {
         $rules = [];

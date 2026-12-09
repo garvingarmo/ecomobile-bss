@@ -95,6 +95,7 @@ final class OrderService
 
                     continue;
                 }
+                $port['old_carrier'] = mb_substr(trim((string) ($l['port']['carrier'] ?? '')), 0, 60) ?: null;   // the old provider (Telgoo5 needs it)
                 if (($l['port']['same'] ?? '1') === '1') {
                     foreach (['first_name', 'last_name', 'street1', 'street2', 'city', 'state', 'zip'] as $k) {
                         $port[$k] = null;   // the customer's own (filled in when the customer is known)
@@ -149,10 +150,19 @@ final class OrderService
             throw ValidationException::withMessages(['zip' => 'The service ZIP code is needed for the lines.']);
         }
         $paid = $request->boolean('paid', true);
+        $t5 = app(\App\Telgoo5\Activation::class);
+        $routed = array_values(array_unique(array_map(fn ($l) => $t5->routes($l['carrier']), $lines)));
+        if (count($routed) > 1) {
+            throw ValidationException::withMessages(['lines' => 'Lines of these networks can\'t be sent in one order right now. Please send them as separate orders.']);
+        }
+        $viaT5 = $routed === [true];
+        if ($viaT5 && $addTo !== null && ! $addTo->t5_enrollment_id) {
+            throw ValidationException::withMessages(['account' => 'Lines of this network can only be added to an account run by the current activation system.']);
+        }
 
-        // eSIM lines take the next free eSIM of their carrier.
+        // eSIM lines take the next free eSIM of their carrier (through Telgoo5: Telgoo5 assigns it).
         foreach ($lines as $i => $l) {
-            if ($l['esim']) {
+            if ($l['esim'] && ! $viaT5) {
                 $taken = array_filter(array_column($lines, 'iccid'));
                 $next = Sim::where('supplier', $l['carrier']->code)->where('type', 'esim')->where('status', SimStatus::InStock)
                     ->whereNotIn('iccid', $taken ?: [''])->orderBy('id')->value('iccid');
@@ -195,7 +205,11 @@ final class OrderService
             throw ValidationException::withMessages(['order' => 'Many activations are being sent right now. Nothing was activated or charged: please try again in a minute.']);
         }
         try {
-            $this->precheck($order, $lines);
+            if ($viaT5) {
+                $this->precheckTelgoo5($order, $lines, $zip, (string) $state, $addTo ? null : $customerData);
+            } else {
+                $this->precheck($order, $lines);
+            }
             if ($async) {
                 // Kept (encrypted, port PINs included) only until the lines are activated; then erased.
                 $order->update(['status' => 'queued', 'message' => 'Checked; activating.', 'draft' => ['form' => $request->only(['lines', 'paid']),
@@ -237,6 +251,21 @@ final class OrderService
         }
     }
 
+    /** Through Telgoo5: every line checked in Telgoo5 first; nothing is created when one fails or Telgoo5 does not answer. */
+    private function precheckTelgoo5(Order $order, array $lines, string $zip, string $state, ?array $customer): void
+    {
+        try {
+            $problems = app(\App\Telgoo5\Activation::class)->check($lines, $zip, $state, $customer);
+        } catch (\App\Telgoo5\Unavailable) {
+            $order->delete();
+            throw ValidationException::withMessages(['order' => 'The network did not answer the checks. Nothing was activated or charged: please try again in a minute.']);
+        }
+        if ($problems) {
+            $order->delete();
+            throw ValidationException::withMessages(['order' => self::NOTHING] + $problems);
+        }
+    }
+
     /** Every line checked before anything is created: nothing is activated when one fails. */
     private function precheck(Order $order, array $lines): void
     {
@@ -260,6 +289,10 @@ final class OrderService
     /** The carrier part of an order, inside the gate: the customer, then each line in turn. */
     private function activateAll(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by): Order
     {
+        $t5 = app(\App\Telgoo5\Activation::class);
+        if ($lines !== [] && $t5->routes($lines[0]['carrier'])) {
+            return $t5->activate($order, $lines, $customerData, $addTo, $zip, $paid, $by);   // created through Telgoo5 (docs/telgoo5-bridge.md)
+        }
         $customer = $addTo ?? Customer::create(array_merge((array) $customerData, ['pin' => $customerData['pin'] ?? CustomerForm::generatePin(),
             'status' => 'pending', 'created_by' => mb_substr($by, 0, 150), 'dealer_ref' => $order->dealer_ref]));
         $order->update(['customer_id' => $customer->id]);

@@ -40,7 +40,11 @@ final class Neutral
     /** The carrier that takes new BSS activations on a network (live or sandbox, handled by the BSS). */
     public static function carrierFor(string $network): ?Carrier
     {
-        return Carrier::whereIn('status', ['live', 'sandbox'])->where('handled_by', 'bss')->get()
+        $t5 = app(\App\Telgoo5\Activation::class);
+
+        return Carrier::whereIn('status', ['live', 'sandbox'])->get()
+            ->filter(fn (Carrier $c) => $c->handled_by === 'bss' || $t5->routes($c))
+            ->sortBy(fn (Carrier $c) => $c->handled_by === 'bss' ? 1 : 0)   // through Telgoo5 first while it is on (owner, Dec 8 2026)
             ->first(fn (Carrier $c) => in_array($network, (array) $c->networks, true));
     }
 
