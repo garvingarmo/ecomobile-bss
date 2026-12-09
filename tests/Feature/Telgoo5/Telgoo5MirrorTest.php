@@ -73,4 +73,10 @@ class Telgoo5MirrorTest extends TestCase
         $this->assertSame([$own->id, 'bss', 'active', 'Bss'], [$r->id, $own->managed_by, $own->status, $c->fresh()->first_name]);
         $this->assertSame(['active', 'suspended'], $own->t5_diff['status']);
     }
+
+    public function test_a_sim_value_that_is_not_an_iccid_is_kept_aside(): void
+    {
+        $l = app(Mirror::class)->sync($this->row(['enrollment_id' => 'ECWN1278', 'customer_id' => '9300', 'mdn' => '6195550900', 'sim' => '89012600000000012780000001234', 'child_info' => []]));
+        $this->assertSame(['', '89012600000000012780000001234'], [$l->iccid, $l->t5_data['sim_as_given']]);
+    }
 }

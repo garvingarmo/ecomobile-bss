@@ -103,7 +103,7 @@ final class Mirror
         $children = array_values(array_filter(array_map(fn ($x) => Bridge::ten((string) (((array) $x)['mdn'] ?? '')), (array) ($d['child_info'] ?? []))));
         $values = array_filter([
             'customer_id' => $c->id, 'carrier_id' => $this->carrier($u('carrier'))->id, 'plan_id' => $this->plan($u('plan_code'), $u('plan_name'))->id,
-            'iccid' => Bridge::iccid($d), 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
+            'iccid' => strlen((string) Bridge::iccid($d)) >= 18 && strlen((string) Bridge::iccid($d)) <= 22 ? Bridge::iccid($d) : null, 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
             'zip' => strlen($zip) === 5 ? $zip : null, 'status' => $status === 'unknown' ? null : $status,
             'paid_through' => $paid ? Carbon::parse($paid)->endOfDay() : null, 'activated_at' => self::day($u('approved_date')),
             't5_enrollment_id' => strtoupper($u('enrollment_id')) ?: null,
@@ -115,6 +115,8 @@ final class Mirror
         $values['t5_data'] = ['plan_name' => $u('plan_name') ?: null, 'plan_code' => $u('plan_code') ?: null, 'line_status' => $u('line_status') ?: null,
             'account_status' => $u('status') ?: null, 'wallet_cents' => $money($d['wallet_balance'] ?? null), 'renewal_cents' => $money($d['bill_to_customer'] ?? null),
             'family' => $parent !== '' && $parent !== Bridge::ten($u('mdn')) ? ['main' => $parent] : ($children ? ['members' => $children] : null),
+            // a SIM value that is not an ICCID (18 to 22 digits) is kept as Telgoo5 gave it, here only
+            'sim_as_given' => ($bad = Bridge::iccid($d)) !== null && (strlen($bad) < 18 || strlen($bad) > 22) ? mb_substr($u('sim'), 0, 40) : null,
             'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null];
         // the number: a line still in service holds it; a past line keeps it only as its former number (Telgoo5 reuses
         // numbers). A past line holding the number gives it up; another line in service holding it is a conflict.
