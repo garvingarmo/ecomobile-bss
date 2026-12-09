@@ -91,7 +91,7 @@ class PlanCatalog
      */
     public function sync(): array
     {
-        $plans = Plan::whereIn('status', ['active', 'hidden', 'retired'])->where('kind', 'plan')->with('lineDiscounts')->orderBy('display_order')->orderBy('code')->get()
+        $plans = Plan::whereIn('status', ['active', 'hidden', 'retired'])->where('kind', 'plan')->with(['lineDiscounts', 'linkedAddons'])->orderBy('display_order')->orderBy('code')->get()
             ->map(function (Plan $p) {
                 $states = \App\Models\PlanStatePrice::where('plan_id', $p->id)->where('effective_from', '<=', now())
                     ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', now()))->distinct()->pluck('state');
@@ -107,6 +107,7 @@ class PlanCatalog
                     'channels' => array_values((array) $p->channels),
                     'service_type' => $p->service_type,
                     'legacy_plan_code' => $p->t5_plan_code,   // the current activation system's plan code (until it is retired)
+                    'bundled_addons' => $p->linkedAddons->where('status', 'active')->map(fn (Plan $a) => ['code' => $a->code, 'given' => $a->pivot->given])->values()->all(),
                     'price_cents_by_state' => $byState ?: null,
                     'changed_at' => optional(\App\Models\PlanChange::where('plan_id', $p->id)->latest('id')->value('created_at'))->toIso8601String()
                         ?? $p->updated_at?->toIso8601String(),
@@ -118,6 +119,7 @@ class PlanCatalog
                 $price = $this->pricing->current($p);
 
                 return ['code' => $p->code, 'name' => $p->name, 'description' => $p->description, 'short_name' => self::shortName($p),
+                    'type' => $p->addon_type ?? 'data',
                     'data_mb' => $p->unlimited_data ? 'unlimited' : (int) ($p->high_speed_mb ?: $p->data_mb),
                     'validity' => $p->addon_validity === 'days' ? ['type' => 'days', 'days' => (int) $p->cycle_days] : ['type' => 'period'],
                     'price_cents' => $price ? array_diff_key($price, ['source' => 1, 'first_line' => 1, 'extra_line' => 1]) : null,

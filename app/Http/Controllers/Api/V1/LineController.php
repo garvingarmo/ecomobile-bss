@@ -100,6 +100,44 @@ class LineController
         });
     }
 
+    /**
+     * POST /lines/{number}/top-ups {reference, addon}: a data or international calling top-up the caller was paid for. Lines
+     * run by the current activation system only for now. (Free top-ups are given by EcoMobile staff, not through the API.)
+     */
+    public function addTopup(Request $request, string $number): JsonResponse
+    {
+        $reference = trim((string) $request->input('reference'));
+        if (! preg_match('/^[A-Za-z0-9._:-]{1,64}$/', $reference)) {
+            return Neutral::error('invalid', 'Send your own reference (1-64 letters, digits, . _ : -).', ['reference' => 'Required.']);
+        }
+
+        return Idempotent::run($request->attributes->get('channel'), 'add_topup', $reference, function () use ($request, $number, $reference) {
+            $channel = $request->attributes->get('channel');
+            $addon = \App\Models\Plan::where('kind', 'addon')->where('status', 'active')->where('code', (string) $request->input('addon'))->first();
+            if ($addon === null) {
+                return Neutral::error('invalid', 'Unknown top-up code.', ['addon' => 'Unknown.']);
+            }
+            $line = self::find($number);
+            $bridge = app(Bridge::class);
+            if (! $bridge->routes($line)) {
+                return Neutral::error('invalid', 'Top-ups for this line are not available here yet.', ['number' => 'Not available.']);
+            }
+            try {
+                $r = $bridge->addTopup($number, $addon, false, $channel->code.':'.$reference, $channel->name.' (API)', $line);
+            } catch (Unavailable) {
+                return self::busy();
+            }
+            if (! $r['ok']) {
+                $status = ['not_found' => 404, 'invalid' => 422][$r['code']] ?? 502;
+
+                return $status === 502 ? response()->json(['ok' => false, 'unknown' => $r['code'] === 'unknown', 'message' => Neutral::text($r['message'])], 502)
+                    : Neutral::error($r['code'], $r['message'], $status === 422 ? ['addon' => 'Not added.'] : [], $status);
+            }
+
+            return response()->json(['ok' => true, 'message' => Neutral::text($r['message']), 'line' => self::bridged($bridge->view($r['info'], $line))]);
+        });
+    }
+
     /** The eSIM's QR data (activation code) for the dealer to show the customer. Logged with who and why, like staff looks. */
     public function esim(Request $request, string $number, \App\Inventory\EsimQr $qr): JsonResponse
     {

@@ -225,6 +225,62 @@ class Bridge
         return ['ok' => true, 'message' => $amount.' added'.($toMain ? ' to the family\'s main line, which pays the family\'s renewals.' : ' to the line\'s balance.'), 'info' => $after, 'to_main' => $toMain];
     }
 
+    /**
+     * A top-up (data, international calling) on a line run by Telgoo5 (add_topup). $free: payment skipped (staff; the
+     * reason is kept on the line); otherwise the money was taken before (CASH, as the dealer portal sends). Telgoo5's
+     * plan_id is read from topup_list for the line's state and network. Only an Active or Suspend line.
+     *
+     * @return array{ok: bool, code?: string, message: string, info?: array}
+     */
+    public function addTopup(string $number, \App\Models\Plan $addon, bool $free, string $reference, string $by, ?Line $line = null): array
+    {
+        $code = trim((string) $addon->t5_plan_code);
+        if ($addon->kind !== 'addon' || $code === '') {
+            return ['ok' => false, 'code' => 'invalid', 'message' => 'This top-up has no code in the current system.'];
+        }
+        $d = $this->info(['mdn' => self::ten($number)]);
+        if ($d === null) {
+            return ['ok' => false, 'code' => 'not_found', 'message' => 'No line with this number.'];
+        }
+        if (! in_array(self::status($d), ['active', 'suspended'], true)) {
+            return ['ok' => false, 'code' => 'invalid', 'message' => 'A top-up needs an active line (this one is '.str_replace('_', ' ', self::status($d)).').'];
+        }
+        $net = \App\Models\Plan::NETWORKS[($addon->networks ?? [])[0] ?? ''] ?? null;
+        if ($net !== null && self::network((string) ($d['carrier'] ?? '')) !== $net) {
+            return ['ok' => false, 'code' => 'invalid', 'message' => 'This top-up is for another network than the line.'];
+        }
+        $state = strtoupper((string) ($d['service_state'] ?? ''));
+        $l = $this->t5->call('/topup', array_filter(['action' => 'topup_list', 'topup_type' => 'ALL', 'payment_method' => 'Credit Card', 'state' => $state,
+            'external_transaction_id' => self::txId('TL')]), 40);
+        if (! $l->ok()) {
+            throw new Unavailable('top-up list: '.$l->message());
+        }
+        $theirs = collect((array) ($l->get('data') ?? []))->filter(fn ($x) => is_array($x))->flatten(1)->map(fn ($x) => (array) $x)
+            ->first(fn ($x) => trim((string) ($x['plan_code'] ?? '')) === $code && self::network((string) ($x['carrier'] ?? '')) === self::network((string) ($d['carrier'] ?? '')));
+        if ($theirs === null) {
+            return ['ok' => false, 'code' => 'invalid', 'message' => 'This top-up is not offered for this line ('.$state.').'];
+        }
+        $e = strtoupper((string) $d['enrollment_id']);
+        $method = $free ? (string) config('services.telgoo5.free_topup_method', 'OTHER_PAYMENT_OPTION') : 'CASH';
+        $r = $this->t5->call('/topup', ['action' => 'add_topup', 'enrollment_id' => $e, 'plan_id' => (string) ($theirs['plan_id'] ?? ''), 'plan_code' => $code,
+            'mdn' => self::ten((string) $d['mdn']), 'payment_method' => $method, 'topup_type' => (string) ($theirs['type'] ?? ''),
+            'card_type' => '', 'card_number' => '', 'cvv' => '', 'expiration_month' => '', 'expiration_year' => '', 'name_on_card' => '',
+            'billing_state' => '', 'billing_city' => '', 'billing_zip' => '', 'billing_address1' => '', 'billing_address2' => '',
+            'multi_topup_enrollment_ids' => [], 'external_transaction_id' => self::txId('AT', $reference)], 50, true);
+        if ($line !== null) {
+            LineEvent::create(['line_id' => $line->id, 'event' => $r->ok() ? 'topup_added' : 'step_failed',
+                'summary' => ($r->ok() ? '' : 'Not done: ').$addon->name.($free ? ' given free (payment skipped)' : ' added').' through Telgoo5'.($r->ok() ? '' : ': '.mb_substr($r->message(), 0, 150)),
+                'detail' => ['addon' => $addon->code, 'free' => $free, 'reference' => $reference, 'enrollment' => $e], 'by' => mb_substr($by, 0, 150)]);
+        }
+        if (! $r->ok()) {
+            return $r->noAnswer()
+                ? ['ok' => false, 'code' => 'unknown', 'message' => 'No clear answer from the network. Check the line before trying again.']
+                : ['ok' => false, 'code' => 'refused', 'message' => 'The top-up was refused: '.$r->message()];
+        }
+
+        return ['ok' => true, 'message' => $addon->name.($free ? ' given free.' : ' added.'), 'info' => $this->info(['enrollment_id' => $e]) ?? $d];
+    }
+
     /** The eSIM's activation code (customer_info e_sim_details), logged like every eSIM QR look. */
     public function esim(string $number, string $by, string $reason): ?array
     {

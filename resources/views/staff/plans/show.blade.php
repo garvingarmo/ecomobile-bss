@@ -182,6 +182,39 @@
                 </form>
             @endif
         </x-section>
+        @if ($plan->kind === 'plan')
+            <x-section title="Bundled top-ups" lead="Features bundled in this plan (e.g. unlimited international calling), given at activation and with every renewal. Lines run by Telgoo5 get them from Telgoo5's own set-up of the plan; the dealer portal and the customer sites read this list from the BSS.">
+                @if ($plan->linkedAddons->isEmpty())
+                    <p class="empty">None.</p>
+                @else
+                    <div class="table-scroll"><table>
+                        <tbody>
+                        @foreach ($plan->linkedAddons as $a)
+                            <tr><td><a href="{{ route('staff.plans.show', $a) }}"><b>{{ $a->name }}</b></a><span class="sub code">{{ $a->code }}</span></td>
+                                <td>{{ \App\Models\Plan::LINK_GIVEN[$a->pivot->given] ?? $a->pivot->given }}</td>
+                                <td>@if ($admin)<form method="post" action="{{ route('staff.plans.linked.remove', [$plan, $a]) }}" class="inline-form" data-confirm="Stop bundling {{ $a->name }} in this plan?">@csrf<input type="text" name="reason" required minlength="5" placeholder="Reason" aria-label="Reason"><button class="btn ghost sm" type="submit">Remove</button></form>@endif</td></tr>
+                        @endforeach
+                        </tbody>
+                    </table></div>
+                @endif
+                @if ($admin)
+                    @php
+                        $candidates = \App\Models\Plan::where('kind', 'addon')->whereIn('status', ['active', 'hidden'])->orderBy('display_order')->get()
+                            ->filter(fn ($a) => array_intersect((array) $a->networks, (array) $plan->networks));
+                    @endphp
+                    @if ($candidates->isNotEmpty())
+                        <form method="post" action="{{ route('staff.plans.linked', $plan) }}" style="margin-top:12px">
+                            @csrf
+                            <div class="form-grid">
+                                <div class="field"><label>Top-up</label><select name="addon">@foreach ($candidates as $a)<option value="{{ $a->code }}">{{ $a->name }} ({{ $a->code }})</option>@endforeach</select></div>
+                                <div class="field"><label>Given</label><select name="given">@foreach (\App\Models\Plan::LINK_GIVEN as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></div>
+                            </div>
+                            <div class="form-foot"><x-reason /><button class="btn" type="submit">Bundle in this plan</button></div>
+                        </form>
+                    @endif
+                @endif
+            </x-section>
+        @endif
         <x-section title="Multi-line discounts" lead="Per line, once the account has this many lines or more.">
             @if ($admin)
                 <form method="post" action="{{ route('staff.plans.discounts', $plan) }}">

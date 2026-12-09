@@ -56,6 +56,17 @@ return [
         'secret_key' => env('TURNSTILE_SECRET_KEY'),
     ],
 
+    // NetworkIP (owner, Dec 9 2026): international calling (ILD) for PWG lines; each PWG activation needs a NetworkIP
+    // account. Telgoo5 creates them today for the lines it activates; the BSS will once it creates PWG lines itself or
+    // takes customers over. Keys in Settings > Integrations > NetworkIP. Not called until its API is built (docs pending).
+    'networkip' => [
+        'base_url' => env('NETWORKIP_BASE_URL'),
+        'username' => env('NETWORKIP_USERNAME'),
+        'password' => env('NETWORKIP_PASSWORD'),
+        'api_key' => env('NETWORKIP_API_KEY'),
+        'account' => env('NETWORKIP_ACCOUNT'),
+    ],
+
     // Telgoo5 bridge (owner, Dec 8 2026; docs/telgoo5-bridge.md): customers still run by Telgoo5 are looked up and topped up
     // through Telgoo5's REST API, the same calls the dealer portal makes. Keys in Settings > Integrations > Telgoo5
     // (encrypted) or .env. Off until the keys are in and the owner turns it on. Staff-only: never named to dealers.
@@ -71,6 +82,8 @@ return [
         'timeout' => (int) env('TELGOO5_TIMEOUT', 50),
         // new activations of carriers "Activated by Telgoo5" go through Telgoo5 (needs the bridge on too)
         'activations' => (bool) env('TELGOO5_ACTIVATIONS', false),
+        // a free top-up (payment skipped, given by staff) is sent to Telgoo5's add_topup with this payment method
+        'free_topup_method' => env('TELGOO5_FREE_TOPUP_METHOD', 'OTHER_PAYMENT_OPTION'),
         // the BSS carrier -> Telgoo5's carrier code, and whether Telgoo5 sets Wi-Fi Calling on it (as the dealer portal)
         'carriers' => [
             'pwg' => ['code' => 'TMB', 'wifi_calling' => true],

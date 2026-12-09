@@ -105,6 +105,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
         Route::get('/telgoo5/lookup', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lookup'])->middleware('throttle:30,1')->name('staff.telgoo5.lookup');
+        Route::post('/telgoo5/give-top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'giveTopup'])->middleware('throttle:10,1')->name('staff.telgoo5.give-topup');
         Route::post('/telgoo5/top-up', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'topUp'])->middleware('throttle:10,1')->name('staff.telgoo5.top-up');
         Route::post('/lines/{line}/telgoo5/take', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'take'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.take');
         Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
@@ -162,6 +163,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/plans/{plan:code}/price', [PlanController::class, 'price'])->name('staff.plans.price');
         Route::post('/plans/{plan:code}/state-price', [PlanController::class, 'statePrice'])->name('staff.plans.state-price');
         Route::post('/plans/{plan:code}/discounts', [PlanController::class, 'discounts'])->name('staff.plans.discounts');
+        Route::post('/plans/{plan:code}/linked', [PlanController::class, 'link'])->name('staff.plans.linked');
+        Route::post('/plans/{plan:code}/linked/{addon:code}/remove', [PlanController::class, 'unlink'])->withoutScopedBindings()->name('staff.plans.linked.remove');
         Route::post('/plans/{plan:code}/mappings', [PlanController::class, 'mapping'])->name('staff.plans.mapping');
         Route::post('/plans/{plan:code}/mappings/{mapping}/end', [PlanController::class, 'endMapping'])->whereNumber('mapping')->name('staff.plans.mapping.end');
         Route::post('/plans/{plan:code}/status', [PlanController::class, 'status'])->name('staff.plans.status');

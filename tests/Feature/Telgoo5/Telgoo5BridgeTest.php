@@ -84,6 +84,14 @@ class Telgoo5BridgeTest extends StaffTestCase
             return $ok(['STATUSCODE' => '00', 'DESCRIPTION' => 'SUCCESS']);
         }
 
+        if ($action === 'topup_list') {
+            return $ok(['data_plans' => [['plan_code' => '202', 'plan_id' => 86, 'carrier' => 'TMB', 'amount' => 10, 'type' => 'DATA'],
+                ['plan_code' => '202', 'plan_id' => 2429, 'carrier' => 'VER', 'amount' => 10, 'type' => 'DATA']]]);
+        }
+        if ($action === 'add_topup') {
+            return $ok([]);
+        }
+
         return $no('Unknown action '.$action);
     }
 
@@ -303,5 +311,50 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertStringContainsString('Agent ID', $t['detail']);
         config(['services.telgoo5.password' => '']);
         $this->assertStringContainsString('Password', (new IntegrationTester)->run('telgoo5')['detail']);
+    }
+
+    private function topupPlan(): \App\Models\Plan
+    {
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/topups.json'), '--apply' => true]);
+
+        return \App\Models\Plan::where('code', 'TOPUP-TMO-1GB')->sole();
+    }
+
+    public function test_a_paid_top_up_through_the_api_and_a_free_one_by_staff(): void
+    {
+        $this->topupPlan();
+        $this->api('POST', '/api/v1/lines/3055550101/top-ups', ['reference' => 'AT-1', 'addon' => 'TOPUP-TMO-1GB'])->assertOk()->assertJsonPath('ok', true);
+        $a = $this->sent('add_topup')[0];
+        $this->assertSame(['A1001', '86', '202', 'CASH', '3055550101'], [$a['enrollment_id'], $a['plan_id'], $a['plan_code'], $a['payment_method'], $a['mdn']]);   // the T-Mobile 202, not Verizon's
+        $this->api('POST', '/api/v1/lines/3055550101/top-ups', ['reference' => 'AT-1', 'addon' => 'TOPUP-TMO-1GB'])->assertOk()->assertHeader('X-Replayed', '1');
+        $this->api('POST', '/api/v1/lines/3055550104/top-ups', ['reference' => 'AT-2', 'addon' => 'TOPUP-TMO-1GB'])->assertStatus(422);   // ended line
+        $this->api('POST', '/api/v1/lines/3055550101/top-ups', ['reference' => 'AT-3', 'addon' => 'TOPUP-ATT-1GB'])->assertStatus(422);   // other network
+        $this->assertCount(1, $this->sent('add_topup'));
+
+        $user = $this->staff('admin');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '3055550101']))->assertOk()->assertSee('Give a top-up')->assertSee('1GB data top-up');
+        $this->post(route('staff.telgoo5.give-topup'), ['number' => '3055550101', 'addon' => 'TOPUP-TMO-1GB', 'free' => '1', 'ref' => session('t5_topup_ref'),
+            'code' => app(\App\Staff\TwoFactor::class)->currentCode($user->two_factor_secret), 'reason' => 'extra data after an outage'])->assertSessionHas('ok');
+        $this->assertSame('OTHER_PAYMENT_OPTION', $this->sent('add_topup')[1]['payment_method']);
+    }
+
+    public function test_a_top_up_bundled_in_a_plan_is_in_the_plan_sync(): void
+    {
+        $addon = $this->topupPlan();
+        $plan = \App\Models\Plan::where('code', 'ECO-1GB')->sole();
+        $addon->update(['addon_type' => 'ild']);
+        app(\App\Plans\PlanService::class)->linkAddon($plan, $addon, 'activation_renewal', 'test', 'bundle');
+        $r = $this->api('GET', '/api/v1/plans/sync')->assertOk();
+        $this->assertSame([['code' => 'TOPUP-TMO-1GB', 'given' => 'activation_renewal']], collect($r->json('plans'))->firstWhere('code', 'ECO-1GB')['bundled_addons']);
+        $this->assertSame('ild', collect($r->json('addons'))->firstWhere('code', 'TOPUP-TMO-1GB')['type']);
+
+        $this->staff('admin');
+        $this->get(route('staff.plans.show', $plan))->assertOk()->assertSee('Bundled top-ups')->assertSee('At activation and every renewal');
+        $this->post(route('staff.plans.linked.remove', [$plan, $addon]), ['reason' => 'not bundled any more'])->assertSessionHas('ok');
+        $this->assertCount(0, $plan->fresh()->linkedAddons);
     }
 }

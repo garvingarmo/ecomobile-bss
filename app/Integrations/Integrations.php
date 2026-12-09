@@ -87,8 +87,18 @@ final class Integrations
                     'agent_id' => ['services.telgoo5.agent_id', 'Agent ID (API user login)', 'text', 'TELGOO5_AGENT_ID', null, 'Required. The Telgoo5 API user login, the same as TELGOO5_AGENT_ID in the dealer portal\'s settings.'],
                     'token_id' => ['services.telgoo5.token_id', 'API user ID (token_id, optional)', 'text', 'TELGOO5_TOKEN_ID', null, 'Not needed by Telgoo5: the dealer portal sends its own user ID here. Empty = 1.'],
                     'activations' => ['services.telgoo5.activations', 'New activations through Telgoo5', 'bool', 'TELGOO5_ACTIVATIONS', null, 'On: new lines of carriers "Activated by Telgoo5" (Carriers page) are created through Telgoo5, as the dealer portal does today. Each BSS plan needs its Telgoo5 plan code (Plans).'],
+                    'free_topup_method' => ['services.telgoo5.free_topup_method', 'Free top-up payment method', 'choice', 'TELGOO5_FREE_TOPUP_METHOD',
+                        ['OTHER_PAYMENT_OPTION' => 'OTHER_PAYMENT_OPTION', 'CASH' => 'CASH'], 'What a free top-up (payment skipped) is sent as. Paid top-ups are sent as CASH (the money is taken before), as the dealer portal does.'],
                     'timeout' => ['services.telgoo5.timeout', 'Timeout (seconds)', 'int', 'TELGOO5_TIMEOUT', null, 'Calls that reach the carrier can take up to 50 seconds.'],
                 ],
+            ],
+            'networkip' => [
+                'name' => 'NetworkIP', 'kind' => 'International calling',
+                'used_for' => 'International calling (ILD) for PWG lines: every PWG activation needs a NetworkIP account. Today Telgoo5 creates them for the lines it activates. The BSS will create them itself once it creates PWG lines directly or takes customers over from Telgoo5. Not connected yet: waiting for NetworkIP\'s API documentation.',
+                'secrets' => ['NETWORKIP_USERNAME' => ['services.networkip.username', 'Username'], 'NETWORKIP_PASSWORD' => ['services.networkip.password', 'Password'],
+                    'NETWORKIP_API_KEY' => ['services.networkip.api_key', 'API key']],
+                'plain' => ['base_url' => ['services.networkip.base_url', 'API address', 'url', 'NETWORKIP_BASE_URL', null, 'From NetworkIP\'s documentation.'],
+                    'account' => ['services.networkip.account', 'EcoMobile\'s NetworkIP account / reseller ID', 'text', 'NETWORKIP_ACCOUNT', null, null]],
             ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',

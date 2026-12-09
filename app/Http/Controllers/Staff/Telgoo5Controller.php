@@ -125,6 +125,33 @@ class Telgoo5Controller
         return $r['ok'] ? $back->with('ok', $r['message']) : $back->withErrors(['line' => $r['message']]);
     }
 
+    /** Give a top-up (data, international calling) to a line run by Telgoo5: paid (money taken) or free (payment skipped). */
+    public function giveTopup(Request $request, Bridge $bridge, \App\Staff\TwoFactor $twoFactor): RedirectResponse
+    {
+        $data = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'addon' => ['required', 'string', 'max:40'], 'free' => ['required', 'in:0,1'],
+            'ref' => ['required', 'string', 'max:64'], 'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $back = redirect()->route('staff.telgoo5.lookup', ['q' => $data['number']]);
+        if ($request->session()->get('t5_topup_ref') !== $data['ref']) {
+            return $back->withErrors(['line' => 'This form was already used (or is old). Look the number up again.']);
+        }
+        if (! $twoFactor->check($request->user(), (string) $data['code'])) {
+            return $back->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $data['code'])]);
+        }
+        $request->session()->forget('t5_topup_ref');
+        $addon = \App\Models\Plan::where('code', $data['addon'])->where('kind', 'addon')->where('status', 'active')->firstOrFail();
+        $by = $request->user()->name.' <'.$request->user()->email.'>';
+        try {
+            $r = $bridge->addTopup($data['number'], $addon, $data['free'] === '1', $data['ref'], $by.' ('.$data['reason'].')',
+                \App\Models\Line::where('msisdn', $data['number'])->latest('id')->first());
+        } catch (Unavailable $e) {
+            return $back->withErrors(['line' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()]);
+        }
+        \Illuminate\Support\Facades\Log::warning('Telgoo5 top-up given by staff', ['number' => '…'.substr($data['number'], -4), 'addon' => $addon->code,
+            'free' => $data['free'] === '1', 'ok' => $r['ok'], 'by' => $request->user()->email, 'reason' => $data['reason']]);
+
+        return $r['ok'] ? $back->with('ok', $r['message']) : $back->withErrors(['line' => $r['message']]);
+    }
+
     /**
      * Sync with Telgoo5 (owner, Dec 9 2026): the BSS plans (or data top-ups) next to Telgoo5's list for a state (plan_list;
      * topup_list for top-ups). Flags a missing code, a code Telgoo5 does not offer there, a price or data that differs.

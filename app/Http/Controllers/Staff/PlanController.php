@@ -209,6 +209,25 @@ class PlanController
         return back()->with('ok', 'State price for '.strtoupper($d['state']).' set.');
     }
 
+    /** Bundle a top-up in the plan (given free with it: a bundled top-up). */
+    public function link(Request $request, Plan $plan): RedirectResponse
+    {
+        $d = $request->validate(['addon' => ['required', 'string', 'max:40'], 'given' => ['required', 'in:'.implode(',', array_keys(Plan::LINK_GIVEN))],
+            'reason' => ['required', 'string', 'min:5', 'max:255']]);
+        $addon = Plan::where('code', $d['addon'])->where('kind', 'addon')->firstOrFail();
+        $this->plans->linkAddon($plan, $addon, $d['given'], self::by($request), $d['reason']);
+
+        return back()->with('ok', $addon->name.' is bundled in this plan.');
+    }
+
+    public function unlink(Request $request, Plan $plan, Plan $addon): RedirectResponse
+    {
+        $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']]);
+        $this->plans->unlinkAddon($plan, $addon, self::by($request), (string) $request->input('reason'));
+
+        return back()->with('ok', $addon->name.' is no longer bundled in this plan.');
+    }
+
     public function discounts(Request $request, Plan $plan): RedirectResponse
     {
         $request->validate(['discount' => ['nullable', 'array'], 'discount.*' => ['nullable', 'numeric', 'min:0', 'max:1000'],

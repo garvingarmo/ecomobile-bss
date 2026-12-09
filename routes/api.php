@@ -30,5 +30,6 @@ Route::prefix('v1')->middleware([VerifyChannelSignature::class, 'throttle:api'])
     Route::get('lines/{number}/esim', [\App\Http\Controllers\Api\V1\LineController::class, 'esim'])->where('number', '[0-9() +-]{10,20}');
     Route::post('lines/{number}/port/fix', [\App\Http\Controllers\Api\V1\LineController::class, 'portFix'])->where('number', '[0-9() +-]{10,20}');
     Route::post('lines/{number}/port/cancel', [\App\Http\Controllers\Api\V1\LineController::class, 'portCancel'])->where('number', '[0-9() +-]{10,20}');
+    Route::post('lines/{number}/top-ups', [\App\Http\Controllers\Api\V1\LineController::class, 'addTopup'])->where('number', '[0-9() +-]{10,20}');
     Route::post('lines/{number}/top-up', [\App\Http\Controllers\Api\V1\LineController::class, 'topUp'])->where('number', '[0-9() +-]{10,20}');
 });

@@ -36,6 +36,26 @@
             @endif
         </x-section>
 
+        @php($topups = \App\Models\Plan::where('kind', 'addon')->where('status', 'active')->whereNotNull('t5_plan_code')->orderBy('display_order')->get()
+            ->filter(fn ($a) => (\App\Models\Plan::NETWORKS[($a->networks ?? [])[0] ?? ''] ?? null) === $api['network']))
+        <x-section title="Give a top-up" lead="Data or international calling on this line through Telgoo5. Paid: the money was taken. Free: payment skipped (e.g. extra data for a customer); your reason is kept on the line.">
+            @if (in_array($api['status'], ['active', 'suspended'], true) && $topups->isNotEmpty())
+                <form method="post" action="{{ route('staff.telgoo5.give-topup') }}" autocomplete="off" data-confirm="Give this top-up to {{ $api['number'] }}?">
+                    @csrf
+                    <input type="hidden" name="number" value="{{ $api['number'] }}"><input type="hidden" name="ref" value="{{ $ref }}">
+                    <div class="inline-form" style="flex-wrap:wrap;gap:8px">
+                        <select name="addon" aria-label="Top-up">@foreach ($topups as $a)<option value="{{ $a->code }}">{{ $a->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($a)['price'] ?? 0) }}</option>@endforeach</select>
+                        <select name="free" aria-label="Paid or free"><option value="0">Paid (money taken)</option><option value="1">Free (skip payment)</option></select>
+                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code" style="max-width:170px">
+                        <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason (e.g. extra data, network issue)" aria-label="Reason">
+                        <button class="btn" type="submit">Give top-up</button>
+                    </div>
+                </form>
+            @else
+                <p class="empty">{{ $topups->isEmpty() ? 'No top-ups for this network in the BSS.' : 'A top-up needs an active line.' }}</p>
+            @endif
+        </x-section>
+
         <x-section title="At the carrier now" lead="Telgoo5 line_inquiry (the carrier's live status).">
             @if ($live)
                 <p>Status: <b>{{ $live['status'] ?: '–' }}</b> · Next renewal: {{ $live['renews'] ?? '–' }} · Data left: {{ $live['data_kb'] !== null ? number_format($live['data_kb'] / 1048576, 2).' GB' : '–' }}</p>

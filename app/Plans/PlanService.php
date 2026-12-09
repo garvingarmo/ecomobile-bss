@@ -19,7 +19,7 @@ use InvalidArgumentException;
 class PlanService
 {
     /** Fields edited on the plan form. */
-    public const DETAIL_FIELDS = ['kind', 'addon_validity', 'internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    public const DETAIL_FIELDS = ['kind', 'addon_validity', 'addon_type', 'internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'allow_new', 'allow_port_in', 'esim_allowed', 'physical_allowed',
@@ -286,6 +286,26 @@ class PlanService
         }
 
         return array_values(array_unique($w));
+    }
+
+    /** A top-up the plan brings free (at activation and every renewal, or only at activation). */
+    public function linkAddon(Plan $plan, Plan $addon, string $given, string $by, string $reason): void
+    {
+        if ($plan->kind !== 'plan' || $addon->kind !== 'addon') {
+            throw new InvalidArgumentException('Only a top-up can be linked to a plan.');
+        }
+        if (! array_key_exists($given, Plan::LINK_GIVEN)) {
+            throw new InvalidArgumentException('Unknown choice.');
+        }
+        $plan->linkedAddons()->syncWithoutDetaching([$addon->id => ['given' => $given]]);
+        $plan->linkedAddons()->updateExistingPivot($addon->id, ['given' => $given]);
+        $this->log($plan, 'linked_addon', ['addon' => [null, $addon->code], 'given' => [null, $given]], $by, $reason);
+    }
+
+    public function unlinkAddon(Plan $plan, Plan $addon, string $by, string $reason): void
+    {
+        $plan->linkedAddons()->detach($addon->id);
+        $this->log($plan, 'linked_addon', ['addon' => [$addon->code, null]], $by, $reason);
     }
 
     public function setStatus(Plan $plan, string $status, string $by, string $reason): void
