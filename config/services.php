@@ -59,12 +59,14 @@ return [
     // NetworkIP (owner, Dec 9 2026): international calling (ILD) for PWG lines; each PWG activation needs a NetworkIP
     // account. Telgoo5 creates them today for the lines it activates; the BSS will once it creates PWG lines itself or
     // takes customers over. Keys in Settings > Integrations > NetworkIP. Not called until its API is built (docs pending).
+    // Fields as the dealer portal's old NetworkIP connection had them (removed Nov 24 2026; dealerportal branch
+    // archive/before-cleanup-2026-11, ILDController): SOAP at /mobileopild, requests signed with an md5 check value.
     'networkip' => [
-        'base_url' => env('NETWORKIP_BASE_URL'),
+        'base_url' => env('NETWORKIP_BASE_URL', 'https://api.networkip.net/mobileopild'),
         'username' => env('NETWORKIP_USERNAME'),
-        'password' => env('NETWORKIP_PASSWORD'),
-        'api_key' => env('NETWORKIP_API_KEY'),
-        'account' => env('NETWORKIP_ACCOUNT'),
+        'check_key' => env('NETWORKIP_CHECK_KEY'),
+        'customer' => env('NETWORKIP_CUSTOMER'),
+        'sub_customer' => env('NETWORKIP_SUB_CUSTOMER'),
     ],
 
     // Telgoo5 bridge (owner, Dec 8 2026; docs/telgoo5-bridge.md): customers still run by Telgoo5 are looked up and topped up

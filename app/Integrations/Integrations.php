@@ -94,11 +94,11 @@ final class Integrations
             ],
             'networkip' => [
                 'name' => 'NetworkIP', 'kind' => 'International calling',
-                'used_for' => 'International calling (ILD) for PWG lines: every PWG activation needs a NetworkIP account. Today Telgoo5 creates them for the lines it activates. The BSS will create them itself once it creates PWG lines directly or takes customers over from Telgoo5. Not connected yet: waiting for NetworkIP\'s API documentation.',
-                'secrets' => ['NETWORKIP_USERNAME' => ['services.networkip.username', 'Username'], 'NETWORKIP_PASSWORD' => ['services.networkip.password', 'Password'],
-                    'NETWORKIP_API_KEY' => ['services.networkip.api_key', 'API key']],
-                'plain' => ['base_url' => ['services.networkip.base_url', 'API address', 'url', 'NETWORKIP_BASE_URL', null, 'From NetworkIP\'s documentation.'],
-                    'account' => ['services.networkip.account', 'EcoMobile\'s NetworkIP account / reseller ID', 'text', 'NETWORKIP_ACCOUNT', null, null]],
+                'used_for' => 'International calling (ILD) for PWG lines: every PWG activation needs a NetworkIP account. Today Telgoo5 creates them for the lines it activates. The BSS will create them itself once it creates PWG lines directly or takes customers over from Telgoo5. Not connected yet: the dealer portal had a manual NetworkIP page (createAccount, findPinByRegisteredPhoneNumber, addRegisteredPhoneNumber), removed Nov 2026; the BSS connection is built from it when needed.',
+                'secrets' => ['NETWORKIP_USERNAME' => ['services.networkip.username', 'Username'], 'NETWORKIP_CHECK_KEY' => ['services.networkip.check_key', 'Check key']],
+                'plain' => ['base_url' => ['services.networkip.base_url', 'API address', 'url', 'NETWORKIP_BASE_URL', null, 'SOAP service (the dealer portal used /mobileopild).'],
+                    'customer' => ['services.networkip.customer', 'Customer ID', 'text', 'NETWORKIP_CUSTOMER', null, null],
+                    'sub_customer' => ['services.networkip.sub_customer', 'Sub-customer ID', 'text', 'NETWORKIP_SUB_CUSTOMER', null, null]],
             ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',
