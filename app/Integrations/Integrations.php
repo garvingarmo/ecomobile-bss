@@ -101,8 +101,8 @@ final class Integrations
                     'sub_customer' => ['services.networkip.sub_customer', 'Sub-customer ID', 'text', 'NETWORKIP_SUB_CUSTOMER', null, null],
                     'enabled' => ['services.networkip.enabled', 'PINs for BSS lines', 'bool', 'NETWORKIP_ENABLED', null, 'On: every PWG line the BSS runs gets its NetworkIP PIN, linked to its number (re-linked when it changes). Lines Telgoo5 runs: Telgoo5 does it.'],
                     'trans_code_unlimited' => ['services.networkip.trans_code_unlimited', 'Unlimited ILD top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_UNLIMITED', null, 'UILD in the old connection.'],
-                    'trans_code_paygo' => ['services.networkip.trans_code_paygo', 'PayGo top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_PAYGO', null, 'From NetworkIP\'s documentation; empty = not offered yet.'],
-                    'trans_code_promo' => ['services.networkip.trans_code_promo', 'Promo top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_PROMO', null, 'From NetworkIP\'s documentation; empty = not offered yet.']],
+                    'trans_code_paygo' => ['services.networkip.trans_code_paygo', 'PayGo top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_PAYGO', null, 'RILD (Telgoo5\'s wholesale top-up code).'],
+                    'trans_code_promo' => ['services.networkip.trans_code_promo', 'Promo top-up: transaction code', 'text', 'NETWORKIP_TRANS_CODE_PROMO', null, 'PILD (Telgoo5\'s wholesale top-up code).']],
             ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',

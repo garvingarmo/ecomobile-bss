@@ -146,4 +146,12 @@ class PlanSyncTest extends StaffTestCase
             $addons['TOPUP-TMO-1GB']['validity']['days'], $addons['TOPUP-ATT-1GB']['legacy_plan_code'], $addons['TOPUP-ATT-1GB']['validity']['type']]);
         $this->assertSame('active', $addons['HOTSPOT-ATT-20GB']['status']);
     }
+
+    public function test_the_ild_top_up_file_loads_without_a_carrier_or_telgoo5_code(): void
+    {
+        $this->artisan('plans:load', ['file' => base_path('database/data/ild-topups.json'), '--apply' => true])->assertSuccessful();
+        $ild = collect($this->api('/api/v1/plans/sync')->json('addons'))->where('type', 'ild')->keyBy('code');
+        $this->assertCount(9, $ild);
+        $this->assertSame(['unlimited', 'paygo', 'promo', 'active'], [$ild['ILD-UNL-10']['ild_kind'], $ild['ILD-PAYGO-5']['ild_kind'], $ild['ILD-PROMO-1']['ild_kind'], $ild['ILD-PROMO-1']['status']]);
+    }
 }

@@ -71,8 +71,8 @@ return [
         'carriers' => ['pwg'],   // the BSS keeps a PIN for every line it runs on these carriers
         // requestAccountReload transaction code per international calling top-up kind (empty = not available yet)
         'trans_code_unlimited' => env('NETWORKIP_TRANS_CODE_UNLIMITED', 'UILD'),
-        'trans_code_paygo' => env('NETWORKIP_TRANS_CODE_PAYGO', ''),
-        'trans_code_promo' => env('NETWORKIP_TRANS_CODE_PROMO', ''),
+        'trans_code_paygo' => env('NETWORKIP_TRANS_CODE_PAYGO', 'RILD'),   // Telgoo5's ILDTOPUP list, Dec 9 2026
+        'trans_code_promo' => env('NETWORKIP_TRANS_CODE_PROMO', 'PILD'),
     ],
 
     // Telgoo5 bridge (owner, Dec 8 2026; docs/telgoo5-bridge.md): customers still run by Telgoo5 are looked up and topped up

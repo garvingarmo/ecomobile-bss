@@ -14,7 +14,8 @@ phone number), `method`, `customer`, `dnisSet` ECOMOBILEAPI; answer `key=value&.
 - `createAccount` (account = the line's number; retailPlan PAYGo, ildRatePlan PAYGo, promoRatePlan Promo,
   unlimitedRatePlan Unlimited, inboundUnlRatePlan PAYGo, pinStatus A, balances 0, subCustomer)
 - `findPinByRegisteredPhoneNumber` (phoneNumber), `addRegisteredPhoneNumber` (pin, phoneNumber, securityCode '')
-- `requestAccountReload` (account, adjustment = retail value, transCode, retailPlan): Unlimited = transCode UILD.
+- `requestAccountReload` (account, adjustment = retail value, transCode, retailPlan): Unlimited = UILD, PayGo = RILD, Promo = PILD
+  (Telgoo5's ILDTOPUP list, Dec 9 2026). The 9 top-ups: database/data/ild-topups.json.
 
 **Waiting for NetworkIP's full API documentation** (requested by the owner): PayGo and Promo transaction codes (set on
 Settings > Integrations > NetworkIP once known), removing an old number, balance / status queries, and how ILD use is

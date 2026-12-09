@@ -84,7 +84,7 @@ class NetworkIpTest extends StaffTestCase
         $this->assertSame('not needed', app(IldService::class)->ensure($t5));
     }
 
-    public function test_an_unlimited_ild_top_up_free_by_staff_and_paygo_waits_for_its_code(): void
+    public function test_unlimited_free_by_staff_paygo_paid_and_a_kind_without_code_is_not_sent(): void
     {
         $line = $this->line();
         $base = Plan::first();
@@ -104,6 +104,9 @@ class NetworkIpTest extends StaffTestCase
         $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-UNL', 'free' => '1', 'reason' => 'courtesy'])->assertSessionHas('ok', 'ILD-UNL given free.');
         $reload = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('method', 'requestAccountReload');
         $this->assertSame(['UILD', 'Unlimited', '10.00', '3055550170'], [$reload['transCode'], $reload['retailPlan'], $reload['adjustment'], $reload['account']]);
-        $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-PAYGO', 'free' => '0', 'reason' => 'bought'])->assertSessionHasErrors('line');
+        $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-PAYGO', 'free' => '0', 'reason' => 'bought'])->assertSessionHas('ok');
+        $this->assertSame(['RILD', 'PAYGo'], array_values(collect(Http::recorded()->map(fn ($x) => $x[0]->data())->where('method', 'requestAccountReload')->last())->only(['transCode', 'retailPlan'])->all()));
+        config(['services.networkip.trans_code_promo' => '']);   // a kind with no code is not sent
+        $this->assertFalse(app(IldService::class)->topUp($line, tap(Plan::where('code', 'ILD-PAYGO')->sole())->forceFill(['ild_kind' => 'promo']), false, 'test')['ok']);
     }
 }

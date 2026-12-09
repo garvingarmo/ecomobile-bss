@@ -208,7 +208,8 @@ class PlanService
             $p[] = 'No price.';
         }
         $mappings = $plan->activeMappings();
-        if ($mappings->isEmpty() && trim((string) $plan->t5_plan_code) === '') {
+        $ild = $plan->kind === 'addon' && $plan->addon_type === 'ild' && $plan->ild_kind !== null;   // delivered by NetworkIP
+        if ($mappings->isEmpty() && trim((string) $plan->t5_plan_code) === '' && ! $ild) {
             // a plan with a Telgoo5 plan code is sold through Telgoo5 (it knows the carrier plan); otherwise a carrier is needed
             $p[] = 'No carrier mapping: at least one carrier (or a Telgoo5 plan code) is needed before the plan can be activated.';
         }
