@@ -18,8 +18,7 @@ final class Menu
                 ['label' => 'Home', 'route' => 'staff.home', 'on' => ['staff.home'], 'roles' => null],
             ],
             'Customers' => [
-                ['label' => 'Customer lookup', 'route' => 'staff.lookup', 'on' => ['staff.lookup', 'staff.lookup.show', 'staff.telgoo5.lookup'], 'roles' => ['csr']],
-                ['label' => 'Customers', 'route' => 'staff.customers', 'on' => ['staff.customers', 'staff.customers.show', 'staff.customers.edit', 'staff.customers.new'], 'roles' => ['csr']],
+                ['label' => 'Customers', 'route' => 'staff.customers', 'on' => ['staff.customers', 'staff.customers.show', 'staff.customers.edit', 'staff.customers.new', 'staff.lookup', 'staff.lookup.show', 'staff.telgoo5.lookup'], 'roles' => ['csr']],
                 ['label' => 'Lines', 'route' => 'staff.lines', 'on' => ['staff.lines', 'staff.lines.show'], 'roles' => ['csr']],
                 ['label' => 'Port-ins', 'route' => 'staff.port-ins', 'on' => ['staff.port-ins'], 'roles' => ['csr']],
                 ['label' => 'New activation', 'route' => 'staff.orders.new', 'on' => ['staff.orders.new', 'staff.lines.new', 'staff.customers.new'], 'roles' => ['admin']],

@@ -59,7 +59,8 @@ class CustomerTest extends StaffTestCase
         $this->get("/customers/{$c->id}")->assertOk()->assertSee($c->account_number)->assertSee('1 Main St, Miami, FL 33101')->assertDontSee($c->pin);
         $this->get("/customers/{$c->id}/activate")->assertOk()->assertSee('value="33101"', false);
         $this->get('/customers?q=oneil')->assertOk();
-        $this->get('/customers?q=maria')->assertSee($c->account_number);
+        $this->get('/customers?q=maria')->assertRedirect("/customers/{$c->id}");   // one match opens the profile
+        $this->get('/customers')->assertSee($c->account_number);
         $this->get('/lines/new?q=305555')->assertSee('Activate a line')->assertSee($c->account_number);
     }
 

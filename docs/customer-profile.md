@@ -1,6 +1,6 @@
 # Customer profile
 
-Owner's list (Dec 9 2026), built in steps. Staff open it from Customer lookup or Customers.
+Owner's list (Dec 9 2026), built in steps. Staff open it from Customers (one search box for every customer, BSS or Telgoo5; Customer lookup was merged into it, /lookup still forwards there).
 
 ## Step 1 (this release)
 

@@ -66,7 +66,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
 
     // Customers and their lines (owner, Dec 4 2026): view and show a PIN (logged) csr; create, edit, activate, top up, suspend: admin.
     Route::middleware('staff.role:csr')->group(function () {
-        Route::get('/customers', [CustomerController::class, 'index'])->name('staff.customers');
+        Route::get('/customers', [\App\Http\Controllers\Staff\LookupController::class, 'index'])->middleware('throttle:60,1')->name('staff.customers');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('staff.customers.show');
         Route::post('/customers/{customer}/pin', [CustomerController::class, 'pin'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.pin');
         Route::post('/customers/{customer}/port-out-pin', [\App\Http\Controllers\Staff\AccountController::class, 'portOutPin'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.accounts.port-out-pin');
@@ -74,7 +74,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/lines/{line}', [LineController::class, 'show'])->whereNumber('line')->name('staff.lines.show');
         Route::get('/port-ins', [LineController::class, 'portIns'])->name('staff.port-ins');
         Route::post('/lines/{line}/esim', [LineController::class, 'esim'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.esim');
-        Route::get('/lookup', [\App\Http\Controllers\Staff\LookupController::class, 'index'])->middleware('throttle:60,1')->name('staff.lookup');
+        Route::get('/lookup', fn (\Illuminate\Http\Request $r) => redirect()->route('staff.customers', array_filter(['q' => $r->query('q')])))->name('staff.lookup');   // merged into Customers
         Route::get('/lookup/{customer}', [\App\Http\Controllers\Staff\LookupController::class, 'show'])->whereNumber('customer')->name('staff.lookup.show');
         Route::get('/telgoo5/lookup', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lookup'])->middleware('throttle:30,1')->name('staff.telgoo5.lookup');
         Route::post('/lines/{line}/ild', [LineController::class, 'ildEnsure'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.ild.ensure');

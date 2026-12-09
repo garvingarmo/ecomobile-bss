@@ -22,13 +22,6 @@ use Illuminate\View\View;
 /** Customer accounts. View and show the PIN (logged): csr; create, edit, activate a line: admin. */
 class CustomerController
 {
-    public function index(Request $request): View
-    {
-        $q = trim((string) ($request->validate(['q' => ['nullable', 'string', 'max:60']])['q'] ?? ''));
-
-        return view('staff.customers.index', ['q' => $q, 'customers' => self::search($q)->withCount('lines')->paginate(50)->withQueryString()]);
-    }
-
     /** By account number, name, contact phone, email, or a line's number or SIM. */
     public static function search(string $q)
     {

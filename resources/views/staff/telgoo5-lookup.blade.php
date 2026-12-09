@@ -8,7 +8,7 @@
     @if (! $api)
         <x-head title="Customer lookup" />
         <x-section>
-            <form method="get" action="{{ route('staff.lookup') }}" class="pf-search">
+            <form method="get" action="{{ route('staff.customers') }}" class="pf-search">
                 <input type="search" name="q" value="{{ $q }}" placeholder="Number, SIM, IMEI, account, enrollment, name, email or address" aria-label="Search" required maxlength="80">
                 <button class="btn" type="submit">Look up</button>
             </form>
@@ -44,7 +44,7 @@
         @endphp
 
         <section class="pf-hero">
-            <a class="crumb" href="{{ route('staff.lookup') }}">← New search</a>
+            <a class="crumb" href="{{ route('staff.customers') }}">← New search</a>
             <div class="pf-top" style="margin-top:8px">
                 <div class="pf-avatar" aria-hidden="true">{{ $initials ?: '?' }}</div>
                 <div class="pf-name">

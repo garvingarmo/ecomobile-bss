@@ -36,16 +36,17 @@ class CustomerLookupTest extends StaffTestCase
         $this->staff('csr');
         $to = route('staff.lookup.show', ['customer' => $line->customer_id, 'line' => $line->id]);
         foreach (['(305) 555-0190', '8901260000000001900', '356000000000190'] as $q) {
-            $this->get(route('staff.lookup', ['q' => $q]))->assertRedirect()->assertRedirectContains('/lookup/'.$line->customer_id);
+            $this->get(route('staff.customers', ['q' => $q]))->assertRedirect(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
         }
-        $this->get(route('staff.lookup', ['q' => $line->customer->account_number]))->assertRedirectContains('/lookup/'.$line->customer_id);
-        $this->get(route('staff.lookup', ['q' => 'maria lop']))->assertRedirectContains('/lookup/'.$line->customer_id);
-        $this->get(route('staff.lookup', ['q' => 'Main St']))->assertRedirectContains('/lookup/'.$line->customer_id);
+        $this->get(route('staff.customers', ['q' => $line->customer->account_number]))->assertRedirect(route('staff.customers.show', $line->customer_id));
+        $this->get(route('staff.customers', ['q' => 'maria lop']))->assertRedirect(route('staff.customers.show', $line->customer_id));
+        $this->get(route('staff.customers', ['q' => 'Main St']))->assertRedirect(route('staff.customers.show', $line->customer_id));
+        $this->get(route('staff.lookup', ['q' => 'Main St']))->assertRedirect(route('staff.customers', ['q' => 'Main St']));   // the old address still works
 
         $this->get($to)->assertRedirect(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
         $this->post(route('staff.profile.verify', $line->customer_id), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Maria Lopez')->assertSee('(305) 555-0190')->assertSee('Line page')->assertSee('Live status');
-        $this->get(route('staff.lookup', ['q' => 'nobody here']))->assertOk()->assertSee('Nothing found');
+        $this->get(route('staff.customers', ['q' => 'nobody here']))->assertOk()->assertSee('Nothing found');
     }
 
     public function test_a_customer_only_in_telgoo5_opens_the_telgoo5_view_with_usage_and_line_changes(): void
@@ -69,7 +70,7 @@ class CustomerLookupTest extends StaffTestCase
             };
         });
         $this->staff('admin');
-        $this->get(route('staff.lookup', ['q' => '6196777775']))->assertRedirect(route('staff.telgoo5.lookup', ['q' => '6196777775']));
+        $this->get(route('staff.customers', ['q' => '6196777775']))->assertRedirect(route('staff.telgoo5.lookup', ['q' => '6196777775']));
         $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('Jose Diaz')->assertSee('2.00 GB')->assertSee('MDN change');
 
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'wifi_on', 'reason' => 'customer asked'])->assertSessionHas('ok', 'Wi-Fi Calling is on.');
