@@ -94,6 +94,8 @@ class PlanSyncTest extends StaffTestCase
             ]]]));
         $this->staff('admin');
         $this->get(route('staff.topups'))->assertOk()->assertSee('TOPUP-TMO-1GB')->assertDontSee('ECO-5GB')->assertSee('New top-up');
+        $this->artisan('plans:load', ['file' => base_path('database/data/ild-topups.json'), '--apply' => true]);
+        $this->get(route('staff.topups', ['type' => 'ild']))->assertOk()->assertSee('International calling · Unlimited ILD')->assertSee('ILD-PROMO-1')->assertDontSee('TOPUP-TMO-1GB');
         $this->get(route('staff.plans'))->assertOk()->assertSee('ECO-5GB')->assertDontSee('TOPUP-TMO-1GB');
         $this->get(route('staff.plans.telgoo5', ['kind' => 'addon', 'state' => 'CA']))->assertOk()
             ->assertSee('1GB Data Booster (U)')->assertSee('price differs');   // A2001: $4 in the BSS, $5 in Telgoo5; 202 on T-Mobile matches

@@ -1,9 +1,9 @@
 @extends('layouts.staff')
-@section('title', $kind === 'addon' ? 'Data top-ups' : 'Plans')
+@section('title', $kind === 'addon' ? 'Top-ups' : 'Plans')
 @section('content')
     @php($admin = auth()->user()->hasRole('admin'))
     @php($word = $kind === 'addon' ? 'top-ups' : 'plans')
-    <x-head :title="$kind === 'addon' ? 'Data top-ups' : 'Plans'" :lead="$kind === 'addon' ? 'Data top-ups and add-ons, bought on top of a line\'s plan (they never start a line). The dealer portal and the customer sites read them from here.' : 'The plans EcoMobile sells. The dealer portal and the customer sites read them from here.'">
+    <x-head :title="$kind === 'addon' ? 'Top-ups' : 'Plans'" :lead="$kind === 'addon' ? 'Top-ups bought on top of a line\'s plan (data, international calling, third-party services); they never start a line. Each can be sold, given free, or bundled in plans. The dealer portal and the customer sites read them from here.' : 'The plans EcoMobile sells. The dealer portal and the customer sites read them from here.'">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
         <x-slot:actions>@if ($admin)<a class="btn" href="{{ route('staff.plans.new', $kind === 'addon' ? ['kind' => 'addon'] : []) }}">{{ $kind === 'addon' ? 'New top-up' : 'New plan' }}</a>@endif</x-slot:actions>
     </x-head>
@@ -15,6 +15,7 @@
             <select name="carrier"><option value="">All carriers</option>@foreach ($carriers as $c)<option value="{{ $c->code }}" @selected(($f['carrier'] ?? '') === $c->code)>{{ $c->name }}</option>@endforeach</select>
             <select name="network"><option value="">All networks</option>@foreach (\App\Models\Plan::NETWORKS as $k => $l)<option value="{{ $k }}" @selected(($f['network'] ?? '') === $k)>{{ $l }}</option>@endforeach</select>
             <select name="channel"><option value="">Sold anywhere</option>@foreach (\App\Models\Plan::CHANNELS as $k => $l)<option value="{{ $k }}" @selected(($f['channel'] ?? '') === $k)>{{ $l }}</option>@endforeach</select>
+            @if ($kind === 'addon')<select name="type"><option value="">All types</option>@foreach (\App\Models\Plan::ADDON_TYPES as $k => $l)<option value="{{ $k }}" @selected(($f['type'] ?? '') === $k)>{{ $l }}</option>@endforeach</select>@endif
             <select name="group"><option value="">All groups</option>@foreach (\App\Models\Plan::GROUPS as $k => $l)<option value="{{ $k }}" @selected(($f['group'] ?? '') === $k)>{{ $l }}</option>@endforeach</select>
             <input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Code or name">
             <button class="btn ghost" type="submit">Show</button>
@@ -39,7 +40,7 @@
                         @php($p = $r['plan'])
                         <tr>
                             <td><input type="checkbox" name="codes[]" value="{{ $p->code }}" aria-label="Compare {{ $p->name }}"></td>
-                            <td><a href="{{ route('staff.plans.show', $p) }}"><b>{{ $p->name }}</b></a>@if ($p->kind === 'addon') {!! Fmt::badge('neutral', 'Data top-up') !!}@endif<span class="sub"><span class="code">{{ $p->code }}</span> · {{ $p->internal_name }}</span></td>
+                            <td><a href="{{ route('staff.plans.show', $p) }}"><b>{{ $p->name }}</b></a>@if ($p->kind === 'addon') {!! Fmt::badge('neutral', (\App\Models\Plan::ADDON_TYPES[$p->addon_type ?? 'data'] ?? 'Top-up').($p->ild_kind ? ' · '.(\App\Models\Plan::ILD_KINDS[$p->ild_kind] ?? $p->ild_kind) : '')) !!}@endif<span class="sub"><span class="code">{{ $p->code }}</span> · {{ $p->internal_name }}</span></td>
                             <td><x-status :value="$p->status" /></td>
                             <td class="num">{{ $r['price'] ? Fmt::money($r['price']['price']) : '–' }}<span class="sub">per {{ $p->cycle_type === 'month' ? 'month' : $p->cycle_days.' days' }}</span></td>
                             <td class="wrap">{{ Fmt::allowance($p) }}</td>

@@ -38,9 +38,10 @@ class PlanController
             'status' => ['nullable', 'in:draft,active,hidden,retired,all'], 'group' => ['nullable', 'string', 'max:20'],
             'carrier' => ['nullable', 'string', 'max:20'], 'network' => ['nullable', 'string', 'max:10'],
             'channel' => ['nullable', 'string', 'max:20'], 'q' => ['nullable', 'string', 'max:60'],
+            'type' => ['nullable', 'in:'.implode(',', array_keys(Plan::ADDON_TYPES))],
         ]);
         $status = $f['status'] ?? 'all';
-        $plans = Plan::query()->where('kind', $kind)
+        $plans = Plan::query()->where('kind', $kind)->when($kind === 'addon' && ! empty($f['type']), fn ($q) => $q->where('addon_type', $f['type']))
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($f['group'] ?? null, fn ($q, $v) => $q->where('group', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('code', 'like', "%{$v}%")->orWhere('name', 'like', "%{$v}%")->orWhere('internal_name', 'like', "%{$v}%")))
