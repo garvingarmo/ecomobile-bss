@@ -69,8 +69,10 @@
                 <p class="empty">NetworkIP keys are not set (Settings > Integrations > NetworkIP).</p>
             @elseif ($ild['pin'])
                 <x-facts :items="['NETIP account / PIN' => $ild['pin']] + collect($ild['data'])->only(['pinStatus', 'retailPlan', 'unlimitedEnabled', 'unlimitedExpire', 'ildBalance', 'promoBalance', 'lastUseDate'])->filter(fn ($v) => $v !== '')->all()" />
+            @elseif (($ild['data']['faultCode'] ?? null) !== null && ! str_starts_with((string) $ild['message'], 'HTTP'))
+                <p class="empty">No NetworkIP account is registered to this number (NetworkIP: {{ $ild['message'] }}).</p>
             @else
-                <p class="empty">No NetworkIP account is registered to this number ({{ $ild['message'] }}).</p>
+                <p class="err">NetworkIP refused the request ({{ $ild['message'] }}){{ str_contains((string) $ild['message'], '403') ? ': usually this server\'s address is not allowed by NetworkIP, or the keys are no longer valid' : '' }}.</p>
             @endif
         </x-section>
 
