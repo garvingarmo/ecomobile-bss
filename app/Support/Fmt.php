@@ -55,7 +55,7 @@ final class Fmt
         };
         $after = $p->after_high_speed ?? null;
         $data = match (true) {
-            (bool) $p->unlimited_data => 'unlimited data',
+            (bool) $p->unlimited_data => 'unlimited data'.($p->high_speed_mb ? ' ('.self::data($p->high_speed_mb).' high speed)' : ''),
             $p->high_speed_mb !== null && $p->high_speed_mb > 0 => self::data($p->high_speed_mb).' high speed'.($after ? ', then '.$after : ($p->data_mb && $p->data_mb > $p->high_speed_mb ? ', then slower up to '.self::data($p->data_mb) : '')),
             $p->data_mb !== null && $p->data_mb > 0 => self::data($p->data_mb).' data',
             default => 'no data',

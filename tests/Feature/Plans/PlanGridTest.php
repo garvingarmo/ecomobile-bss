@@ -76,4 +76,22 @@ class PlanGridTest extends StaffTestCase
         $this->staff('csr');
         $this->get(route('staff.plans.grid'))->assertForbidden();
     }
+
+    public function test_minutes_sms_unlimited_data_with_high_speed_family_and_network(): void
+    {
+        $this->staff('admin');
+        $this->get(route('staff.plans.grid', ['kind' => 'plan']))->assertOk()->assertSee('PWG 511')->assertSee('(via Telgoo5)')
+            ->assertSee('name="rows[ECO-5GB][unlimited_talk]"', false)->assertSee('name="rows[ECO-5GB][account_type]"', false);
+
+        $this->post(route('staff.plans.grid'), ['existing_lines' => 'next_renewal', 'reason' => 'classify plans', 'rows' => [
+            'ECO-20GB' => $this->row('ECO-20GB', ['unlimited_data' => '1', 'high_speed_mb' => '20480', 'account_type' => 'family']),
+            'ECO-NODATA' => $this->row('ECO-NODATA', ['unlimited_talk' => '0', 'talk_minutes' => '500', 'unlimited_text' => '0', 'texts' => '1000', 'network' => 'att']),
+        ]])->assertSessionHas('ok');
+
+        $u = Plan::where('code', 'ECO-20GB')->sole();
+        $this->assertSame([true, 20480, 'family'], [$u->unlimited_data, $u->high_speed_mb, $u->account_type]);
+        $this->assertStringContainsString('unlimited data (20 GB high speed)', \App\Support\Fmt::allowance($u));
+        $n = Plan::where('code', 'ECO-NODATA')->sole();
+        $this->assertSame([false, 500, false, 1000, ['att']], [$n->unlimited_talk, $n->talk_minutes, $n->unlimited_text, $n->texts, $n->networks]);
+    }
 }

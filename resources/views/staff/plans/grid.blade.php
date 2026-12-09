@@ -26,7 +26,9 @@
                 <div class="table-scroll"><table class="plan-grid">
                     <thead><tr>
                         <th>Plan</th><th>Name</th><th>Status</th><th title="Price in dollars">Price $</th><th title="Order in lists">Order</th>
-                        <th title="High-speed data in MB (1 GB = 1024)">Data MB</th><th title="Hotspot MB; empty = not limited, 0 = none">Hotspot MB</th>
+                        <th title="Carrier that delivers the plan (set on the plan's page)">Carrier</th><th>Network</th><th title="Single line, family (shared) or multi-line">Type</th>
+                        <th title="Minutes; tick for unlimited">Minutes</th><th title="Unlimited minutes">Unl.</th><th title="SMS; tick for unlimited">SMS</th><th title="Unlimited SMS">Unl.</th>
+                        <th title="Unlimited data (the high-speed amount still applies)">Unl. data</th><th title="High-speed data in MB (1 GB = 1024)">High-speed MB</th><th title="Hotspot MB; empty = not limited, 0 = none">Hotspot MB</th>
                         @foreach (\App\Models\Plan::CHANNELS as $k => $l)<th title="Sold in: {{ $l }}">{{ ['portal' => 'Portal', 'myaccount' => 'My Acct', 'activate' => 'Self-act', 'csr' => 'Staff', 'api' => 'API', 'app' => 'App', 'ivr' => 'IVR'][$k] ?? $k }}</th>@endforeach
                         @foreach (\App\Plans\PlanGrid::SWITCHES as $k => [$short, $long])<th title="{{ $long }}">{{ $short }}</th>@endforeach
                         <th title="Telgoo5 plan code">T5 code</th><th title="Dealer portal plan ID">Portal ID</th>
@@ -41,6 +43,14 @@
                             <td><select name="{{ $n }}[status]" data-original="{{ $v['status'] }}" aria-label="{{ $p->code }} status">@foreach (\App\Models\Plan::STATUSES as $s)<option value="{{ $s }}" @selected($v['status'] === $s)>{{ ucfirst($s) }}</option>@endforeach</select></td>
                             <td><input type="number" name="{{ $n }}[price]" value="{{ $v['price'] }}" data-original="{{ $v['price'] }}" step="0.01" min="0" style="width:90px" aria-label="{{ $p->code }} price"></td>
                             <td><input type="number" name="{{ $n }}[display_order]" value="{{ $v['display_order'] }}" data-original="{{ $v['display_order'] }}" min="0" style="width:70px" aria-label="{{ $p->code }} order"></td>
+                            <td class="sub" style="white-space:nowrap">{{ \App\Plans\PlanGrid::carrier($p) }}</td>
+                            <td><select name="{{ $n }}[network]" data-original="{{ $v['network'] }}" aria-label="{{ $p->code }} network">@foreach (\App\Models\Plan::NETWORKS as $k => $l)<option value="{{ $k }}" @selected($v['network'] === $k)>{{ $l }}</option>@endforeach</select></td>
+                            <td><select name="{{ $n }}[account_type]" data-original="{{ $v['account_type'] }}" aria-label="{{ $p->code }} single or family">@foreach (\App\Models\Plan::ACCOUNT_TYPES as $k => $l)<option value="{{ $k }}" @selected($v['account_type'] === $k)>{{ ['single' => 'Single', 'family' => 'Family', 'multi_line' => 'Multi-line'][$k] ?? $l }}</option>@endforeach</select></td>
+                            @foreach ([['talk_minutes', 'unlimited_talk', 'minutes'], ['texts', 'unlimited_text', 'SMS']] as [$amt, $unl, $what])
+                                <td><input type="number" name="{{ $n }}[{{ $amt }}]" value="{{ $v[$amt] }}" data-original="{{ $v[$amt] }}" min="0" style="width:90px" aria-label="{{ $p->code }} {{ $what }}"></td>
+                                <td class="center"><input type="hidden" name="{{ $n }}[{{ $unl }}]" value="0"><input type="checkbox" name="{{ $n }}[{{ $unl }}]" value="1" data-original="{{ $v[$unl] }}" @checked($v[$unl] === '1') aria-label="{{ $p->code }} unlimited {{ $what }}"></td>
+                            @endforeach
+                            <td class="center"><input type="hidden" name="{{ $n }}[unlimited_data]" value="0"><input type="checkbox" name="{{ $n }}[unlimited_data]" value="1" data-original="{{ $v['unlimited_data'] }}" @checked($v['unlimited_data'] === '1') aria-label="{{ $p->code }} unlimited data"></td>
                             <td><input type="number" name="{{ $n }}[high_speed_mb]" value="{{ $v['high_speed_mb'] }}" data-original="{{ $v['high_speed_mb'] }}" min="0" style="width:100px" aria-label="{{ $p->code }} data MB"></td>
                             <td><input type="number" name="{{ $n }}[hotspot_mb]" value="{{ $v['hotspot_mb'] }}" data-original="{{ $v['hotspot_mb'] }}" min="0" style="width:100px" placeholder="not limited" aria-label="{{ $p->code }} hotspot MB"></td>
                             @foreach (array_keys(\App\Models\Plan::CHANNELS) as $c)
