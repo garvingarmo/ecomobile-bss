@@ -1,0 +1,24 @@
+{
+    "_about": "Telgoo5 PLAN_CODE per dealer portal plan (ecomobile_plans.t5_plan_code), from the Dealer Portal session's read-only ops/plan-mapping-check.php on production, Dec 8 2026 18:35 PST. Load: php artisan plans:telgoo5-codes (dry run; --apply to save). Matched to BSS plans by their Dealer portal plan ID. Rows under held are NOT loaded: their Telgoo5 plan does not match the portal plan's name and the owner is reviewing them (Dec 9 2026).",
+    "codes": {
+        "200127": {"code": "127", "network": "BLUECONNECTSATT", "price": "20.00", "name": "GSM+ TALK TEXT (5GB DATA)"},
+        "200128": {"code": "128", "network": "BLUECONNECTSATT", "price": "30.00", "name": "GSM+ TALK TEXT (10GB DATA)"},
+        "200131": {"code": "131", "network": "BLUECONNECTSATT", "price": "70.00", "name": "GSM+ TALK TEXT (50GB DATA)"},
+        "200132": {"code": "132", "network": "BLUECONNECTSATT", "price": "100.00", "name": "GSM+ TALK TEXT (100GB DATA)"},
+        "100103": {"code": "103", "network": "TMB", "price": "10.00", "name": "(30 Day) $10 - Unlimited Talk Text - 1GB"},
+        "100109": {"code": "109", "network": "TMB", "price": "10.00", "name": "(30 Day) $10 - Unlimited Talk Text - Data Blocked"},
+        "100104": {"code": "104", "network": "TMB", "price": "15.00", "name": "(30 Day) $15 - Unlimited Talk Text - 2GB"},
+        "100098": {"code": "98", "network": "TMB", "price": "20.00", "name": "(30 Day) $20 - Unlimited Talk Text - 5GB"},
+        "100108": {"code": "108", "network": "TMB", "price": "30.00", "name": "(30 Day) $30 - Unlimited Talk Text - 15GB"},
+        "100100": {"code": "100", "network": "TMB", "price": "40.00", "name": "(30 Day) $40 - Unlimited Talk Text - 20gb", "note": "Telgoo5 offers it in 60 of 62 states"}
+    },
+    "held": {
+        "200125": "code 125 is Telgoo5's GSM+ TALK TEXT (1GB DATA), portal name says 2GB",
+        "200126": "code 126 is Telgoo5's GSM+ TALK TEXT (2GB DATA), portal name says 3GB",
+        "200129": "code 129 is Telgoo5's GSM+ TALK TEXT (20GB DATA), portal name says 30GB",
+        "200130": "code 130 is Telgoo5's GSM+ TALK TEXT (30GB DATA), portal name says 50GB",
+        "100097": "code 97 is Telgoo5's Unlimited Talk Text (D) at $10; likely 99 (10GB Data, $30)",
+        "100101": "code 101 is Telgoo5's 30GB Data, portal name says 50GB",
+        "100102": "code 102 is Telgoo5's 30GB Data Premium, portal name says 50GB"
+    }
+}
