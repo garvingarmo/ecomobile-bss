@@ -58,3 +58,6 @@ wallet, IMEI, plan code) come from Telgoo5 when the profile opens.
 - Families: Telgoo5's download does not show them (Main MDN is the line's own number). The owner knows the 4 multi-line
   accounts: `php artisan accounts:join-lines <main number> <member number>... [--apply]` moves the members onto the main
   line's account (an emptied account is closed). Refreshes from Telgoo5 keep them there.
+- `--skip-never-activated`: leaves out past applications with no number, no SIM and not in service (the 2015-era
+  AECN… / WEM… rows: 4,148 in batch 1). `--examples=shared-account` lists Telgoo5 Account Numbers shared by several
+  lines; `--group-by-account` puts such lines on one BSS account (the first line loaded holds it; members never rename it).

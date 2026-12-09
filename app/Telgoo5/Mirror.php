@@ -23,9 +23,9 @@ final class Mirror
     public const BY = 'telgoo5 sync';
 
     /** @param  array<string, mixed>  $d  one customer_info row */
-    public function sync(array $d, string $by = self::BY): Line
+    public function sync(array $d, string $by = self::BY, bool $groupByAccount = false): Line
     {
-        return DB::transaction(function () use ($d, $by) {
+        return DB::transaction(function () use ($d, $by, $groupByAccount) {
             $e = strtoupper(trim((string) ($d['enrollment_id'] ?? '')));
             $mdn = Bridge::ten((string) ($d['mdn'] ?? ''));
             // the same line: by its enrollment ID. A number alone matches only a line that has no Telgoo5 enrollment (one the
@@ -39,7 +39,7 @@ final class Mirror
 
                 return $line;
             }
-            $customer = $this->customer($d, $line);
+            $customer = $this->customer($d, $line, $groupByAccount);
             $line = $this->line($d, $customer, $line, $by);
             $this->settle($customer);
 
@@ -48,15 +48,20 @@ final class Mirror
     }
 
     /** The account the line belongs to: its own, the family main line's, or by Telgoo5's customer ID; else a new one. */
-    private function customer(array $d, ?Line $line): Customer
+    private function customer(array $d, ?Line $line, bool $groupByAccount = false): Customer
     {
         $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
         $parent = Bridge::ten((string) ($d['parent_info']['telephone_number'] ?? ''));
         $c = $line?->customer
             ?? ($parent !== '' && $parent !== Bridge::ten($u('mdn')) ? Line::where('msisdn', $parent)->first()?->customer : null)
+            ?? ($groupByAccount && $u('account_no') !== '' ? Customer::where('t5_account_number', $u('account_no'))->first() : null)
             ?? ($u('customer_id') !== '' ? Customer::where('t5_customer_id', $u('customer_id'))->first() : null)
             ?? Customer::where('t5_enrollment_id', strtoupper($u('enrollment_id')))->first();
         $isMember = $parent !== '' && $parent !== Bridge::ten($u('mdn'));
+        // a line joining an account another line already holds (a family by Telgoo5 Account Number): the holder stays
+        if ($line === null && $c !== null && $c->lines()->exists()) {
+            $isMember = true;
+        }
         $zip = substr(preg_replace('/\D/', '', $u('service_zip') ?: $u('zip_code')), 0, 5);
         $fields = array_filter([
             'first_name' => ucwords(strtolower($u('first_name'))), 'last_name' => ucwords(strtolower($u('last_name'))),
@@ -76,7 +81,9 @@ final class Mirror
         if ($c === null) {
             $c = Customer::create($fields + ['first_name' => 'Customer', 'last_name' => '-', 'pin' => \App\Customers\CustomerForm::generatePin(),
                 'status' => 'active', 'created_by' => self::BY, 'managed_by' => 'telgoo5']);
-        } elseif ($c->managed_by === 'telgoo5' && ! ($isMember && $c->lines()->where('msisdn', '!=', Bridge::ten($u('mdn')))->exists())) {
+        } elseif ($c->managed_by === 'telgoo5' && ! $isMember
+            && ($c->t5_enrollment_id === null || $c->t5_enrollment_id === strtoupper($u('enrollment_id')) || $c->lines()->where('id', '!=', $line?->id ?? 0)->doesntExist())) {
+            // only the line that holds the account (or its only line) updates the holder's details
             $c->update($fields);   // Telgoo5 wins (not from a family member's row)
         }
         $this->mailing($c, $d);

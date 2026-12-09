@@ -19,7 +19,9 @@ use Illuminate\Console\Command;
  */
 class Telgoo5LoadCustomers extends Command
 {
-    protected $signature = 'telgoo5:load-customers {dir : folder holding the CSV files} {--apply : load them (otherwise a dry run)} {--refresh : also update lines already in the BSS} {--examples= : show up to 10 examples (no personal details) of: no-number, in-service-shared-number, unknown-status}';
+    protected $signature = 'telgoo5:load-customers {dir : folder holding the CSV files} {--apply : load them (otherwise a dry run)} {--refresh : also update lines already in the BSS} {--examples= : show up to 10 examples (no personal details) of: no-number, in-service-shared-number, unknown-status, shared-account}'
+        .' {--skip-never-activated : leave out past applications that never got a number or SIM}'
+        .' {--group-by-account : lines sharing a Telgoo5 Account Number go on one BSS account (families)}';
 
     protected $description = 'Load Telgoo5 customers (current and past) from its CSV download, flagged as run by Telgoo5';
 
@@ -92,6 +94,11 @@ class Telgoo5LoadCustomers extends Command
         uasort($rows, fn ($a, $b) => (int) $this->isMember($a) <=> (int) $this->isMember($b));
 
         $count = ['new' => 0, 'existing' => 0, 'refreshed' => 0, 'failed' => 0];
+        if ($this->option('skip-never-activated')) {
+            $before = count($rows);
+            $rows = array_filter($rows, fn ($r) => ! $this->neverActivated($r));
+            $this->line('Left out (never activated: no number, no SIM, not in service): '.($before - count($rows)).'.');
+        }
         $this->profile($rows);
         if ($this->option('examples')) {
             $this->examples($rows, (string) $this->option('examples'));
@@ -124,7 +131,7 @@ class Telgoo5LoadCustomers extends Command
                 continue;
             }
             try {
-                $mirror->sync($d, 'telgoo5 customer file');
+                $mirror->sync($d, 'telgoo5 customer file', (bool) $this->option('group-by-account'));
                 $count[$exists ? 'refreshed' : 'new']++;
             } catch (\Throwable $e) {
                 $count['failed']++;
@@ -282,8 +289,21 @@ class Telgoo5LoadCustomers extends Command
             'no-number' => Bridge::ten((string) ($r['mdn'] ?? '')) === '',
             'in-service-shared-number' => ($live[Bridge::ten((string) ($r['mdn'] ?? ''))] ?? 0) > 1,
             'unknown-status' => Bridge::status($this->customerInfo($r)) === 'unknown',
+            'shared-account' => false,
             default => false,
         });
+        if ($kind === 'shared-account') {
+            $groups = collect($rows)->filter(fn ($r) => trim((string) ($r['account_no'] ?? '')) !== '')->groupBy(fn ($r) => trim((string) $r['account_no']))
+                ->filter(fn ($g) => $g->count() > 1)->sortByDesc(fn ($g) => $g->count());
+            $this->line("Telgoo5 Account Numbers shared by several lines: {$groups->count()}:");
+            $this->table(['Account Number', 'Lines', 'In service', 'Statuses', 'Enrollments', 'Numbers (last 4)'], $groups->map(fn ($g, $acct) => [$acct, $g->count(),
+                $g->filter(fn ($r) => Bridge::status($this->customerInfo($r)) !== 'deactivated')->count(),
+                $g->countBy(fn ($r) => $r['status'] ?? '?')->map(fn ($n, $s) => "{$s} {$n}")->implode(', '),
+                mb_strimwidth($g->pluck('enrollment_id')->implode(' '), 0, 60, '…'),
+                mb_strimwidth($g->map(fn ($r) => ($m = Bridge::ten((string) ($r['mdn'] ?? ''))) !== '' ? '…'.substr($m, -4) : '-')->implode(' '), 0, 50, '…')])->values()->all());
+
+            return;
+        }
         $this->line("Examples of {$kind}: {$pick->count()} lines; the first 10 (no personal details):");
         $this->table(['Enrollment', 'Status as written', 'App. activation', 'Activation', 'Created', 'Disconnection', 'Plan', 'Carrier', 'SIM', 'Number'],
             $pick->take(10)->map(fn ($r) => [$r['enrollment_id'] ?? '', $r['status'] ?? '', $r['approved_date2'] ?? '', $r['approved_date'] ?? '', $r['approved_date3'] ?? '',
@@ -335,6 +355,13 @@ class Telgoo5LoadCustomers extends Command
             in_array($field, ['mdn', 'main_mdn', 'alternate_mobile_no'], true) => Bridge::ten($v),
             default => strtolower(preg_replace('/[^A-Za-z0-9]/', '', $v)),
         };
+    }
+
+    /** A past application that never became a line: no number, no SIM, and not in service. */
+    private function neverActivated(array $r): bool
+    {
+        return Bridge::ten((string) ($r['mdn'] ?? '')) === '' && trim((string) ($r['sim'] ?? '')) === ''
+            && Bridge::status($this->customerInfo($r)) === 'deactivated';
     }
 
     private function isMember(array $r): bool

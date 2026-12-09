@@ -184,4 +184,26 @@ class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
         app(\App\Telgoo5\Mirror::class)->sync(['enrollment_id' => 'A502', 'customer_id' => '952', 'mdn' => '6195550502', 'status' => 'Active', 'carrier' => 'TMB']);
         $this->assertSame($main->customer_id, $kid->fresh()->customer_id);
     }
+
+    /** Never-activated applications can be left out; lines sharing a Telgoo5 Account Number can go on one account. */
+    public function test_never_activated_left_out_and_families_grouped_by_account_number(): void
+    {
+        $this->write('list.csv', [
+            ['Enrollment ID' => 'AECN5', 'Subscriber Status' => 'Inactive', 'First Name' => 'NEVER', 'Customer ID' => '960', 'Application Activation Date' => '2015-11-04 10:45:06'],
+            ['Enrollment ID' => 'A601', 'Account Number' => '77001', 'Subscriber Status' => 'Active', 'First Name' => 'HOLDER', 'Last Name' => 'FAM',
+                'Cellular Phone' => '6195550601', 'Customer ID' => '961', 'Carrier' => 'TMB'],
+            ['Enrollment ID' => 'A602', 'Account Number' => '77001', 'Subscriber Status' => 'Active', 'First Name' => 'KID', 'Last Name' => 'FAM',
+                'Cellular Phone' => '6195550602', 'Customer ID' => '962', 'Carrier' => 'TMB'],
+        ]);
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--examples' => 'shared-account'])
+            ->expectsOutputToContain('Telgoo5 Account Numbers shared by several lines: 1')->assertSuccessful();
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--skip-never-activated' => true, '--group-by-account' => true, '--apply' => true])
+            ->expectsOutputToContain('Left out (never activated: no number, no SIM, not in service): 1.')->expectsOutputToContain('New lines loaded: 2')->assertSuccessful();
+        $this->assertSame(0, Line::where('t5_enrollment_id', 'AECN5')->count());
+        $holder = Line::where('msisdn', '6195550601')->sole()->customer;
+        $this->assertSame([$holder->id, 'Holder', 1], [Line::where('msisdn', '6195550602')->value('customer_id'), $holder->fresh()->first_name, Customer::count()]);
+        // the member's refresh from Telgoo5 does not rename the account
+        app(\App\Telgoo5\Mirror::class)->sync(['enrollment_id' => 'A602', 'customer_id' => '962', 'account_no' => '77001', 'mdn' => '6195550602', 'status' => 'Active', 'first_name' => 'KID']);
+        $this->assertSame('Holder', $holder->fresh()->first_name);
+    }
 }
