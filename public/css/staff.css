@@ -399,3 +399,9 @@ details.fold[open] > summary::before { content: '▾ '; }
     body { background: #fff !important; }
     .section { border: 0 !important; box-shadow: none !important; }
 }
+
+/* Plans grid: compact cells; a changed cell is marked */
+.plan-grid td, .plan-grid th { padding: 6px 8px; white-space: nowrap; }
+.plan-grid td.center, .plan-grid th { text-align: center; }
+.plan-grid input[type=text], .plan-grid input[type=number], .plan-grid select { min-height: 36px; padding: 6px 8px; width: auto; }
+.plan-grid .changed { box-shadow: 0 0 0 2px var(--warn); background: var(--warn-bg); }

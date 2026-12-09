@@ -98,37 +98,33 @@ class PlanController
         ] + $this->overview($plan));
     }
 
-    /** Bulk edit: the ticked plans and what to change (GET), then a preview, then apply (POST with confirm). */
-    public function bulk(Request $request, \App\Plans\PlanBulk $bulk): View|\Illuminate\Http\RedirectResponse
+    /**
+     * The plans as an editable grid (owner, Dec 9 2026): one row per plan, edit cells, Save. Filters as the list
+     * (status, network, kind, search). Only changed cells are saved, plan by plan (App\Plans\PlanGrid).
+     */
+    public function grid(Request $request, \App\Plans\PlanGrid $grid): View|\Illuminate\Http\RedirectResponse
     {
-        $codes = array_values(array_filter((array) $request->input('codes', []), 'is_string'));
-        $plans = Plan::whereIn('code', $codes)->orderBy('display_order')->orderBy('code')->get();
-        if ($plans->isEmpty()) {
-            return redirect()->route('staff.plans')->withErrors(['codes' => 'Tick the plans to edit first.']);
-        }
-        if ($request->isMethod('get')) {
-            return view('staff.plans.bulk', ['plans' => $plans, 'in' => [], 'preview' => null]);
-        }
-        $in = $request->validate([
-            'status' => ['nullable', 'in:'.implode(',', Plan::STATUSES)],
-            'channels_add' => ['nullable', 'array'], 'channels_add.*' => ['in:'.implode(',', array_keys(Plan::CHANNELS))],
-            'channels_remove' => ['nullable', 'array'], 'channels_remove.*' => ['in:'.implode(',', array_keys(Plan::CHANNELS))],
-            'switch' => ['nullable', 'array'], 'switch.*' => ['nullable', 'in:0,1'],
-            'hotspot' => ['nullable', 'in:none,unlimited,mb'], 'hotspot_mb' => ['nullable', 'required_if:hotspot,mb', 'integer', 'min:1', 'max:10000000'],
-            'price_mode' => ['nullable', 'in:set,change'], 'price' => ['nullable', 'required_with:price_mode', 'numeric', 'min:-1000', 'max:1000'],
-            'existing_lines' => ['nullable', 'in:next_renewal,immediate'],
-            'reason' => ['required', 'string', 'min:5', 'max:255'],
-        ], ['price.required_with' => 'Enter the price or the change.', 'hotspot_mb.required_if' => 'Enter the hotspot MB.']);
-        // Apply only what was previewed: any change to the choices after the preview previews again
-        $hash = hash('sha256', json_encode([$in, $plans->pluck('code')->all()]));
-        if ($request->boolean('confirm') && hash_equals($hash, (string) $request->input('previewed'))) {
-            $r = $bulk->apply($plans, $in, $request->user()->name.' <'.$request->user()->email.'>', $in['reason'].' (bulk edit)');
-            $back = redirect()->route('staff.plans')->with('ok', $r['changed'].' plan(s) changed.');
+        $f = $request->validate(['status' => ['nullable', 'in:draft,active,hidden,retired,all'], 'network' => ['nullable', 'in:tmo,att,vzw'],
+            'kind' => ['nullable', 'in:plan,addon,all'], 'q' => ['nullable', 'string', 'max:60']]);
+        $plans = Plan::query()
+            ->when(($f['status'] ?? 'all') !== 'all', fn ($q) => $q->where('status', $f['status']))
+            ->when(($f['kind'] ?? 'all') !== 'all', fn ($q) => $q->where('kind', $f['kind']))
+            ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('code', 'like', "%{$v}%")->orWhere('name', 'like', "%{$v}%")))
+            ->orderBy('kind')->orderBy('display_order')->orderBy('code')->get()
+            ->filter(fn (Plan $p) => empty($f['network']) || in_array($f['network'], $p->networks ?? [], true))->values();
+        if ($request->isMethod('post')) {
+            $data = $request->validate(['rows' => ['required', 'array'], 'existing_lines' => ['required', 'in:next_renewal,immediate'],
+                'reason' => ['required', 'string', 'min:5', 'max:255']]);
+            $r = $grid->save(Plan::whereIn('code', array_keys($data['rows']))->get(), $data['rows'], $data['existing_lines'],
+                $request->user()->name.' <'.$request->user()->email.'>', $data['reason'].' (grid)');
+            $back = redirect()->route('staff.plans.grid', array_filter($f));
+            $msg = count($r['saved']) ? 'Saved: '.implode('; ', $r['saved']).'.' : 'Nothing changed.';
+            $back = $back->with('ok', $msg);
 
-            return $r['failed'] ? $back->withErrors(['codes' => 'Not changed: '.implode(' | ', $r['failed'])]) : $back;
+            return $r['skipped'] ? $back->withErrors(['grid' => 'Not saved: '.implode(' | ', $r['skipped'])]) : $back;
         }
 
-        return view('staff.plans.bulk', ['plans' => $plans, 'in' => $in, 'preview' => $bulk->preview($plans, $in), 'hash' => $hash]);
+        return view('staff.plans.grid', ['plans' => $plans, 'grid' => $grid, 'f' => $f + ['status' => 'all', 'kind' => 'all']]);
     }
 
     public function form(?Plan $plan = null): View

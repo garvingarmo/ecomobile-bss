@@ -3,7 +3,7 @@
 @section('content')
     <x-head title="Plans" lead="The plans EcoMobile sells. The dealer portal and the customer sites read them from here.">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
-        <x-slot:actions><a class="btn ghost" href="{{ route('staff.plans.telgoo5') }}">Compare with Telgoo5</a>@if (auth()->user()->hasRole('admin'))<a class="btn" href="{{ route('staff.plans.new') }}">New plan</a>@endif</x-slot:actions>
+        <x-slot:actions><a class="btn ghost" href="{{ route('staff.plans.telgoo5') }}">Compare with Telgoo5</a>@if (auth()->user()->hasRole('admin'))<a class="btn ghost" href="{{ route('staff.plans.grid', array_filter(['status' => $f['status'] !== 'all' ? $f['status'] : null, 'network' => $f['network'] ?? null, 'q' => $f['q'] ?? null])) }}">Edit as a grid</a>@endif @if (auth()->user()->hasRole('admin'))<a class="btn" href="{{ route('staff.plans.new') }}">New plan</a>@endif</x-slot:actions>
     </x-head>
     @error('codes')<div class="msg warn">{{ $message }}</div>@enderror
 
@@ -21,7 +21,7 @@
 
     <form method="get" action="{{ route('staff.plans.compare') }}">
         <x-section flush>
-            <x-slot:actions>@if ($rows->count() > 1)<label class="check sm"><input type="checkbox" data-tick-all="codes[]"> Tick all</label><button class="btn ghost sm" type="submit">Compare ticked plans</button>@endif @if (auth()->user()->hasRole('admin') && $rows->isNotEmpty())<button class="btn sm" type="submit" formaction="{{ route('staff.plans.bulk') }}">Bulk edit ticked plans</button>@endif</x-slot:actions>
+            <x-slot:actions>@if ($rows->count() > 1)<label class="check sm"><input type="checkbox" data-tick-all="codes[]"> Tick all</label><button class="btn ghost sm" type="submit">Compare ticked plans</button>@endif</x-slot:actions>
             @if ($rows->isEmpty())
                 <p class="empty">No plans{{ array_filter(\Illuminate\Support\Arr::except($f, 'status')) || $f['status'] !== 'all' ? ' match these filters' : ' yet' }}.</p>
             @else

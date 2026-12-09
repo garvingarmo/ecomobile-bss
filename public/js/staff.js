@@ -171,3 +171,32 @@ document.addEventListener('change', function (e) {
     if (!form) { return; }
     form.querySelectorAll('input[type="checkbox"][name="' + t.getAttribute('data-tick-all') + '"]').forEach(function (c) { c.checked = t.checked; });
 });
+
+// Plans grid: mark changed cells, count them, ask before saving (and do not send a grid with nothing changed).
+(function () {
+    var form = document.querySelector('form[data-grid]');
+    if (!form) { return; }
+    var count = form.querySelector('[data-grid-count]');
+    var value = function (el) { return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value.trim(); };
+    var changed = function () { return Array.prototype.filter.call(form.querySelectorAll('[data-original]'), function (el) { return value(el) !== el.getAttribute('data-original'); }); };
+    var refresh = function () {
+        var list = changed();
+        form.querySelectorAll('[data-original]').forEach(function (el) { el.classList.toggle('changed', list.indexOf(el) !== -1); });
+        if (count) { count.textContent = list.length ? list.length + ' change(s) not saved' : 'No changes yet'; }
+    };
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', refresh);
+    form.addEventListener('submit', function (e) {
+        var n = changed().length;
+        if (!n) { e.preventDefault(); window.alert('Nothing changed yet.'); return; }
+        if (!window.confirm('Save ' + n + ' change(s)?')) { e.preventDefault(); return; }
+        // rows with nothing changed are not sent (keeps a large grid under the server's form size limit)
+        var list = changed();
+        form.querySelectorAll('tbody tr').forEach(function (tr) {
+            var touched = list.some(function (el) { return tr.contains(el); });
+            if (!touched) { tr.querySelectorAll('input, select').forEach(function (el) { el.disabled = true; }); }
+        });
+        form.dataset.sending = '1';
+    });
+    window.addEventListener('beforeunload', function (e) { if (changed().length && !form.dataset.sending) { e.preventDefault(); e.returnValue = ''; } });
+}());
