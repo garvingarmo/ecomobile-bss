@@ -21,7 +21,7 @@
 
     <form method="get" action="{{ route('staff.plans.compare') }}">
         <x-section flush>
-            <x-slot:actions>@if ($rows->count() > 1)<button class="btn ghost sm" type="submit">Compare ticked plans</button>@endif</x-slot:actions>
+            <x-slot:actions>@if ($rows->count() > 1)<label class="check sm"><input type="checkbox" data-tick-all="codes[]"> Tick all</label><button class="btn ghost sm" type="submit">Compare ticked plans</button>@endif @if (auth()->user()->hasRole('admin') && $rows->isNotEmpty())<button class="btn sm" type="submit" formaction="{{ route('staff.plans.bulk') }}">Bulk edit ticked plans</button>@endif</x-slot:actions>
             @if ($rows->isEmpty())
                 <p class="empty">No plans{{ array_filter(\Illuminate\Support\Arr::except($f, 'status')) || $f['status'] !== 'all' ? ' match these filters' : ' yet' }}.</p>
             @else

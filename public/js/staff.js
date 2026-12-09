@@ -162,3 +162,12 @@
         if (e.target.closest && e.target.closest('[data-print]')) { window.print(); }
     });
 })();
+
+// Plans list: "Tick all" ticks every checkbox of the same name in its form (bulk edit, compare).
+document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || !t.hasAttribute('data-tick-all')) { return; }
+    var form = t.closest('form');
+    if (!form) { return; }
+    form.querySelectorAll('input[type="checkbox"][name="' + t.getAttribute('data-tick-all') + '"]').forEach(function (c) { c.checked = t.checked; });
+});

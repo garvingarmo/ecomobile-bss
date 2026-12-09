@@ -98,6 +98,39 @@ class PlanController
         ] + $this->overview($plan));
     }
 
+    /** Bulk edit: the ticked plans and what to change (GET), then a preview, then apply (POST with confirm). */
+    public function bulk(Request $request, \App\Plans\PlanBulk $bulk): View|\Illuminate\Http\RedirectResponse
+    {
+        $codes = array_values(array_filter((array) $request->input('codes', []), 'is_string'));
+        $plans = Plan::whereIn('code', $codes)->orderBy('display_order')->orderBy('code')->get();
+        if ($plans->isEmpty()) {
+            return redirect()->route('staff.plans')->withErrors(['codes' => 'Tick the plans to edit first.']);
+        }
+        if ($request->isMethod('get')) {
+            return view('staff.plans.bulk', ['plans' => $plans, 'in' => [], 'preview' => null]);
+        }
+        $in = $request->validate([
+            'status' => ['nullable', 'in:'.implode(',', Plan::STATUSES)],
+            'channels_add' => ['nullable', 'array'], 'channels_add.*' => ['in:'.implode(',', array_keys(Plan::CHANNELS))],
+            'channels_remove' => ['nullable', 'array'], 'channels_remove.*' => ['in:'.implode(',', array_keys(Plan::CHANNELS))],
+            'switch' => ['nullable', 'array'], 'switch.*' => ['nullable', 'in:0,1'],
+            'hotspot' => ['nullable', 'in:none,unlimited,mb'], 'hotspot_mb' => ['nullable', 'required_if:hotspot,mb', 'integer', 'min:1', 'max:10000000'],
+            'price_mode' => ['nullable', 'in:set,change'], 'price' => ['nullable', 'required_with:price_mode', 'numeric', 'min:-1000', 'max:1000'],
+            'existing_lines' => ['nullable', 'in:next_renewal,immediate'],
+            'reason' => ['required', 'string', 'min:5', 'max:255'],
+        ], ['price.required_with' => 'Enter the price or the change.', 'hotspot_mb.required_if' => 'Enter the hotspot MB.']);
+        // Apply only what was previewed: any change to the choices after the preview previews again
+        $hash = hash('sha256', json_encode([$in, $plans->pluck('code')->all()]));
+        if ($request->boolean('confirm') && hash_equals($hash, (string) $request->input('previewed'))) {
+            $r = $bulk->apply($plans, $in, $request->user()->name.' <'.$request->user()->email.'>', $in['reason'].' (bulk edit)');
+            $back = redirect()->route('staff.plans')->with('ok', $r['changed'].' plan(s) changed.');
+
+            return $r['failed'] ? $back->withErrors(['codes' => 'Not changed: '.implode(' | ', $r['failed'])]) : $back;
+        }
+
+        return view('staff.plans.bulk', ['plans' => $plans, 'in' => $in, 'preview' => $bulk->preview($plans, $in), 'hash' => $hash]);
+    }
+
     public function form(?Plan $plan = null): View
     {
         return view('staff.plans.form', [
