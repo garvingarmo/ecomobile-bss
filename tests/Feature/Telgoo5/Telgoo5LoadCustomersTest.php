@@ -88,6 +88,7 @@ class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
         $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->expectsOutputToContain('New lines loaded: 3')->assertSuccessful();
         $maria = Line::where('msisdn', '6195550100')->sole();
         $this->assertSame('active', $maria->status);
+        $this->assertNull($maria->t5_checked_at);   // loaded from the file, not yet checked with Telgoo5
         $c = $maria->customer;
         $this->assertSame(['telgoo5', 'Maria', 'maria@example.test', '1988-03-04', '2025-01-05', 'A100', '5100', 'EcoMobile 5GB', 'PO Box 9'],
             [$c->managed_by, $c->first_name, $c->email, $c->dob->toDateString(), $maria->activated_at->toDateString(), $maria->t5_enrollment_id,

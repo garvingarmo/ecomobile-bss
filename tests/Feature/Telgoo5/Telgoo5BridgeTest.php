@@ -283,7 +283,7 @@ class Telgoo5BridgeTest extends StaffTestCase
     {
         $line = $this->bssLine();
         $this->app->instance(\App\Telgoo5\Mirror::class, new class extends \App\Telgoo5\Mirror {
-            public function sync(array $d, string $by = self::BY, bool $groupByAccount = false): Line
+            public function sync(array $d, string $by = self::BY, bool $groupByAccount = false, bool $live = true): Line
             {
                 throw new \RuntimeException('Data too long for column iccid');
             }

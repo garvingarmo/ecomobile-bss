@@ -131,7 +131,7 @@ class Telgoo5LoadCustomers extends Command
                 continue;
             }
             try {
-                $mirror->sync($d, 'telgoo5 customer file', (bool) $this->option('group-by-account'));
+                $mirror->sync($d, 'telgoo5 customer file', (bool) $this->option('group-by-account'), false);
                 $count[$exists ? 'refreshed' : 'new']++;
             } catch (\Throwable $e) {
                 $count['failed']++;

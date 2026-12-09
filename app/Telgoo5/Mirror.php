@@ -23,9 +23,9 @@ class Mirror
     public const BY = 'telgoo5 sync';
 
     /** @param  array<string, mixed>  $d  one customer_info row */
-    public function sync(array $d, string $by = self::BY, bool $groupByAccount = false): Line
+    public function sync(array $d, string $by = self::BY, bool $groupByAccount = false, bool $live = true): Line
     {
-        return DB::transaction(function () use ($d, $by, $groupByAccount) {
+        return DB::transaction(function () use ($d, $by, $groupByAccount, $live) {
             $e = strtoupper(trim((string) ($d['enrollment_id'] ?? '')));
             $mdn = Bridge::ten((string) ($d['mdn'] ?? ''));
             // the same line: by its enrollment ID. A number alone matches only a line that has no Telgoo5 enrollment (one the
@@ -40,7 +40,7 @@ class Mirror
                 return $line;
             }
             $customer = $this->customer($d, $line, $groupByAccount);
-            $line = $this->line($d, $customer, $line, $by);
+            $line = $this->line($d, $customer, $line, $by, $live);
             $this->settle($customer);
 
             return $line;
@@ -91,7 +91,7 @@ class Mirror
         return $c;
     }
 
-    private function line(array $d, Customer $c, ?Line $line, string $by): Line
+    private function line(array $d, Customer $c, ?Line $line, string $by, bool $live = true): Line
     {
         $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
         $status = Bridge::status($d);
@@ -110,7 +110,7 @@ class Mirror
         ], fn ($v) => $v !== null && $v !== '');
         $values['is_esim'] = $esim !== [] && (string) ($esim['is_esim'] ?? '1') !== '0';
         $values['managed_by'] = 'telgoo5';
-        $values['t5_checked_at'] = now();
+        $values['t5_checked_at'] = $live ? now() : null;   // a file row is not a check with Telgoo5: the refresh still reads it
         $values['t5_diff'] = null;
         $values['t5_data'] = ['plan_name' => $u('plan_name') ?: null, 'plan_code' => $u('plan_code') ?: null, 'line_status' => $u('line_status') ?: null,
             'account_status' => $u('status') ?: null, 'wallet_cents' => $money($d['wallet_balance'] ?? null), 'renewal_cents' => $money($d['bill_to_customer'] ?? null),
