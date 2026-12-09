@@ -6,7 +6,7 @@
     @endphp
     {{-- Customers (owner, Dec 9 2026): Customer lookup and the customer list in one page. One box finds any customer, run by
          the BSS or still by Telgoo5; one match opens the profile, several give a list, no search lists every BSS account. --}}
-    <x-head title="Customers" lead="Find any customer, run by the BSS or still by Telgoo5: phone number, SIM, IMEI, account (EM…), enrollment ID, or name, email or address.">
+    <x-head title="Customers" lead="Find any customer, run by the BSS or still by Telgoo5: phone number, SIM, IMEI, account number, enrollment ID, or name, email or address.">
         <x-slot:actions>@if ($admin)<a class="btn" href="{{ route('staff.customers.new') }}">New customer</a>@endif</x-slot:actions>
     </x-head>
 

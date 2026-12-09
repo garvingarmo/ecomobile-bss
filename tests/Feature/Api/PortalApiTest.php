@@ -110,7 +110,7 @@ class PortalApiTest extends TestCase
 
         $this->api('GET', '/api/v1/lines/3055550123')->assertOk()->assertJsonPath('line.status', 'porting')->assertJsonPath('line.port.status', 'pending')->assertJsonPath('line.account', $account);
         $this->api('GET', '/api/v1/lines/2125550000')->assertNotFound();
-        $this->api('POST', '/api/v1/orders', ['reference' => 'P-6', 'account' => 'EM9999999', 'lines' => [['network' => 'tmo', 'plan' => 'ECO-1GB', 'iccid' => '8901260000000001251']]])
+        $this->api('POST', '/api/v1/orders', ['reference' => 'P-6', 'account' => '9999999', 'lines' => [['network' => 'tmo', 'plan' => 'ECO-1GB', 'iccid' => '8901260000000001251']]])
             ->assertStatus(422)->assertJsonPath('error.fields.account', 'Not found or not active.');
     }
 

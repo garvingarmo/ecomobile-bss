@@ -46,10 +46,10 @@ class CustomerTest extends StaffTestCase
         $this->get('/lines/new')->assertOk();
         $this->get('/customers/new')->assertOk();
         $this->post('/customers', $this->holder + $this->line())->assertRedirect();
-        $this->get('/customers')->assertOk()->assertSee('EM');
+        $this->get('/customers')->assertOk()->assertSee((string) (1_000_000 + Customer::sole()->id));
         $this->assertSame(['active', '33101'], [\App\Models\Line::sole()->status, \App\Models\Line::sole()->zip]);   // service ZIP = address ZIP
         $c = Customer::sole();
-        $this->assertSame(['EM'.(1_000_000 + $c->id), '3055550142', 'maria@example.test', 'FL'], [$c->account_number, $c->phone, $c->email, $c->state]);
+        $this->assertSame([(string) (1_000_000 + $c->id), '3055550142', 'maria@example.test', 'FL'], [$c->account_number, $c->phone, $c->email, $c->state]);
         $this->assertMatchesRegularExpression('/^\d{4}$/', $c->pin);
         $this->assertFalse(CustomerForm::weak($c->pin));
         $this->assertStringNotContainsString($c->pin, json_encode($c->toArray()));   // never in arrays / JSON
@@ -139,7 +139,7 @@ class CustomerTest extends StaffTestCase
     public function test_showing_the_pin_is_logged_and_csr_cannot_create(): void
     {
         $c = Customer::create(['first_name' => 'A', 'last_name' => 'B', 'pin' => '4821', 'created_by' => 'test']);
-        $this->assertSame('EM'.(1_000_000 + $c->id), $c->account_number);
+        $this->assertSame((string) (1_000_000 + $c->id), $c->account_number);
         $this->staff('csr');
         $this->post("/customers/{$c->id}/pin", ['reason' => ''])->assertSessionHasErrors('reason');
         $this->post("/customers/{$c->id}/pin", ['reason' => 'customer called, identified'])->assertSessionHas('pin', '4821');

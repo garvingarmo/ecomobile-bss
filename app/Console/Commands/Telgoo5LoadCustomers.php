@@ -57,16 +57,36 @@ class Telgoo5LoadCustomers extends Command
 
             return self::FAILURE;
         }
+        ini_set('memory_limit', '1024M');   // tens of thousands of lines are held to join the files
         $apply = (bool) $this->option('apply');
         $this->line(($apply ? 'LOADING' : 'DRY RUN (nothing is saved; add --apply to load)').': '.count($files).' file(s).');
 
-        $rows = [];
+        // newest file first: when lists disagree, the most recently saved one wins (the others only fill what it lacks)
+        usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
         $noKey = 0;
+        $byFile = [];
         foreach ($files as $f) {
-            [$n, $kept] = $this->read($f, $rows, $noKey);
-            $this->line('  '.basename($f).": {$n} rows, {$kept} columns used");
+            $r = $this->read($f, $noKey);
+            $byFile[basename($f)] = $r['rows'];
+            $this->line('  '.basename($f).": {$r['n']} rows, ".count($r['rows']).' lines ('.date('Y-m-d H:i', filemtime($f)).')');
+            $this->line('    used: '.($r['used'] ? implode(', ', $r['used']) : 'none'));
+            if ($r['ignored']) {
+                $this->line('    ignored: '.implode(', ', $r['ignored']));
+            }
+            if ($r['never']) {
+                $this->line('    never read: '.implode(', ', $r['never']));
+            }
+        }
+        $rows = [];
+        foreach ($byFile as $fileRows) {
+            foreach ($fileRows as $key => $row) {
+                $rows[$key] = ($rows[$key] ?? []) + $row;   // a later (older) file only fills empty values
+            }
         }
         $this->line('Lines found: '.count($rows).($noKey ? " ({$noKey} rows without an enrollment ID or phone number skipped)" : '').'.');
+        if (count($byFile) > 1) {
+            $this->compare($byFile);
+        }
 
         // main lines first, so a family member finds its main line's account
         uasort($rows, fn ($a, $b) => (int) $this->isMember($a) <=> (int) $this->isMember($b));
@@ -110,27 +130,57 @@ class Telgoo5LoadCustomers extends Command
         return $count['failed'] ? self::FAILURE : self::SUCCESS;
     }
 
-    /** Reads one file into $rows (joined by enrollment ID, else phone number). @return array{0: int, 1: int} rows, columns used */
-    private function read(string $file, array &$rows, int &$noKey): array
+    /**
+     * One file: its lines keyed by enrollment ID (else phone number), the columns it used, ignored and never read.
+     *
+     * @return array{rows: array<string, array>, n: int, used: list<string>, ignored: list<string>, never: list<string>}
+     */
+    private function read(string $file, int &$noKey): array
     {
+        // Telgoo5's downloads vary: UTF-8 or UTF-16 ("Unicode text"), comma or tab, \r\n, \n or \r line ends, stray quote
+        // marks inside values. Lines are read one at a time (at most 1 MB each), so a broken quote can never swallow the file.
+        $peek = (string) file_get_contents($file, false, null, 0, 65536);
+        $utf16 = str_starts_with($peek, "\xFF\xFE") || str_starts_with($peek, "\xFE\xFF");
         $h = fopen($file, 'r');
-        $first = (string) fgets($h);
-        $first = preg_replace('/^\xEF\xBB\xBF/', '', $first);
-        $delim = collect([',', "\t", ';', '|'])->sortByDesc(fn ($c) => substr_count($first, $c))->first();
-        $header = str_getcsv(rtrim($first, "\r\n"), $delim);
-        $cols = [];
-        foreach ($header as $i => $name) {
-            $k = strtolower(preg_replace('/[^A-Za-z0-9]/', '', (string) $name));
-            if (in_array($k, self::NEVER, true) || ! isset(self::MAP[$k])) {
-                continue;   // SSN and passwords: never read
-            }
-            $cols[$i] = self::MAP[$k];
+        if ($utf16) {
+            stream_filter_append($h, 'convert.iconv.'.(str_starts_with($peek, "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE').'/UTF-8', STREAM_FILTER_READ);
+            $peek = (string) @iconv(str_starts_with($peek, "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE', 'UTF-8//IGNORE', $peek);
         }
+        $eol = str_contains($peek, "\r\n") ? "\r\n" : (str_contains($peek, "\n") ? "\n" : "\r");
+        $next = function () use ($h, $eol): ?string {
+            $l = stream_get_line($h, 1048576, $eol);
+
+            return $l === false ? null : $l;
+        };
+        $first = preg_replace('/^(\xEF\xBB\xBF|\xFF\xFE|\xFE\xFF)/', '', (string) $next());
+        $delim = collect([',', "\t", ';', '|'])->sortByDesc(fn ($c) => substr_count($first, $c))->first();
+        // tab files carry no quoting: a " inside a value is just a character there
+        $split = $delim === "\t"
+            ? fn (string $l) => array_map(fn ($x) => trim($x, " \""), explode("\t", $l))
+            : fn (string $l) => str_getcsv($l, $delim);
+        $header = $split($first);
+        $this->line('    read as: '.($utf16 ? 'UTF-16' : 'UTF-8').', '.['"\t"' => 'tab', '","' => 'comma', '";"' => 'semicolon', '"|"' => 'bar'][json_encode($delim)]
+            .' separated, '.['"\r\n"' => 'Windows', '"\n"' => 'Unix', '"\r"' => 'old Mac'][json_encode($eol)].' line ends, '.count($header).' columns');
+        $cols = $used = $ignored = $never = [];
+        foreach ($header as $i => $name) {
+            $name = trim((string) $name);
+            $k = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $name));
+            if (in_array($k, self::NEVER, true)) {
+                $never[] = $name;   // SSN and passwords: never read
+            } elseif (isset(self::MAP[$k])) {
+                $cols[$i] = self::MAP[$k];
+                $used[] = $name;
+            } elseif ($name !== '' && $name !== '#') {
+                $ignored[] = $name;
+            }
+        }
+        $rows = [];
         $n = 0;
-        while (($v = fgetcsv($h, 0, $delim)) !== false) {
-            if ($v === [null] || $v === []) {
+        while (($l = $next()) !== null) {
+            if (trim($l) === '') {
                 continue;
             }
+            $v = $split($l);
             $n++;
             $row = [];
             foreach ($cols as $i => $field) {
@@ -147,12 +197,57 @@ class Telgoo5LoadCustomers extends Command
 
                 continue;
             }
-            // the same line in another file: its values fill only what is still empty
             $rows[$key] = ($rows[$key] ?? []) + $row;
         }
         fclose($h);
 
-        return [$n, count($cols)];
+        return ['rows' => $rows, 'n' => $n, 'used' => array_values(array_unique($used)), 'ignored' => array_values(array_unique($ignored)), 'never' => $never];
+    }
+
+    /** How the lists overlap, and per field how many lines differ between them (counts only, no values). */
+    private function compare(array $byFile): void
+    {
+        $in = [];
+        foreach ($byFile as $file => $fileRows) {
+            foreach (array_keys($fileRows) as $key) {
+                $in[$key][] = $file;
+            }
+        }
+        $spread = collect($in)->countBy(fn ($files) => count($files))->sortKeys();
+        $this->line('In how many lists each line appears: '.$spread->map(fn ($n, $k) => "{$k} list".($k > 1 ? 's' : '').": {$n}")->implode(', ').'.');
+        foreach ($byFile as $file => $fileRows) {
+            $only = collect(array_keys($fileRows))->filter(fn ($k) => count($in[$k]) === 1)->count();
+            $this->line("  {$file}: {$only} lines only in this list");
+        }
+        $diff = [];
+        foreach ($in as $key => $files) {
+            if (count($files) < 2) {
+                continue;
+            }
+            $seen = [];
+            foreach ($files as $file) {
+                foreach ($byFile[$file][$key] as $field => $val) {
+                    $seen[$field][] = $this->norm($field, $val);
+                }
+            }
+            foreach ($seen as $field => $vals) {
+                if (count(array_unique(array_filter($vals, fn ($x) => $x !== ''))) > 1) {
+                    $diff[$field] = ($diff[$field] ?? 0) + 1;
+                }
+            }
+        }
+        arsort($diff);
+        $this->line($diff ? 'Lines whose lists disagree, by field (the newest list wins): '.collect($diff)->map(fn ($n, $f) => "{$f} {$n}")->implode(', ').'.'
+            : 'Where the lists overlap, they agree.');
+    }
+
+    private function norm(string $field, string $v): string
+    {
+        return match (true) {
+            in_array($field, self::DATES, true) => (string) self::date($v),
+            in_array($field, ['mdn', 'main_mdn', 'alternate_mobile_no'], true) => Bridge::ten($v),
+            default => strtolower(preg_replace('/[^A-Za-z0-9]/', '', $v)),
+        };
     }
 
     private function isMember(array $r): bool

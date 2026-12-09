@@ -389,8 +389,8 @@ final class OrderService
     {
         $q = trim($q);
         $digits = preg_replace('/\D/', '', $q);
-        if (preg_match('/^EM\d+$/i', $q)) {
-            return Customer::where('account_number', strtoupper($q))->where('status', 'active')->first();
+        if (strlen($digits) < 10 && ($acct = Customer::accountQuery($q)) !== null) {
+            return Customer::where('account_number', $acct)->where('status', 'active')->first();
         }
         if (strlen($digits) >= 10) {
             $line = Line::where('msisdn', substr($digits, -10))->whereIn('status', ['active', 'hotlined', 'pending_payment', 'suspended'])->first();

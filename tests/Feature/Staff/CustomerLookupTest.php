@@ -75,7 +75,7 @@ class CustomerLookupTest extends StaffTestCase
         $line = \App\Models\Line::sole();
         $this->assertSame(['telgoo5', 'telgoo5', 'A9001', '6196777775', 'Jose', '92101'], [$line->managed_by, $line->customer->managed_by, $line->t5_enrollment_id, $line->msisdn,
             $line->customer->first_name, $line->customer->zip]);
-        $this->assertMatchesRegularExpression('/^EM\d+$/', $line->customer->account_number);
+        $this->assertMatchesRegularExpression('/^\d{7}$/', $line->customer->account_number);
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Jose Diaz')
             ->assertSee('Run by Telgoo5')->assertSee('sent to Telgoo5')->assertSee('MDN change')->assertSee('EcoMobile 5GB');

@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 /**
  * Customers (owner, Dec 9 2026: Customer lookup and Customers merged into one page). Customer lookup: one box for every customer, run by the BSS or still by Telgoo5. Finds by phone
- * number, SIM, IMEI, account (EM…), Telgoo5 enrollment, or name / email / address (a list to pick from). A BSS customer
+ * number, SIM, IMEI, account number (digits; or the Telgoo5 account number), Telgoo5 enrollment, or name / email / address (a list to pick from). A BSS customer
  * shows its account, lines, history and wallet with every action; a customer only in Telgoo5 opens the Telgoo5 view.
  */
 class LookupController
@@ -31,7 +31,8 @@ class LookupController
             strlen($digits) === 15 && ctype_digit($upper) => ['IMEI', Line::where('imei', $digits)->latest('id')->first(), collect()],
             (bool) preg_match('/^\d{18,22}F?$/', $upper) => ['SIM', Line::where('iccid', rtrim($digits, 'F'))->latest('id')->first(), collect()],
             Bridge::ten($upper) !== '' && ctype_digit($upper) => ['phone number', Line::where('msisdn', Bridge::ten($upper))->latest('id')->first(), collect()],
-            (bool) preg_match('/^EM\d+$/', $upper) => ['account', null, Customer::where('account_number', $upper)->get()],
+            ($acct = Customer::accountQuery($upper)) !== null && strlen($acct) < 10 => ['account', null,
+                Customer::where('account_number', $acct)->orWhere('t5_account_number', $acct)->get()],
             (bool) preg_match('/^[A-Z]{1,6}\d{3,12}$/', $upper) => ['enrollment', Line::where('t5_enrollment_id', $upper)->latest('id')->first(),
                 Customer::where('t5_enrollment_id', $upper)->get()],
             default => ['name, email or address', null, self::byText($q)],

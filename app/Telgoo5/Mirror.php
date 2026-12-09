@@ -144,7 +144,7 @@ final class Mirror
             $c->update(['status' => $live ? 'active' : 'closed']);
         }
         if ($c->fresh()->account_number === null) {
-            $c->forceFill(['account_number' => 'EM'.(1_000_000 + $c->id)])->saveQuietly();
+            $c->forceFill(['account_number' => Customer::numberFor($c->id)])->saveQuietly();
         }
     }
 

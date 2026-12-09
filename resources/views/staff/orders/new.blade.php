@@ -12,7 +12,7 @@
     @if ($mode === 'add')
         <x-section title="Account">
             <form method="get" action="{{ route('staff.orders.add-line') }}" class="filters">
-                <input type="search" name="q" value="{{ $q ?? '' }}" placeholder="Customer's phone number or account number (EM…)" aria-label="Customer's phone number or account number" @if (! $customer) autofocus @endif>
+                <input type="search" name="q" value="{{ $q ?? '' }}" placeholder="Customer's phone number or account number" aria-label="Customer's phone number or account number" @if (! $customer) autofocus @endif>
                 <button class="btn ghost" type="submit">Find</button>
             </form>
             @if ($customer)

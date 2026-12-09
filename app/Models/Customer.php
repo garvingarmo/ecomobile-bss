@@ -31,13 +31,27 @@ class Customer extends Model
 
     protected static function booted(): void
     {
-        // EM + 7 digits from the row number (EM1000001, ...), given when the account becomes active: an account is only
+        // 7 digits from the row number (1000001, ...; numbers only, owner Dec 9 2026), given when the account becomes active: an account is only
         // finalized once its first line is activated (owner, Dec 4 2026).
         static::saved(function (Customer $c) {
             if ($c->account_number === null && $c->status === 'active') {
-                $c->forceFill(['account_number' => 'EM'.(1_000_000 + $c->id)])->saveQuietly();
+                $c->forceFill(['account_number' => self::numberFor($c->id)])->saveQuietly();
             }
         });
+    }
+
+    /** The account number for a row: digits only (owner, Dec 9 2026). */
+    public static function numberFor(int $id): string
+    {
+        return (string) (1_000_000 + $id);
+    }
+
+    /** An account number as typed: digits only; the old "EM" form (EM1000001) is still understood. Null if it is not one. */
+    public static function accountQuery(string $q): ?string
+    {
+        $q = strtoupper(preg_replace('/[\s\-]/', '', $q));
+
+        return preg_match('/^(EM)?(\d{4,12})$/', $q, $m) ? $m[2] : null;
     }
 
     /** The account number, or "pending" before the first line is activated. */

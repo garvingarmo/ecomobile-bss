@@ -40,7 +40,7 @@ class Telgoo5MirrorTest extends TestCase
         $m = app(Mirror::class);
         $main = $m->sync($this->row());
         $c = $main->customer;
-        $this->assertSame(['telgoo5', 'active', 'Ana', 'ana@example.test', '1990-02-03', '7391', '102718', 'A5001', 'EM'.(1_000_000 + $c->id)],
+        $this->assertSame(['telgoo5', 'active', 'Ana', 'ana@example.test', '1990-02-03', '7391', '102718', 'A5001', (string) (1_000_000 + $c->id)],
             [$c->managed_by, $c->status, $c->first_name, $c->email, $c->dob->toDateString(), $c->pin, $c->t5_account_number, $c->t5_enrollment_id, $c->account_number]);
         $this->assertSame('PO Box 7', $c->addresses()->where('kind', 'mailing')->value('address1'));
         $this->assertSame(['telgoo5', 'active', 'T5-OTHER', '2026-12-28', 425, 3000, ['members' => ['6195550102']]],

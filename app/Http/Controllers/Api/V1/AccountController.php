@@ -13,7 +13,7 @@ class AccountController
 {
     public function show(string $account, RenewalPrice $price): JsonResponse
     {
-        $c = Customer::where('account_number', strtoupper($account))->first();
+        $c = Customer::where('account_number', Customer::accountQuery($account) ?? '-')->first();   // digits; the old EM form still found
         if ($c === null) {
             return Neutral::error('not_found', 'No such account.', [], 404);
         }

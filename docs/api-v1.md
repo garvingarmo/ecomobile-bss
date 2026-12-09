@@ -54,7 +54,7 @@ pass, the answer is **202** with the order `queued`, and the lines are activated
 }
 ```
 
-Wi-Fi Calling's 911 address is the customer's service address. Add a line: send `"account": "EM1000001"` (an active account) instead of `customer`. eSIM: `"esim": true` with the
+Wi-Fi Calling's 911 address is the customer's service address. Add a line: send `"account": "1000001"` (account numbers are digits only; the old `EM1000001` form is still accepted) (an active account) instead of `customer`. eSIM: `"esim": true` with the
 IMEI; the BSS takes the next free eSIM. Every line is checked before anything is created: if one fails, the answer is
 422 `refused` with the line's field, and nothing is kept (fix it and send again, same reference allowed).
 

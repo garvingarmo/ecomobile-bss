@@ -101,4 +101,33 @@ class Telgoo5LoadCustomersTest extends TestCase
         // run again: nothing new, existing lines left alone
         $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->expectsOutputToContain('New lines loaded: 0. Already in the BSS: 3')->assertSuccessful();
     }
+
+    /** Telgoo5's other download shapes: UTF-16 tab text with a stray quote mark, and old Mac line ends; lists compared. */
+    public function test_unicode_tab_files_stray_quotes_and_mac_line_ends_are_read_and_compared(): void
+    {
+        $line = fn (array $v) => implode("\t", $this->row($v));
+        $tsv = implode("\r\n", [implode("\t", self::HEADER),
+            $line(['Enrollment ID' => 'A300', 'Subscriber Status' => 'Active', 'First Name' => 'ANA', 'Last Name' => 'DIAZ', 'Cellular Phone' => '6195550300',
+                'Address 1' => '12 "B" St Apt 5\'6"', 'City' => 'Chula Vista', 'State' => 'CA', 'ZIP' => '91910', 'Carrier' => 'TMB']),
+            $line(['Enrollment ID' => 'A301', 'Subscriber Status' => 'Suspend', 'First Name' => 'BEN', 'Last Name' => 'DIAZ', 'Cellular Phone' => '6195550301', 'Carrier' => 'TMB']),
+        ])."\r\n";
+        file_put_contents($this->dir.'/unicode.csv', "\xFF\xFE".mb_convert_encoding($tsv, 'UTF-16LE', 'UTF-8'));
+        touch($this->dir.'/unicode.csv', time() - 3600);
+        // a newer list, comma separated with old Mac line ends: A300 again with a different status, plus one more line
+        $csv = implode("\r", [implode(',', self::HEADER), implode(',', $this->row(['Enrollment ID' => 'A300', 'Subscriber Status' => 'Suspend', 'Cellular Phone' => '6195550300'])),
+            implode(',', $this->row(['Enrollment ID' => 'A302', 'Subscriber Status' => 'Active', 'Cellular Phone' => '6195550302', 'Carrier' => 'TMB']))]);
+        file_put_contents($this->dir.'/newer.csv', $csv);
+
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir])
+            ->expectsOutputToContain('read as: UTF-16, tab separated, Windows line ends, '.count(self::HEADER).' columns')
+            ->expectsOutputToContain('read as: UTF-8, comma separated, old Mac line ends')
+            ->expectsOutputToContain('never read: SSN')
+            ->expectsOutputToContain('Lines found: 3.')
+            ->expectsOutputToContain('In how many lists each line appears: 1 list: 2, 2 lists: 1.')
+            ->expectsOutputToContain('Lines whose lists disagree, by field (the newest list wins): status 1.')
+            ->assertSuccessful();
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->assertSuccessful();
+        $ana = Line::where('msisdn', '6195550300')->sole();
+        $this->assertSame(['suspended', 'Ana', '12 "B" St Apt 5\'6'], [$ana->status, $ana->customer->first_name, $ana->customer->address1]);
+    }
 }
