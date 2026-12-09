@@ -32,7 +32,7 @@
                         @php($p = $r['plan'])
                         <tr>
                             <td><input type="checkbox" name="codes[]" value="{{ $p->code }}" aria-label="Compare {{ $p->name }}"></td>
-                            <td><a href="{{ route('staff.plans.show', $p) }}"><b>{{ $p->name }}</b></a><span class="sub"><span class="code">{{ $p->code }}</span> · {{ $p->internal_name }}</span></td>
+                            <td><a href="{{ route('staff.plans.show', $p) }}"><b>{{ $p->name }}</b></a>@if ($p->kind === 'addon') {!! Fmt::badge('neutral', 'Data top-up') !!}@endif<span class="sub"><span class="code">{{ $p->code }}</span> · {{ $p->internal_name }}</span></td>
                             <td><x-status :value="$p->status" /></td>
                             <td class="num">{{ $r['price'] ? Fmt::money($r['price']['price']) : '–' }}<span class="sub">per {{ $p->cycle_type === 'month' ? 'month' : $p->cycle_days.' days' }}</span></td>
                             <td class="wrap">{{ Fmt::allowance($p) }}</td>

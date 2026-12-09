@@ -82,6 +82,6 @@ final class Neutral
     /** A plan by its code, active. */
     public static function plan(string $code): ?Plan
     {
-        return Plan::where('status', 'active')->where(fn ($q) => $q->where('code', $code)->orWhere('portal_plan_id', $code))->first();
+        return Plan::where('status', 'active')->where('kind', 'plan')->where(fn ($q) => $q->where('code', $code)->orWhere('portal_plan_id', $code))->first();
     }
 }

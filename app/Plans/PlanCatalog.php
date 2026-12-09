@@ -37,7 +37,7 @@ class PlanCatalog
             return ['error' => 'unknown_sim_source'];
         }
 
-        $plans = Plan::where('status', 'active')->orderBy('display_order')->orderBy('name')->get()
+        $plans = Plan::where('status', 'active')->where('kind', 'plan')->orderBy('display_order')->orderBy('name')->get()
             ->filter(function (Plan $p) use ($f, $state, $carrierId) {
                 if (! empty($f['channel']) && ! in_array($f['channel'], $p->channels ?? [], true)) {
                     return false;
@@ -91,7 +91,7 @@ class PlanCatalog
      */
     public function sync(): array
     {
-        $plans = Plan::whereIn('status', ['active', 'hidden', 'retired'])->with('lineDiscounts')->orderBy('display_order')->orderBy('code')->get()
+        $plans = Plan::whereIn('status', ['active', 'hidden', 'retired'])->where('kind', 'plan')->with('lineDiscounts')->orderBy('display_order')->orderBy('code')->get()
             ->map(function (Plan $p) {
                 $states = \App\Models\PlanStatePrice::where('plan_id', $p->id)->where('effective_from', '<=', now())
                     ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', now()))->distinct()->pluck('state');
@@ -112,9 +112,24 @@ class PlanCatalog
                         ?? $p->updated_at?->toIso8601String(),
                 ];
             })->values()->all();
-        $version = substr(hash('sha256', json_encode($plans)), 0, 16);
+        // data top-ups and add-ons: bought on top of a line's plan (owner, Dec 9 2026: My Account sells them from the BSS)
+        $addons = Plan::whereIn('status', ['active', 'hidden', 'retired'])->where('kind', 'addon')->orderBy('display_order')->orderBy('code')->get()
+            ->map(function (Plan $p) {
+                $price = $this->pricing->current($p);
 
-        return ['version' => $version, 'generated_at' => now()->toIso8601String(), 'plans' => $plans];
+                return ['code' => $p->code, 'name' => $p->name, 'description' => $p->description, 'short_name' => self::shortName($p),
+                    'data_mb' => $p->unlimited_data ? 'unlimited' : (int) ($p->high_speed_mb ?: $p->data_mb),
+                    'validity' => $p->addon_validity === 'days' ? ['type' => 'days', 'days' => (int) $p->cycle_days] : ['type' => 'period'],
+                    'price_cents' => $price ? array_diff_key($price, ['source' => 1, 'first_line' => 1, 'extra_line' => 1]) : null,
+                    'tax' => $p->taxDisplay(), 'networks' => array_values((array) $p->networks),
+                    'states' => $p->states === null ? 'all' : array_values($p->states), 'channels' => array_values((array) $p->channels),
+                    'status' => $p->status, 'display_order' => $p->display_order, 'legacy_plan_code' => $p->t5_plan_code,
+                    'changed_at' => optional(\App\Models\PlanChange::where('plan_id', $p->id)->latest('id')->value('created_at'))->toIso8601String()
+                        ?? $p->updated_at?->toIso8601String()];
+            })->values()->all();
+        $version = substr(hash('sha256', json_encode([$plans, $addons])), 0, 16);
+
+        return ['version' => $version, 'generated_at' => now()->toIso8601String(), 'plans' => $plans, 'addons' => $addons];
     }
 
     public static function shortName(Plan $p): string

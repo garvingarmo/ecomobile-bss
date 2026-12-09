@@ -92,4 +92,21 @@ class PlanSyncTest extends StaffTestCase
             $this->assertSame('This plan is not sold for port-ins.', $e->errors()['lines.0.plan'][0]);
         }
     }
+
+    public function test_data_top_ups_are_their_own_list_in_the_sync_and_never_start_a_line(): void
+    {
+        $base = Plan::where('code', 'ECO-5GB')->sole();
+        $addon = app(\App\Plans\PlanService::class)->create(array_merge($base->only(\App\Plans\PlanService::DETAIL_FIELDS), [
+            'code' => 'TOPUP-2GB', 'kind' => 'addon', 'addon_validity' => 'period', 'portal_plan_id' => null, 't5_plan_code' => '205',
+            'name' => '2GB data top-up', 'data_mb' => 2048, 'high_speed_mb' => 2048, 'channels' => ['myaccount']]), 'test', 'test');
+        app(\App\Plans\PlanService::class)->setPrice($addon, ['price' => 500, 'activation_fee' => 0, 'sim_fee' => 0], null, 'next_renewal', 'test', 'test');
+        app(\App\Plans\PlanService::class)->setStatus($addon->fresh(), 'active', 'test', 'test');
+
+        $r = $this->api('/api/v1/plans/sync')->assertOk();
+        $this->assertNull(collect($r->json('plans'))->firstWhere('code', 'TOPUP-2GB'));
+        $this->assertSame(['TOPUP-2GB', '2GB', 2048, ['type' => 'period'], 500, ['myaccount'], '205'], array_values(collect($r->json('addons')[0])
+            ->only(['code', 'short_name', 'data_mb', 'validity', 'price_cents', 'legacy_plan_code', 'channels'])->map(fn ($v, $k) => $k === 'price_cents' ? $v['price'] : $v)->all()));
+        $this->assertNull(collect($this->api('/api/v1/plans?channel=myaccount')->json('plans'))->firstWhere('code', 'TOPUP-2GB'));
+        $this->assertNull(\App\Api\Neutral::plan('TOPUP-2GB'));   // an order cannot start a line on a top-up
+    }
 }

@@ -125,6 +125,10 @@ numbers not loaded into the BSS yet) by asking that system: the same endpoints, 
   `cycle`, `price_cents`, `price_cents_by_state`, `tax`, `line_discounts_cents`, `networks`, `states`, `channels`, `sim`,
   `status`, `changed_at`, `short_name` ("1GB", "No data", "Unlimited"), `sale` ({new, port_in}), ...). Keep your own copy; ask every few minutes with `If-None-Match: <ETag>` (304 = no change).
   Your **Resync from BSS** button asks without it and replaces the copy.
+  The same answer has `addons`: data top-ups and add-ons (bought on top of a line's plan; never start a line): `code`,
+  `name`, `description`, `short_name`, `data_mb`, `validity` ({type: period} = until the line's plan period ends, or
+  {type: days, days}), `price_cents`, `tax`, `networks`, `states`, `channels`, `status`, `display_order`,
+  `legacy_plan_code` (the current activation system's top-up code), `changed_at`.
 - `GET /plans?channel=&state=&zip=&network=&sim=&carrier=` → what can be sold there now; `GET /plans/{code}` → one plan.
 
 ## Not yet

@@ -64,7 +64,7 @@ final class OrderService
                 'imei' => $digits('imei') ?: null, 'type' => ($l['type'] ?? 'new') === 'port' ? 'port' : 'new', 'wifi_calling' => ($l['wifi_calling'] ?? '1') !== '0'];
             $v = Validator::make($in, [
                 'carrier' => ['required', Rule::exists('carriers', 'code')->whereIn('status', ['live', 'sandbox'])],
-                'plan' => ['required', Rule::exists('plans', 'id')->where('status', 'active')],
+                'plan' => ['required', Rule::exists('plans', 'id')->where('status', 'active')->where('kind', 'plan')],
                 'iccid' => $in['esim'] ? ['nullable'] : ['required', 'regex:/^\d{18,22}$/'],
                 'imei' => [$in['esim'] || $imeiAsk === 'required' ? 'required' : 'nullable', 'nullable', 'regex:/^\d{14,16}$/'],
             ], ['iccid.required' => 'Enter the SIM number.', 'iccid.regex' => 'Enter the SIM number (18 to 22 digits).',

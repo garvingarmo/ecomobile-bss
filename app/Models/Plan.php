@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A plan EcoMobile sells (docs/plan-structure.md). The BSS is the source of plans (owner, Dec 3 2026). */
 class Plan extends Model
 {
+    public const KINDS = ['plan' => 'Plan', 'addon' => 'Data top-up / add-on'];
+
+    public const ADDON_VALIDITY = ['period' => 'Until the end of the line\'s plan period', 'days' => 'A number of days from purchase'];
+
     public const PLAN_TYPES = ['talk_text_data' => 'Talk, text & data', 'data_only' => 'Data only', 'talk_text' => 'Talk & text', 'other' => 'Other'];
     public const ACCOUNT_TYPES = ['single' => 'Single line', 'family' => 'Family (shared balance)', 'multi_line' => 'Multi-line (own balances)'];
     public const GROUPS = ['regular' => 'Regular', 'visitor' => 'Visitor', 'talk_text' => 'Talk & text', 'verification' => 'Verification'];
@@ -16,7 +20,7 @@ class Plan extends Model
     public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'Staff (CSR)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
     public const NETWORKS = ['tmo' => 'T-Mobile', 'att' => 'AT&T', 'vzw' => 'Verizon'];
 
-    protected $fillable = ['code', 'portal_plan_id', 't5_plan_code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    protected $fillable = ['code', 'kind', 'addon_validity', 'portal_plan_id', 't5_plan_code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'status', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'allow_new', 'allow_port_in', 'esim_allowed', 'physical_allowed',
