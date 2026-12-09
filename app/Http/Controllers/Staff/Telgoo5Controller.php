@@ -126,43 +126,85 @@ class Telgoo5Controller
     }
 
     /**
-     * Plans: the BSS (the one place for plans) against Telgoo5's plan_list for a state (read-only; Telgoo5 changes only when
-     * the owner instructs Telgoo5). Flags a plan with no Telgoo5 code, a code Telgoo5 does not offer in the state, a price
-     * or name that differs.
+     * Sync with Telgoo5 (owner, Dec 9 2026): the BSS plans (or data top-ups) next to Telgoo5's list for a state (plan_list;
+     * topup_list for top-ups). Flags a missing code, a code Telgoo5 does not offer there, a price or data that differs.
+     * Admins can take Telgoo5's price for the ticked ones (syncPrices). Nothing is ever changed in Telgoo5.
      */
     public function plans(Request $request, Client $t5): \Illuminate\View\View
     {
+        $kind = $request->query('kind') === 'addon' ? 'addon' : 'plan';
         $state = strtoupper(preg_replace('/[^A-Za-z]/', '', (string) $request->query('state', 'FL'))) ?: 'FL';
+
+        return view('staff.plans.telgoo5', $this->telgoo5Rows($t5, $kind, $state) + ['kind' => $kind, 'state' => $state]);
+    }
+
+    /** Take Telgoo5's price for the ticked plans / top-ups (read again now); each change in the plan's history. */
+    public function syncPrices(Request $request, Client $t5, \App\Plans\PlanService $plans): RedirectResponse
+    {
+        $data = $request->validate(['kind' => ['required', 'in:plan,addon'], 'state' => ['required', 'alpha', 'size:2'], 'codes' => ['required', 'array'],
+            'codes.*' => ['string', 'max:40'], 'existing_lines' => ['required', 'in:next_renewal,immediate'], 'reason' => ['required', 'string', 'min:5', 'max:255']],
+            ['codes.required' => 'Tick the ones to take Telgoo5\'s price for.']);
+        $back = redirect()->route('staff.plans.telgoo5', ['kind' => $data['kind'], 'state' => strtoupper($data['state'])]);
+        $r = $this->telgoo5Rows($t5, $data['kind'], strtoupper($data['state']));
+        if ($r['error']) {
+            return $back->withErrors(['sync' => $r['error']]);
+        }
+        $by = $request->user()->name.' <'.$request->user()->email.'>';
+        $done = [];
+        foreach ($r['rows'] as $row) {
+            if (! in_array($row['plan']->code, $data['codes'], true) || $row['t5_price'] === null || $row['t5_price'] === $row['bss_price']) {
+                continue;
+            }
+            $now = app(\App\Plans\PlanPricing::class)->current($row['plan']);
+            $plans->setPrice($row['plan'], ['price' => $row['t5_price'], 'activation_fee' => $now['activation_fee'] ?? 0, 'sim_fee' => $now['sim_fee'] ?? 0],
+                null, $data['existing_lines'], $by, $data['reason'].' (price from Telgoo5)');
+            $done[] = $row['plan']->code.' $'.number_format(($row['bss_price'] ?? 0) / 100, 2).' → $'.number_format($row['t5_price'] / 100, 2);
+        }
+
+        return $back->with('ok', $done ? 'Price taken from Telgoo5: '.implode('; ', $done).'.' : 'Nothing to change: the ticked prices already match.');
+    }
+
+    /** @return array{zip: ?string, error: ?string, rows: list<array>} */
+    private function telgoo5Rows(Client $t5, string $kind, string $state): array
+    {
         $zip = \App\Models\ServiceZip::where('state', $state)->where('active', true)->orderBy('zip')->value('zip');
-        $out = ['state' => $state, 'zip' => $zip, 'error' => null, 'rows' => []];
+        $out = ['zip' => $zip, 'error' => null, 'rows' => []];
         if (! $t5->enabled()) {
-            return view('staff.plans.telgoo5', ['error' => 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).'] + $out);
+            return ['error' => 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).'] + $out;
         }
-        if ($zip === null) {
-            return view('staff.plans.telgoo5', ['error' => 'No active service ZIP in '.$state.' to ask Telgoo5 with.'] + $out);
+        if ($kind === 'plan' && $zip === null) {
+            return ['error' => 'No active service ZIP in '.$state.' to ask Telgoo5 with.'] + $out;
         }
-        $r = $t5->call('/plan', ['action' => 'plan_list', 'zip_code' => $zip, 'enrollment_type' => 'NON_LIFELINE', 'is_family_plan' => 'N', 'plan_id' => '',
-            'external_transaction_id' => Bridge::txId('PC')], 40);
+        $r = $kind === 'addon'
+            ? $t5->call('/topup', ['action' => 'topup_list', 'topup_type' => 'ALL', 'payment_method' => 'Credit Card', 'state' => $state, 'external_transaction_id' => Bridge::txId('TL')], 40)
+            : $t5->call('/plan', ['action' => 'plan_list', 'zip_code' => $zip, 'enrollment_type' => 'NON_LIFELINE', 'is_family_plan' => 'N', 'plan_id' => '',
+                'external_transaction_id' => Bridge::txId('PC')], 40);
         if (! $r->ok()) {
-            return view('staff.plans.telgoo5', ['error' => 'Telgoo5 did not return its plans: '.$r->message()] + $out);
+            return ['error' => 'Telgoo5 did not return its list: '.$r->message()] + $out;
         }
-        $t = collect((array) ($r->get('data') ?? []))->map(fn ($p) => (array) $p)->groupBy(fn ($p) => trim((string) ($p['plan_code'] ?? '')));
+        // top-ups come grouped (data_plans, topup_plans, ...): one list
+        $list = $kind === 'addon' ? collect((array) ($r->get('data') ?? []))->filter(fn ($x) => is_array($x))->flatten(1) : collect((array) ($r->get('data') ?? []));
+        $t = $list->map(fn ($p) => (array) $p)->groupBy(fn ($p) => trim((string) ($p['plan_code'] ?? '')));
         $pricing = app(\App\Plans\PlanPricing::class);
-        foreach (\App\Models\Plan::whereIn('status', ['active', 'hidden'])->orderBy('display_order')->orderBy('code')->get() as $plan) {
+        foreach (\App\Models\Plan::where('kind', $kind)->whereIn('status', ['active', 'hidden'])->orderBy('display_order')->orderBy('code')->get() as $plan) {
             $code = trim((string) $plan->t5_plan_code);
-            $theirs = $code !== '' ? $t->get($code, collect())->first(fn ($p) => in_array(strtoupper((string) ($p['plan_state'] ?? '')), ['', $state], true)) : null;
+            $net = \App\Models\Plan::NETWORKS[($plan->networks ?? [])[0] ?? ''] ?? null;
+            $theirs = $code === '' ? null : $t->get($code, collect())->first(fn ($p) => in_array(strtoupper((string) ($p['plan_state'] ?? '')), ['', $state], true)
+                && ($kind === 'plan' || $net === null || Bridge::network((string) ($p['carrier'] ?? '')) === $net));
             $bssPrice = $pricing->current($plan, $state)['price'] ?? null;
-            $t5Price = is_numeric($theirs['total_plan_price'] ?? null) ? (int) round((float) $theirs['total_plan_price'] * 100) : null;
+            $t5Raw = $kind === 'addon' ? ($theirs['amount'] ?? null) : ($theirs['total_plan_price'] ?? null);
+            $t5Price = is_numeric($t5Raw) ? (int) round((float) $t5Raw * 100) : null;
+            $t5Name = (string) ($theirs['plan_name'] ?? $theirs['details'] ?? $theirs['description'] ?? '');
             $flags = array_values(array_filter([
                 $code === '' ? 'no Telgoo5 code' : null,
                 $code !== '' && $theirs === null ? 'Telgoo5 does not offer code '.$code.' in '.$state : null,
                 $theirs && $bssPrice !== null && $t5Price !== null && $t5Price !== $bssPrice ? 'price differs' : null,
-                $theirs && ! self::sameAllowance((string) $plan->name, (string) ($theirs['plan_name'] ?? '')) ? 'data in the names differs' : null,
+                $theirs && $kind === 'plan' && ! self::sameAllowance((string) $plan->name, $t5Name) ? 'data in the names differs' : null,
             ]));
-            $out['rows'][] = ['plan' => $plan, 'code' => $code, 't5' => $theirs, 'bss_price' => $bssPrice, 't5_price' => $t5Price, 'flags' => $flags];
+            $out['rows'][] = ['plan' => $plan, 'code' => $code, 't5_name' => $t5Name, 't5' => $theirs, 'bss_price' => $bssPrice, 't5_price' => $t5Price, 'flags' => $flags];
         }
 
-        return view('staff.plans.telgoo5', $out);
+        return $out;
     }
 
     /** "5GB" in both names (or neither names an amount): the check that found the 7 mismatches (portal, Dec 8 2026). */

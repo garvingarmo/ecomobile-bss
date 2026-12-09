@@ -126,8 +126,10 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/carriers/{carrier:code}/billing-codes/{code}', [BillingCodeController::class, 'show'])->whereNumber('code')->name('staff.carriers.billing-codes.show');
         Route::get('/queue', [QueueController::class, 'index'])->name('staff.queue');
         Route::get('/plans', [PlanController::class, 'index'])->name('staff.plans');
+        Route::get('/top-ups', [PlanController::class, 'index'])->defaults('kind', 'addon')->name('staff.topups');
         Route::get('/plans/compare', [PlanController::class, 'compare'])->name('staff.plans.compare');
         Route::get('/plans/telgoo5', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'plans'])->middleware('throttle:20,1')->name('staff.plans.telgoo5');
+        Route::post('/plans/telgoo5', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'syncPrices'])->middleware(['staff.role:admin', 'throttle:10,1'])->name('staff.plans.telgoo5.sync');
         Route::get('/plans/{plan:code}', [PlanController::class, 'show'])->where('plan', '(?!new$|compare$|telgoo5$|grid$)[A-Za-z0-9-]+')->name('staff.plans.show');
         Route::get('/tax-rules', [TaxRuleController::class, 'index'])->name('staff.tax-rules');
         Route::get('/service-area', [ServiceAreaController::class, 'index'])->name('staff.service-area');

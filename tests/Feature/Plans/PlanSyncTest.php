@@ -74,6 +74,33 @@ class PlanSyncTest extends StaffTestCase
         $this->staff('admin');
         $this->get(route('staff.plans.telgoo5', ['state' => 'FL']))->assertOk()
             ->assertSee('matches')->assertSee('price differs')->assertSee('data in the names differs')->assertSee('Telgoo5 does not offer code 109 in FL');
+
+        // take Telgoo5's price for the ticked one (ECO-5GB: $20 in the BSS, $25 in Telgoo5)
+        $this->post(route('staff.plans.telgoo5.sync'), ['kind' => 'plan', 'state' => 'FL', 'codes' => ['ECO-5GB', 'ECO-1GB'], 'existing_lines' => 'next_renewal',
+            'reason' => 'match Telgoo5'])->assertSessionHas('ok', 'Price taken from Telgoo5: ECO-5GB $20.00 → $25.00.');
+        $this->assertSame(2500, app(\App\Plans\PlanPricing::class)->current(Plan::where('code', 'ECO-5GB')->sole())['price']);
+    }
+
+    public function test_top_ups_have_their_own_tab_and_sync_against_telgoo5s_top_up_list(): void
+    {
+        $this->artisan('plans:load', ['file' => base_path('database/data/topups.json'), '--apply' => true]);
+        config(['services.telgoo5' => array_merge(config('services.telgoo5'), ['enabled' => true, 'base_url' => 'https://t5.test:8080', 'vendor_id' => 'V',
+            'username' => 'u', 'password' => 'not-a-real-password', 'pin' => '0', 'agent_id' => 'a'])]);
+        Http::fake(fn ($r) => str_ends_with($r->url(), '/authenticate') ? Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T'])
+            : Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T2', 'data' => ['data_plans' => [
+                ['plan_code' => '202', 'carrier' => 'TMB', 'amount' => 10, 'details' => '1GB Data Booster (U)'],
+                ['plan_code' => '202', 'carrier' => 'VER', 'amount' => 12, 'details' => '1GB Data Booster (U)'],
+                ['plan_code' => 'A2001', 'carrier' => 'BLUECONNECTSATT', 'amount' => 5, 'details' => '1 GB DATA ADDON'],
+            ]]]));
+        $this->staff('admin');
+        $this->get(route('staff.topups'))->assertOk()->assertSee('TOPUP-TMO-1GB')->assertDontSee('ECO-5GB')->assertSee('New top-up');
+        $this->get(route('staff.plans'))->assertOk()->assertSee('ECO-5GB')->assertDontSee('TOPUP-TMO-1GB');
+        $this->get(route('staff.plans.telgoo5', ['kind' => 'addon', 'state' => 'CA']))->assertOk()
+            ->assertSee('1GB Data Booster (U)')->assertSee('price differs');   // A2001: $4 in the BSS, $5 in Telgoo5; 202 on T-Mobile matches
+        $this->post(route('staff.plans.telgoo5.sync'), ['kind' => 'addon', 'state' => 'CA', 'codes' => ['TOPUP-ATT-1GB', 'TOPUP-TMO-1GB'],
+            'existing_lines' => 'next_renewal', 'reason' => 'match Telgoo5'])->assertSessionHas('ok', 'Price taken from Telgoo5: TOPUP-ATT-1GB $4.00 → $5.00.');
+        // bulk edit of the ticked ones opens the grid with only those
+        $this->get(route('staff.plans.grid', ['kind' => 'addon', 'codes' => ['TOPUP-TMO-1GB']]))->assertOk()->assertSee('TOPUP-TMO-1GB')->assertDontSee('TOPUP-TMO-2GB');
     }
 
     public function test_short_name_and_sale_switches_are_in_the_sync_and_the_switch_stops_a_port_order(): void

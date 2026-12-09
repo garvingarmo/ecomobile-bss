@@ -31,15 +31,16 @@ class PlanController
         throw ValidationException::withMessages([$field => $e->getMessage()]);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, string $kind = 'plan'): View
     {
+        $kind = $kind === 'addon' ? 'addon' : 'plan';   // Plans tab, or Data top-ups tab (owner, Dec 9 2026: separate)
         $f = $request->validate([
             'status' => ['nullable', 'in:draft,active,hidden,retired,all'], 'group' => ['nullable', 'string', 'max:20'],
             'carrier' => ['nullable', 'string', 'max:20'], 'network' => ['nullable', 'string', 'max:10'],
             'channel' => ['nullable', 'string', 'max:20'], 'q' => ['nullable', 'string', 'max:60'],
         ]);
         $status = $f['status'] ?? 'all';
-        $plans = Plan::query()
+        $plans = Plan::query()->where('kind', $kind)
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($f['group'] ?? null, fn ($q, $v) => $q->where('group', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('code', 'like', "%{$v}%")->orWhere('name', 'like', "%{$v}%")->orWhere('internal_name', 'like', "%{$v}%")))
@@ -52,7 +53,7 @@ class PlanController
             ->filter(fn ($r) => empty($f['carrier']) || $r['mappings']->contains(fn ($m) => $m->carrier->code === $f['carrier']))
             ->values();
 
-        return view('staff.plans.index', ['rows' => $rows, 'f' => $f + ['status' => $status], 'carriers' => Carrier::orderBy('id')->get()]);
+        return view('staff.plans.index', ['rows' => $rows, 'f' => $f + ['status' => $status], 'carriers' => Carrier::orderBy('id')->get(), 'kind' => $kind]);
     }
 
     /** Side by side: up to 4 plans. */
@@ -105,10 +106,12 @@ class PlanController
     public function grid(Request $request, \App\Plans\PlanGrid $grid): View|\Illuminate\Http\RedirectResponse
     {
         $f = $request->validate(['status' => ['nullable', 'in:draft,active,hidden,retired,all'], 'network' => ['nullable', 'in:tmo,att,vzw'],
-            'kind' => ['nullable', 'in:plan,addon,all'], 'q' => ['nullable', 'string', 'max:60']]);
+            'kind' => ['nullable', 'in:plan,addon,all'], 'q' => ['nullable', 'string', 'max:60'], 'codes' => ['nullable', 'array'], 'codes.*' => ['string', 'max:40']]);
+        $f['kind'] ??= 'plan';
         $plans = Plan::query()
             ->when(($f['status'] ?? 'all') !== 'all', fn ($q) => $q->where('status', $f['status']))
             ->when(($f['kind'] ?? 'all') !== 'all', fn ($q) => $q->where('kind', $f['kind']))
+            ->when(! empty($f['codes']), fn ($q) => $q->whereIn('code', $f['codes']))   // Bulk edit selected: only the ticked ones
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('code', 'like', "%{$v}%")->orWhere('name', 'like', "%{$v}%")))
             ->orderBy('kind')->orderBy('display_order')->orderBy('code')->get()
             ->filter(fn (Plan $p) => empty($f['network']) || in_array($f['network'], $p->networks ?? [], true))->values();
@@ -117,14 +120,14 @@ class PlanController
                 'reason' => ['required', 'string', 'min:5', 'max:255']]);
             $r = $grid->save(Plan::whereIn('code', array_keys($data['rows']))->get(), $data['rows'], $data['existing_lines'],
                 $request->user()->name.' <'.$request->user()->email.'>', $data['reason'].' (grid)');
-            $back = redirect()->route('staff.plans.grid', array_filter($f));
+            $back = redirect()->route('staff.plans.grid', array_filter($f, fn ($x) => $x !== null && $x !== [] && $x !== 'all'));
             $msg = count($r['saved']) ? 'Saved: '.implode('; ', $r['saved']).'.' : 'Nothing changed.';
             $back = $back->with('ok', $msg);
 
             return $r['skipped'] ? $back->withErrors(['grid' => 'Not saved: '.implode(' | ', $r['skipped'])]) : $back;
         }
 
-        return view('staff.plans.grid', ['plans' => $plans, 'grid' => $grid, 'f' => $f + ['status' => 'all', 'kind' => 'all']]);
+        return view('staff.plans.grid', ['plans' => $plans, 'grid' => $grid, 'f' => $f + ['status' => 'all']]);
     }
 
     public function form(?Plan $plan = null): View

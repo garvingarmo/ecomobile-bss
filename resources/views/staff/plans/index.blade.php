@@ -1,14 +1,16 @@
 @extends('layouts.staff')
-@section('title', 'Plans')
+@section('title', $kind === 'addon' ? 'Data top-ups' : 'Plans')
 @section('content')
-    <x-head title="Plans" lead="The plans EcoMobile sells. The dealer portal and the customer sites read them from here.">
+    @php($admin = auth()->user()->hasRole('admin'))
+    @php($word = $kind === 'addon' ? 'top-ups' : 'plans')
+    <x-head :title="$kind === 'addon' ? 'Data top-ups' : 'Plans'" :lead="$kind === 'addon' ? 'Data top-ups and add-ons, bought on top of a line\'s plan (they never start a line). The dealer portal and the customer sites read them from here.' : 'The plans EcoMobile sells. The dealer portal and the customer sites read them from here.'">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
-        <x-slot:actions><a class="btn ghost" href="{{ route('staff.plans.telgoo5') }}">Compare with Telgoo5</a>@if (auth()->user()->hasRole('admin'))<a class="btn ghost" href="{{ route('staff.plans.grid', array_filter(['status' => $f['status'] !== 'all' ? $f['status'] : null, 'network' => $f['network'] ?? null, 'q' => $f['q'] ?? null])) }}">Edit as a grid</a>@endif @if (auth()->user()->hasRole('admin'))<a class="btn" href="{{ route('staff.plans.new') }}">New plan</a>@endif</x-slot:actions>
+        <x-slot:actions>@if ($admin)<a class="btn" href="{{ route('staff.plans.new', $kind === 'addon' ? ['kind' => 'addon'] : []) }}">{{ $kind === 'addon' ? 'New top-up' : 'New plan' }}</a>@endif</x-slot:actions>
     </x-head>
     @error('codes')<div class="msg warn">{{ $message }}</div>@enderror
 
     <x-section>
-        <form method="get" action="{{ route('staff.plans') }}" class="filters">
+        <form method="get" action="{{ route($kind === 'addon' ? 'staff.topups' : 'staff.plans') }}" class="filters">
             <select name="status">@foreach (['all' => 'All statuses', 'active' => 'Active', 'draft' => 'Draft', 'hidden' => 'Hidden', 'retired' => 'Retired'] as $k => $l)<option value="{{ $k }}" @selected($f['status'] === $k)>{{ $l }}</option>@endforeach</select>
             <select name="carrier"><option value="">All carriers</option>@foreach ($carriers as $c)<option value="{{ $c->code }}" @selected(($f['carrier'] ?? '') === $c->code)>{{ $c->name }}</option>@endforeach</select>
             <select name="network"><option value="">All networks</option>@foreach (\App\Models\Plan::NETWORKS as $k => $l)<option value="{{ $k }}" @selected(($f['network'] ?? '') === $k)>{{ $l }}</option>@endforeach</select>
@@ -21,12 +23,17 @@
 
     <form method="get" action="{{ route('staff.plans.compare') }}">
         <x-section flush>
-            <x-slot:actions>@if ($rows->count() > 1)<label class="check sm"><input type="checkbox" data-tick-all="codes[]"> Tick all</label><button class="btn ghost sm" type="submit">Compare ticked plans</button>@endif</x-slot:actions>
+            <x-slot:actions>
+                @if ($rows->count() > 1)<button class="btn ghost sm" type="submit">Compare ticked {{ $word }}</button>@endif
+                @if ($admin && $rows->isNotEmpty())<button class="btn ghost sm" type="submit" formaction="{{ route('staff.plans.grid') }}" name="kind" value="{{ $kind }}">Bulk edit selected</button>
+                    <a class="btn ghost sm" href="{{ route('staff.plans.grid', array_filter(['kind' => $kind, 'status' => $f['status'] !== 'all' ? $f['status'] : null, 'network' => $f['network'] ?? null, 'q' => $f['q'] ?? null])) }}">Edit all as a grid</a>@endif
+                <a class="btn ghost sm" href="{{ route('staff.plans.telgoo5', ['kind' => $kind]) }}">Sync with Telgoo5</a>
+            </x-slot:actions>
             @if ($rows->isEmpty())
-                <p class="empty">No plans{{ array_filter(\Illuminate\Support\Arr::except($f, 'status')) || $f['status'] !== 'all' ? ' match these filters' : ' yet' }}.</p>
+                <p class="empty">No {{ $word }}{{ array_filter(\Illuminate\Support\Arr::except($f, 'status')) || $f['status'] !== 'all' ? ' match these filters' : ' yet' }}.</p>
             @else
                 <div class="table-scroll"><table>
-                    <thead><tr><th></th><th>Plan</th><th>Status</th><th class="num">Price</th><th>Allowance</th><th>Carrier</th><th class="num">Wholesale</th><th class="num">Margin</th><th>Checks</th></tr></thead>
+                    <thead><tr><th><input type="checkbox" data-tick-all="codes[]" aria-label="Tick all" title="Tick all"></th><th>{{ $kind === 'addon' ? 'Top-up' : 'Plan' }}</th><th>Status</th><th class="num">Price</th><th>Allowance</th><th>Carrier</th><th class="num">Wholesale</th><th class="num">Margin</th><th>Checks</th></tr></thead>
                     <tbody>
                     @foreach ($rows as $r)
                         @php($p = $r['plan'])

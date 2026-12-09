@@ -3,7 +3,7 @@
 @section('content')
     <x-head title="Plans grid" lead="Edit the cells, then Save. Only the cells you change are saved, plan by plan, with your reason in each plan's history. A plan someone else changed after you opened this page is skipped, not overwritten. A plan that cannot be made active (no carrier and no Telgoo5 code) keeps its status and is listed.">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
-        <x-slot:actions><a class="btn ghost" href="{{ route('staff.plans') }}">Back to the list</a></x-slot:actions>
+        <x-slot:actions><a class="btn ghost" href="{{ route(($f['kind'] ?? 'plan') === 'addon' ? 'staff.topups' : 'staff.plans') }}">Back to the list</a></x-slot:actions>
     </x-head>
     @error('grid')<div class="msg warn">{{ $message }}</div>@enderror
 
