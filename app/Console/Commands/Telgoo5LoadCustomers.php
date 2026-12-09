@@ -19,7 +19,7 @@ use Illuminate\Console\Command;
  */
 class Telgoo5LoadCustomers extends Command
 {
-    protected $signature = 'telgoo5:load-customers {dir : folder holding the CSV files} {--apply : load them (otherwise a dry run)} {--refresh : also update lines already in the BSS}';
+    protected $signature = 'telgoo5:load-customers {dir : folder holding the CSV files} {--apply : load them (otherwise a dry run)} {--refresh : also update lines already in the BSS} {--examples= : show up to 10 examples (no personal details) of: no-number, in-service-shared-number, unknown-status}';
 
     protected $description = 'Load Telgoo5 customers (current and past) from its CSV download, flagged as run by Telgoo5';
 
@@ -93,6 +93,11 @@ class Telgoo5LoadCustomers extends Command
 
         $count = ['new' => 0, 'existing' => 0, 'refreshed' => 0, 'failed' => 0];
         $this->profile($rows);
+        if ($this->option('examples')) {
+            $this->examples($rows, (string) $this->option('examples'));
+
+            return self::SUCCESS;
+        }
         $status = [];
         $members = 0;
         $done = 0;
@@ -261,6 +266,29 @@ class Telgoo5LoadCustomers extends Command
         }
         $this->line("Numbers: lines without one {$noNumber}; numbers on more than one line {$reused} (Telgoo5 reuses numbers: past lines keep theirs as their former number)"
             .($clash ? "; numbers on more than one line IN SERVICE {$clash} (only the first is loaded with it; the others are listed as failed)" : '').'.');
+    }
+
+    /** Up to 10 lines of a kind, without personal details (no name, address, email, date of birth or full numbers). */
+    private function examples(array $rows, string $kind): void
+    {
+        $live = [];
+        foreach ($rows as $r) {
+            $m = Bridge::ten((string) ($r['mdn'] ?? ''));
+            if ($m !== '' && Bridge::status($this->customerInfo($r)) !== 'deactivated') {
+                $live[$m] = ($live[$m] ?? 0) + 1;
+            }
+        }
+        $pick = collect($rows)->filter(fn ($r) => match ($kind) {
+            'no-number' => Bridge::ten((string) ($r['mdn'] ?? '')) === '',
+            'in-service-shared-number' => ($live[Bridge::ten((string) ($r['mdn'] ?? ''))] ?? 0) > 1,
+            'unknown-status' => Bridge::status($this->customerInfo($r)) === 'unknown',
+            default => false,
+        });
+        $this->line("Examples of {$kind}: {$pick->count()} lines; the first 10 (no personal details):");
+        $this->table(['Enrollment', 'Status as written', 'App. activation', 'Activation', 'Created', 'Disconnection', 'Plan', 'Carrier', 'SIM', 'Number'],
+            $pick->take(10)->map(fn ($r) => [$r['enrollment_id'] ?? '', $r['status'] ?? '', $r['approved_date2'] ?? '', $r['approved_date'] ?? '', $r['approved_date3'] ?? '',
+                $r['disconnection_date'] ?? '', mb_substr((string) ($r['plan_name'] ?? ''), 0, 40), $r['carrier'] ?? '',
+                isset($r['sim']) ? '…'.substr((string) $r['sim'], -4) : '', ($m = Bridge::ten((string) ($r['mdn'] ?? ''))) !== '' ? '…'.substr($m, -4) : ''])->values()->all());
     }
 
     /** How the lists overlap, and per field how many lines differ between them (counts only, no values). */

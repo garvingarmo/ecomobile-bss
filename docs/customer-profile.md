@@ -54,3 +54,7 @@ wallet, IMEI, plan code) come from Telgoo5 when the profile opens.
   with the same number: the second is not loaded and is listed.
 - The dry run also prints the status values as Telgoo5 writes them, how full each column is, how Main MDN relates to
   the line's number, and numbers shared by several lines (counts only).
+- `--examples=no-number|in-service-shared-number|unknown-status`: 10 such lines, without personal details.
+- Families: Telgoo5's download does not show them (Main MDN is the line's own number). The owner knows the 4 multi-line
+  accounts: `php artisan accounts:join-lines <main number> <member number>... [--apply]` moves the members onto the main
+  line's account (an emptied account is closed). Refreshes from Telgoo5 keep them there.

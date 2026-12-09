@@ -158,4 +158,30 @@ class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
         $this->get(route('staff.customers', ['q' => '6195550400']))->assertRedirect(route('staff.customers.show', ['customer' => $now->customer_id, 'tab' => 'lines', 'line' => $now->id]));
         $this->get(route('staff.customers', ['q' => '6195550402']))->assertRedirect(route('staff.customers.show', Line::where('t5_enrollment_id', 'A402')->value('customer_id')));
     }
+
+    /** Examples without personal details; the owner's known families joined onto one account. */
+    public function test_examples_hide_personal_details_and_families_are_joined(): void
+    {
+        $this->write('list.csv', [
+            ['Enrollment ID' => 'A500', 'Subscriber Status' => 'Inactive', 'First Name' => 'SECRETNAME', 'Address 1' => '77 Hidden Rd', 'Customer ID' => '950',
+                'Date Created' => '02/03/2023', 'SIM' => '8901260000000005500', 'Current Plan Name' => 'EcoMobile 5GB'],
+            ['Enrollment ID' => 'A501', 'Subscriber Status' => 'Active', 'First Name' => 'MAIN', 'Last Name' => 'FAM', 'Cellular Phone' => '6195550501', 'Customer ID' => '951', 'Carrier' => 'TMB'],
+            ['Enrollment ID' => 'A502', 'Subscriber Status' => 'Active', 'First Name' => 'KID', 'Last Name' => 'FAM', 'Cellular Phone' => '6195550502', 'Customer ID' => '952', 'Carrier' => 'TMB'],
+        ]);
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--examples' => 'no-number'])
+            ->expectsOutputToContain('Examples of no-number: 1 lines')->doesntExpectOutputToContain('SECRETNAME')->doesntExpectOutputToContain('Hidden')->assertSuccessful();
+        $this->assertSame(0, Line::count());
+
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->assertSuccessful();
+        $main = Line::where('msisdn', '6195550501')->sole();
+        $kid = Line::where('msisdn', '6195550502')->sole();
+        $kidAccount = $kid->customer;
+        $this->artisan('accounts:join-lines', ['main' => '6195550501', 'members' => ['6195550502']])->expectsOutputToContain('DRY RUN')->assertSuccessful();
+        $this->assertSame($kidAccount->id, $kid->fresh()->customer_id);
+        $this->artisan('accounts:join-lines', ['main' => '6195550501', 'members' => ['6195550502'], '--apply' => true])->expectsOutputToContain('now has 2 lines')->assertSuccessful();
+        $this->assertSame([$main->customer_id, 'closed'], [$kid->fresh()->customer_id, $kidAccount->fresh()->status]);
+        // a later refresh from Telgoo5 keeps the line on its family account
+        app(\App\Telgoo5\Mirror::class)->sync(['enrollment_id' => 'A502', 'customer_id' => '952', 'mdn' => '6195550502', 'status' => 'Active', 'carrier' => 'TMB']);
+        $this->assertSame($main->customer_id, $kid->fresh()->customer_id);
+    }
 }
