@@ -69,6 +69,7 @@ class Mirror
             'address1' => $u('service_address_one'), 'address2' => $u('service_address_two'), 'city' => ucwords(strtolower($u('service_city'))),
             'state' => strtoupper(substr($u('service_state'), 0, 2)), 'zip' => strlen($zip) === 5 ? $zip : null,
             'dob' => self::day($u('dob')), 't5_customer_id' => $u('customer_id'), 't5_account_number' => $u('account_no'),
+            'language' => match (strtoupper(substr($u('preferred_language'), 0, 2))) { 'SP', 'ES' => 'es', 'EN' => 'en', default => null },
         ], fn ($v) => $v !== null && $v !== '');
         // the family's main line names the account; a member's own row does not overwrite it
         if (! $isMember || $c === null) {
@@ -104,6 +105,7 @@ class Mirror
         $values = array_filter([
             'customer_id' => $c->id, 'carrier_id' => $this->carrier($u('carrier'))->id, 'plan_id' => $this->plan($u('plan_code'), $u('plan_name'))->id,
             'iccid' => strlen((string) Bridge::iccid($d)) >= 18 && strlen((string) Bridge::iccid($d)) <= 22 ? Bridge::iccid($d) : null, 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
+            'make_model' => mb_substr($u('make_model'), 0, 80) ?: null,
             'zip' => strlen($zip) === 5 ? $zip : null, 'status' => $status === 'unknown' ? null : $status,
             'paid_through' => $paid ? Carbon::parse($paid)->endOfDay() : null, 'activated_at' => self::day($u('approved_date')),
             't5_enrollment_id' => strtoupper($u('enrollment_id')) ?: null,
@@ -112,7 +114,9 @@ class Mirror
         $values['managed_by'] = 'telgoo5';
         $values['t5_checked_at'] = $live ? now() : null;   // a file row is not a check with Telgoo5: the refresh still reads it
         $values['t5_diff'] = null;
-        $values['t5_data'] = ['plan_name' => $u('plan_name') ?: null, 'plan_code' => $u('plan_code') ?: null, 'line_status' => $u('line_status') ?: null,
+        $values['t5_data'] = ['plan_price_cents' => $money($d['plan_total_price'] ?? null), 'grace_until' => self::day($u('plan_grace_expiry_date')),
+            'next_change' => $u('next_plan_change_renew_type') !== '' ? trim($u('next_plan_change_renew_type').' '.(self::day($u('next_plan_change_renew_date')) ?? '')) : null,
+            'plan_name' => $u('plan_name') ?: null, 'plan_code' => $u('plan_code') ?: null, 'line_status' => $u('line_status') ?: null,
             'account_status' => $u('status') ?: null, 'wallet_cents' => $money($d['wallet_balance'] ?? null), 'renewal_cents' => $money($d['bill_to_customer'] ?? null),
             'family' => $parent !== '' && $parent !== Bridge::ten($u('mdn')) ? ['main' => $parent] : ($children ? ['members' => $children] : null),
             // a SIM value that is not an ICCID (18 to 22 digits) is kept as Telgoo5 gave it, here only
@@ -154,18 +158,19 @@ class Mirror
         return $line;
     }
 
-    /** Telgoo5's billing address is the mailing address when it differs from the service address. */
+    /** The mailing address (customer_info's mailing_*, else the download's billing address) when it differs from the service address. */
     private function mailing(Customer $c, array $d): void
     {
         $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
-        $street = $u('billing_address_one') ?: $u('billing_address1');
-        $zip = substr(preg_replace('/\D/', '', $u('billing_zip_code') ?: $u('billing_zip')), 0, 5);
-        $state = strtoupper(substr($u('billing_state'), 0, 2));
+        $p = $u('mailing_address_one') !== '' ? 'mailing' : 'billing';
+        $street = $p === 'mailing' ? $u('mailing_address_one') : ($u('billing_address_one') ?: $u('billing_address1'));
+        $zip = substr(preg_replace('/\D/', '', $p === 'mailing' ? $u('mailing_zip') : ($u('billing_zip_code') ?: $u('billing_zip'))), 0, 5);
+        $state = strtoupper(substr($u($p.'_state'), 0, 2));
         if ($street === '' || strlen($zip) !== 5 || strlen($state) !== 2 || ($street === $c->address1 && $zip === $c->zip) || $c->managed_by !== 'telgoo5') {
             return;
         }
-        $c->addresses()->updateOrCreate(['kind' => 'mailing'], ['address1' => $street, 'address2' => $u('billing_address_two') ?: null,
-            'city' => ucwords(strtolower($u('billing_city'))) ?: '-', 'state' => $state, 'zip' => $zip]);
+        $c->addresses()->updateOrCreate(['kind' => 'mailing'], ['address1' => $street, 'address2' => $u($p.'_address_two') ?: null,
+            'city' => ucwords(strtolower($u($p.'_city'))) ?: '-', 'state' => $state, 'zip' => $zip]);
     }
 
     /** Account status from its lines: closed once every line is gone; the EM account number for every copied account. */

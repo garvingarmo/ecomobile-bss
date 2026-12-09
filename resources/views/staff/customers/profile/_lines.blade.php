@@ -20,7 +20,12 @@
         $t5d = (array) ($l->t5_data ?? []);
         $planName = $t5Line && ! empty($t5d['plan_name']) ? $t5d['plan_name'] : $l->plan->name;
         if ($t5Line) {
-            $price = isset($t5d['renewal_cents']) ? ['total' => (int) $t5d['renewal_cents'], 'tax' => 0] : null;
+            $cents = $t5d['plan_price_cents'] ?? $t5d['renewal_cents'] ?? null;
+            $price = $cents !== null ? ['total' => (int) $cents, 'tax' => 0] : null;
+            if (! empty($t5d['grace_until'])) {
+                $graceEnds = \Illuminate\Support\Carbon::parse($t5d['grace_until']);
+                $grace = $l->paid_through ? (int) $l->paid_through->copy()->startOfDay()->diffInDays($graceEnds) : $grace;
+            }
             $accountType = ! empty($t5d['family']) ? 'Family' : 'Single';
         }
     @endphp

@@ -79,4 +79,15 @@ class Telgoo5MirrorTest extends TestCase
         $l = app(Mirror::class)->sync($this->row(['enrollment_id' => 'ECWN1278', 'customer_id' => '9300', 'mdn' => '6195550900', 'sim' => '89012600000000012780000001234', 'child_info' => []]));
         $this->assertSame(['', '89012600000000012780000001234'], [$l->iccid, $l->t5_data['sim_as_given']]);
     }
+
+    /** customer_info's own fields: make / model, mailing address, grace, plan price, language, PIN. */
+    public function test_customer_info_fields_are_kept(): void
+    {
+        $l = app(Mirror::class)->sync($this->row(['enrollment_id' => 'A8001', 'customer_id' => '9800', 'mdn' => '6195550800', 'child_info' => [],
+            'make_model' => 'APPLE IPHONE 13', 'mailing_address_one' => '9 Mail Rd', 'mailing_city' => 'LA MESA', 'mailing_state' => 'CA', 'mailing_zip' => '91941',
+            'plan_grace_expiry_date' => '2027-01-02', 'plan_total_price' => '35.00', 'preferred_language' => 'SPANISH', 'pin' => '2468']));
+        $c = $l->customer;
+        $this->assertSame(['APPLE IPHONE 13', '2027-01-02', 3500, 'es', '2468', '9 Mail Rd'],
+            [$l->make_model, $l->t5_data['grace_until'], $l->t5_data['plan_price_cents'], $c->language, $c->pin, $c->addresses()->where('kind', 'mailing')->value('address1')]);
+    }
 }
