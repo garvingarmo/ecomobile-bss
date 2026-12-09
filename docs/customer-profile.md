@@ -14,7 +14,7 @@ Owner's list (Dec 9 2026), built in steps. Staff open it from Customer lookup or
     enrollment ID until Telgoo5 is retired, activation date), notification settings (transactional / marketing, email /
     SMS), PINs (shown with a reason, logged), authorized users, addresses (mailing, billing, shipping).
   - Lines: each line's MDN, SIM, IMEI, make/model, eSIM, carrier, ported MDN, account type, plan, price, expiry, grace,
-    billing code, enrollment IDs, NetIP account ID; **Live status** (the carrier's line inquiry; Telgoo5's line_inquiry
+    billing code, enrollment IDs, NetIP account ID; **Live status** (the carrier's line inquiry; for Telgoo5 lines, as the dealer portal's Line Status: customer_info by number finds the enrollment ID when the line has none, kept, then Telgoo5's line_inquiry
     for lines it runs); eSIM QR and **Send QR to customer** (email, QR image inside, logged); features now on the line.
   - Billing: the wallet. Notes: add (type, line, pinned), void (never deleted). History: line events, wallet and notes
     together. Access: verifications and every PIN / eSIM look.

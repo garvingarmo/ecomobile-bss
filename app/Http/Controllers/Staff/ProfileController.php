@@ -133,12 +133,22 @@ class ProfileController
         $back = redirect()->route('staff.customers.show', [$customer, 'tab' => 'lines', 'line' => $line->id]);
         try {
             if ($line->byTelgoo5()) {
+                // as the dealer portal's Line Status (LineStatusRunner): no enrollment ID yet, so customer_info by number
+                // (or SIM) finds it first, then line_inquiry asks the carrier. The IDs found are kept on the line / account.
                 if (! $line->t5_enrollment_id) {
-                    return $back->withErrors(['live' => 'This line has no Telgoo5 enrollment ID: add it under Edit line.']);
+                    $d = $bridge->info($line->msisdn ? ['mdn' => \App\Telgoo5\Bridge::ten((string) $line->msisdn)] : ['sim' => (string) $line->iccid]);
+                    if ($d === null) {
+                        return $back->withErrors(['live' => 'Telgoo5 does not know this line (by its number or SIM).']);
+                    }
+                    $line->update(['t5_enrollment_id' => strtoupper((string) $d['enrollment_id'])]);
+                    if (! $customer->t5_account_number && ! empty($d['account_no'])) {
+                        $customer->update(['t5_account_number' => (string) $d['account_no']]);
+                    }
                 }
                 $l = $bridge->live($line->t5_enrollment_id);
                 $out = $l === null ? null : ['Status at the carrier' => $l['status'] ?: '–', 'Next renewal' => $l['renews'] ?? '–',
-                    'Carrier package balance' => $l['data_kb'] !== null ? number_format($l['data_kb'] / 1048576, 2).' GB' : '–', 'Source' => 'Telgoo5 (line_inquiry)'];
+                    'Activated at the carrier' => $l['activated'] ?? '–',
+                    'Carrier package balance' => $l['data_kb'] !== null ? number_format($l['data_kb'] / 1048576, 2).' GB' : '–', 'Source' => 'Telgoo5 Live Status (line_inquiry)'];
             } else {
                 if (! $line->msisdn) {
                     return $back->withErrors(['live' => 'The line has no number yet.']);

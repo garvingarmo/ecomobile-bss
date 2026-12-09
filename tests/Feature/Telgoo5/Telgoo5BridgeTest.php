@@ -41,7 +41,7 @@ class Telgoo5BridgeTest extends StaffTestCase
         config(['services.telgoo5' => ['enabled' => true, 'base_url' => 'https://t5.test:8080', 'vendor_id' => 'V1', 'username' => 'api-user',
             'password' => 'not-a-real-password', 'pin' => '0000', 'agent_id' => 'ecoapi', 'token_id' => '77', 'timeout' => 50]]);
         $this->t5 = [
-            '3055550101' => ['enrollment_id' => 'A1001', 'customer_id' => '5001', 'mdn' => '3055550101', 'status' => 'Active', 'carrier' => 'TMB',
+            '3055550101' => ['enrollment_id' => 'A1001', 'customer_id' => '5001', 'account_no' => 102718, 'mdn' => '3055550101', 'status' => 'Active', 'carrier' => 'TMB',
                 'first_name' => 'MARIA', 'last_name' => 'LOPEZ', 'plan_name' => 'EcoMobile 5GB', 'plan_expiry_date' => '2026-12-20', 'approved_date' => '2026-01-05',
                 'wallet_balance' => '3.50', 'bill_to_customer' => '25.00', 'sim' => '8901260000000001001', 'esn_number' => '356000000000101',
                 'child_info' => ['A1002' => ['mdn' => '3055550102', 'status' => 'Active']]],
@@ -76,6 +76,10 @@ class Telgoo5BridgeTest extends StaffTestCase
             // the BIG ICCID comes as a JSON number, as Telgoo5 sends it
             return $row ? Http::response(str_replace('"89012600000000010030"', '89012600000000010030', json_encode(['msg_code' => 'RESTAPI000', 'token' => $next, 'data' => [$row]])))
                 : $no('No Record Found');
+        }
+        if ($action === 'line_inquiry') {
+            return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
+                'LINE_INQ' => ['ACCOUNTSTATUS' => 'Active', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
         if ($action === 'add_wallet') {
             return $ok(['wallet_balance' => $p['amount']]);
@@ -231,6 +235,26 @@ class Telgoo5BridgeTest extends StaffTestCase
 
         $this->api('POST', '/api/v1/lines/3055550103/port/cancel', ['reason' => 'customer changed their mind'])->assertOk();
         $this->assertSame('cancel_port', $this->sent('cancel_port')[0]['action']);
+    }
+
+    /** Live status as the dealer portal's Line Status: customer_info finds the enrollment ID, then line_inquiry asks the carrier. */
+    public function test_live_status_finds_the_enrollment_by_number_then_asks_the_carrier(): void
+    {
+        $line = $this->bssLine();
+        $line->customer->update(['t5_enrollment_id' => null]);
+        $this->assertNull($line->t5_enrollment_id);
+        $this->staff('csr');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->post(route('staff.profile.live', [$line->customer, $line]))->assertSessionHas('live');
+        $this->assertSame('3055550101', $this->sent('customer_info')[0]['mdn']);
+        $this->assertSame('A1001', $this->sent('line_inquiry')[0]['enrollment_id']);
+        $this->assertSame(['A1001', '102718'], [$line->fresh()->t5_enrollment_id, $line->customer->fresh()->t5_account_number]);
+        $live = session('live')['facts'];
+        $this->assertSame(['Active', '2026-12-20', '2026-01-05', '2.00 GB'], [$live['Status at the carrier'], $live['Next renewal'], $live['Activated at the carrier'], $live['Carrier package balance']]);
+
+        $this->post(route('staff.profile.live', [$line->customer, $line]))->assertSessionHas('live');   // known now: line_inquiry only
+        $this->assertCount(1, $this->sent('customer_info'));
+        $this->assertCount(2, $this->sent('line_inquiry'));
     }
 
     public function test_telgoo5_wins_differences_are_shown_and_staff_take_its_values(): void

@@ -73,7 +73,8 @@ class Bridge
         $b = (array) ($q['BALANCE_INQ'] ?? []);
 
         return ['status' => trim((string) ($q['LINE_INQ']['ACCOUNTSTATUS'] ?? ($b['ACCOUNTSTATUS'] ?? ''))),
-            'renews' => self::date($b['NEXT_RENEWAL'] ?? null), 'data_kb' => is_numeric($b['DATA'] ?? null) ? (float) $b['DATA'] : null];
+            'renews' => self::date($b['NEXT_RENEWAL'] ?? null), 'data_kb' => is_numeric($b['DATA'] ?? null) ? (float) $b['DATA'] : null,
+            'activated' => self::date($q['LINE_INQ']['ACTIVATIONDATE'] ?? null), 'mdn' => trim((string) ($q['LINE_INQ']['MDN'] ?? ($q['MDN'] ?? '')))];
     }
 
     /** A line found by number: Telgoo5's record, compared with the BSS line when there is one. */
