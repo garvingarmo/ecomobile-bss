@@ -41,3 +41,11 @@ and to the BSS for the others.
   `lines.t5_data`. A Telgoo5 plan code the BSS does not sell goes on the retired placeholder plan `T5-OTHER`.
 - A line the BSS runs that also exists in Telgoo5 is only compared, never overwritten.
 - Family: a member line joins the account of its main line. Past customers: lines deactivated, account closed.
+
+### Loading the Telgoo5 customer download
+
+`php artisan telgoo5:load-customers /home/bssadmin/imports/telgoo5` (dry run; `--apply` to load; `--refresh` to also
+update lines already in the BSS). Reads every `*.csv` in the folder (comma, tab or semicolon), joins the same line across
+files on the enrollment ID (else the phone number; a later file only fills empty values), loads main lines before family
+members, and never reads the SSN or password columns. Output is counts only. Fields the download lacks (plan expiry,
+wallet, IMEI, plan code) come from Telgoo5 when the profile opens.

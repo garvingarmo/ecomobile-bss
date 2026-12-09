@@ -161,7 +161,15 @@ final class Mirror
             }
         }
 
-        return Carrier::where('code', 'pwg')->first() ?? Carrier::firstOrFail();
+        // the download's friendly names ("Tmobile PWG", "Blue Connects ATT")
+        $plain = preg_replace('/[^A-Z]/', '', $t5);
+        $code = match (true) {
+            str_contains($plain, 'BLUE') || str_contains($plain, 'ATT') => 'bc',
+            str_contains($plain, 'TMOBILE') || str_starts_with($plain, 'TMB') || str_contains($plain, 'PWG') => 'pwg',
+            default => 'pwg',
+        };
+
+        return Carrier::where('code', $code)->first() ?? Carrier::where('code', 'pwg')->first() ?? Carrier::firstOrFail();
     }
 
     /** The BSS plan with this Telgoo5 plan code; a plan Telgoo5 has that the BSS does not sell goes on the "Telgoo5 plan" placeholder. */

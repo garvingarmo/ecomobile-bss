@@ -1,0 +1,104 @@
+<?php
+
+namespace Tests\Feature\Telgoo5;
+
+use App\Models\Customer;
+use App\Models\Line;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** telgoo5:load-customers: Telgoo5's customer download (several CSV files) into the BSS, flagged as run by Telgoo5. */
+class Telgoo5LoadCustomersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** The download's columns as the owner sent them (Dec 9 2026): repeated names, SSN included. */
+    private const HEADER = ['#', 'Account Type', 'Enrollment ID', 'Account Number', 'Address 1', 'Address 2', 'Advertising Code', 'Billing Address 1', 'Billing Address 2',
+        'Billing City', 'Billing State', 'Billing Zipcode', 'Certification Program', 'City', 'State', 'ZIP', 'Company ID', 'Contact Phone', 'Customer ID',
+        'Subscriber Status', 'Application Activation Date', 'Date of Birth', 'Email Address', 'Fax Number', 'Prefix', 'First Name', 'Middle Name', 'Last Name',
+        'Main MDN', 'Referred By', 'SSN', 'SIM', 'Created By', 'Lifeline Activation Date', 'Disconnection Date', 'Disconnected By', 'Reconnection Date',
+        'Reconnected By', 'Suspension Date', 'Suspended By', 'Billing Address1', 'Billing Address2', 'Billing City', 'Billing State', 'Billing Zip Code',
+        'Activation Date', 'Date Created', 'Disconnect Date', 'Date Until Disconnected', 'Date Until Suspended', 'First Name', 'Last Name', 'Address 1',
+        'Address 2', 'City', 'State', 'Zip', 'Cellular Phone', 'Contact Phone', 'Email', 'Current Plan Name', 'Carrier'];
+
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $this->dir = sys_get_temp_dir().'/t5load-'.uniqid();
+        mkdir($this->dir);
+    }
+
+    protected function tearDown(): void
+    {
+        array_map('unlink', glob($this->dir.'/*') ?: []);
+        @rmdir($this->dir);
+        parent::tearDown();
+    }
+
+    private function row(array $v): array
+    {
+        $out = array_fill(0, count(self::HEADER), '');
+        foreach ($v as $col => $val) {
+            $out[array_search($col, self::HEADER, true)] = $val;
+        }
+
+        return $out;
+    }
+
+    private function write(string $name, array $rows, string $delim = ','): void
+    {
+        $h = fopen($this->dir.'/'.$name, 'w');
+        fwrite($h, "\xEF\xBB\xBF");
+        fputcsv($h, self::HEADER, $delim);
+        foreach ($rows as $r) {
+            fputcsv($h, $this->row($r), $delim);
+        }
+        fclose($h);
+    }
+
+    public function test_dry_run_then_load_current_past_and_family_without_the_ssn(): void
+    {
+        $this->write('active.csv', [
+            ['Enrollment ID' => 'A100', 'Account Number' => '5100', 'Customer ID' => '900', 'Subscriber Status' => 'Active', 'First Name' => 'MARIA', 'Last Name' => 'LOPEZ',
+                'SSN' => '123-45-6789', 'Cellular Phone' => '6195550100', 'Main MDN' => '6195550100', 'Address 1' => '1 Main St', 'City' => 'San Diego', 'State' => 'CA',
+                'ZIP' => '92101', 'Date of Birth' => '03/04/1988', 'Email Address' => 'maria@example.test', 'SIM' => '8901260000000001000',
+                'Activation Date' => '01-05-2025', 'Current Plan Name' => 'EcoMobile 5GB', 'Carrier' => 'Tmobile PWG'],
+            // a family member listed before its main line
+            ['Enrollment ID' => 'A101', 'Subscriber Status' => 'Active', 'First Name' => 'LUIS', 'Last Name' => 'LOPEZ', 'Cellular Phone' => '6195550101',
+                'Main MDN' => '6195550100', 'Carrier' => 'TMB', 'Customer ID' => '901'],
+        ]);
+        // a second file: the same line with more data, a past customer, and a row with no key
+        $this->write('more.tsv.csv', [
+            ['Enrollment ID' => 'A100', 'Billing Address1' => 'PO Box 9', 'Billing City' => 'San Diego', 'Billing State' => 'CA', 'Billing Zip Code' => '92102', 'Email' => 'other@example.test'],
+            ['Enrollment ID' => 'A200', 'Subscriber Status' => 'Inactive', 'First Name' => 'OLD', 'Last Name' => 'CUSTOMER', 'Cellular Phone' => '6195550200',
+                'Disconnection Date' => '2026-02-01', 'Carrier' => 'BLUECONNECTSATT', 'Customer ID' => '902'],
+            ['First Name' => 'NOKEY'],
+        ], "\t");
+
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir])->expectsOutputToContain('DRY RUN')
+            ->expectsOutputToContain('Lines found: 3 (1 rows without')->expectsOutputToContain('New lines would be loaded: 3')->assertSuccessful();
+        $this->assertSame(0, Line::count());
+
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->expectsOutputToContain('New lines loaded: 3')->assertSuccessful();
+        $maria = Line::where('msisdn', '6195550100')->sole();
+        $c = $maria->customer;
+        $this->assertSame(['telgoo5', 'Maria', 'maria@example.test', '1988-03-04', '2025-01-05', 'A100', '5100', 'EcoMobile 5GB', 'PO Box 9'],
+            [$c->managed_by, $c->first_name, $c->email, $c->dob->toDateString(), $maria->activated_at->toDateString(), $maria->t5_enrollment_id,
+                $c->t5_account_number, $maria->t5_data['plan_name'], $c->addresses()->where('kind', 'mailing')->value('address1')]);
+        $this->assertSame($c->id, Line::where('msisdn', '6195550101')->value('customer_id'));   // the family member joined its main line's account
+        $old = Line::where('msisdn', '6195550200')->sole();
+        $this->assertSame(['deactivated', 'closed', 'bc'], [$old->status, $old->customer->status, $old->carrier->code]);
+        $this->assertSame(2, Customer::count());
+        // the SSN is never kept anywhere
+        $this->assertStringNotContainsString('123-45-6789', json_encode([Customer::all()->makeVisible(['pin'])->toArray(), Line::all()->toArray()]));
+
+        // run again: nothing new, existing lines left alone
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->expectsOutputToContain('New lines loaded: 0. Already in the BSS: 3')->assertSuccessful();
+    }
+}
