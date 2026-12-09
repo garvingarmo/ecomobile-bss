@@ -17,7 +17,7 @@ class Telgoo5Refresh extends Command
 {
     protected $signature = 'telgoo5:refresh {--apply : save what Telgoo5 answers} {--limit=0 : at most this many lines (0 = all)}'
         .' {--all : also past (deactivated) lines} {--older=60 : only lines not refreshed in the last N minutes}'
-        .' {--per-minute=30 : this command\'s own pace, under the BSS-wide limit (Telgoo5 alarms above 50 a minute)}';
+        .' {--per-minute=30 : this command\'s own pace of customer_info calls, under the limit (Telgoo5 alarms above 50 a minute per action)}';
 
     protected $description = 'Refresh the BSS copies of Telgoo5 lines from customer_info (lines in service by default)';
 
@@ -40,7 +40,7 @@ class Telgoo5Refresh extends Command
 
         // its own pace, below the BSS-wide limit (App\Telgoo5\Client::pace), so pages and the API keep room
         $gap = 60 / max(1, min((int) config('services.telgoo5.per_minute', 45), (int) $this->option('per-minute')));
-        $this->line('Pace: at most '.round(60 / $gap).' requests a minute (about '.round($total * $gap / 60).' minutes for '.$total.' lines).');
+        $this->line('Pace: at most '.round(60 / $gap).' customer_info requests a minute (about '.round($total * $gap / 60).' minutes for '.$total.' lines).');
         $last = 0.0;
         $n = $ok = $missing = $failed = 0;
         $fields = null;

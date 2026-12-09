@@ -314,25 +314,28 @@ class Telgoo5BridgeTest extends StaffTestCase
     {
         config(['services.telgoo5.per_minute' => 3]);
         foreach (range(1, 3) as $i) {
-            \App\Telgoo5\Client::pace();
+            \App\Telgoo5\Client::pace('/customer', 'customer_info');
         }
         $this->assertSame([], $this->telgoo5Waits);   // under the limit: no wait
-        \App\Telgoo5\Client::pace();
+        \App\Telgoo5\Client::pace('/customer', 'line_inquiry');   // another action counts on its own
+        \App\Telgoo5\Client::pace('/authenticate');
+        $this->assertSame([], $this->telgoo5Waits);
+        \App\Telgoo5\Client::pace('/customer', 'customer_info');   // the 4th customer_info in a minute waits
         $this->assertCount(1, $this->telgoo5Waits);
         $this->assertGreaterThan(59, $this->telgoo5Waits[0]);
 
         config(['services.telgoo5.per_minute' => 99]);   // never above 50
-        \Illuminate\Support\Facades\Cache::put('telgoo5:sent', array_fill(0, 50, microtime(true)), 120);
-        \App\Telgoo5\Client::pace();
+        \Illuminate\Support\Facades\Cache::put('telgoo5:sent:customer:add_wallet', array_fill(0, 50, microtime(true)), 120);
+        \App\Telgoo5\Client::pace('/customer', 'add_wallet');
         $this->assertCount(2, $this->telgoo5Waits);
 
         // the refresh: 30 a minute by default, one line every 2 seconds
-        \Illuminate\Support\Facades\Cache::forget('telgoo5:sent');
+        \Illuminate\Support\Facades\Cache::forget('telgoo5:sent:customer:customer_info');
         config(['services.telgoo5.per_minute' => 45]);
         $this->telgoo5Waits = [];
         $this->bssLine(['paid_through' => null]);
         $this->bssLine(['msisdn' => '3055550102', 'iccid' => '8901260000000001002', 't5_enrollment_id' => 'A1002']);
-        $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Pace: at most 30 requests a minute')->assertSuccessful();
+        $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Pace: at most 30 customer_info requests a minute')->assertSuccessful();
         $this->assertCount(1, $this->telgoo5Waits);   // before the second line
         $this->assertEqualsWithDelta(2.0, $this->telgoo5Waits[0], 0.5);
     }

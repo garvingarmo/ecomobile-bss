@@ -25,8 +25,8 @@ class Client
 
     private const QUEUE_LOCK = 'telgoo5:queue';
 
-    /** Every request sent to Telgoo5 in the last minute (times), across the whole BSS: kept under Telgoo5's 50 a minute. */
-    private const RATE_KEY = 'telgoo5:sent';
+    /** Requests sent in the last minute (times) per Telgoo5 endpoint and action, across the whole BSS: each kept under 50 a minute. */
+    private const RATE_KEY = 'telgoo5:sent:';
 
     /** Waits for the rate limit (replaced in tests). @var (callable(float): void)|null */
     public static $sleep = null;
@@ -83,25 +83,27 @@ class Client
     }
 
     /**
-     * Telgoo5 raises an alarm above 50 requests a minute (owner, Dec 9 2026): every request (log-ins included) waits until
-     * fewer than services.telgoo5.per_minute (45) were sent in the last 60 seconds. Runs inside the queue lock, so the
-     * count is exact across every page, API call and command. No wait while under the limit.
+     * Telgoo5 raises an alarm above 50 requests a minute to the same endpoint and action (owner, Dec 9 2026): a request
+     * waits until fewer than services.telgoo5.per_minute (45) of the same endpoint + action (log-ins counted as their own)
+     * were sent in the last 60 seconds. Runs inside the queue lock, so the count is exact across every page, API call and
+     * command. No wait while under the limit.
      */
-    public static function pace(): void
+    public static function pace(string $path, string $action = ''): void
     {
         $limit = max(1, min(50, (int) config('services.telgoo5.per_minute', 45)));
+        $key = self::RATE_KEY.trim($path, '/').':'.$action;
         $now = microtime(true);
-        $sent = array_values(array_filter((array) Cache::get(self::RATE_KEY, []), fn ($t) => $t > $now - 60));
+        $sent = array_values(array_filter((array) Cache::get($key, []), fn ($t) => $t > $now - 60));
         if (count($sent) >= $limit) {
             $wait = $sent[count($sent) - $limit] + 60 - $now + 0.05;
             if ($wait > 0) {
-                Log::info('telgoo5: '.$limit.' requests in the last minute; waiting '.round($wait, 1).' s');
+                Log::info('telgoo5: '.$limit.' requests to '.$path.' '.$action.' in the last minute; waiting '.round($wait, 1).' s');
                 (self::$sleep ?? fn (float $s) => usleep((int) ($s * 1_000_000)))($wait);
                 $now += $wait;
             }
         }
         $sent[] = $now;
-        Cache::put(self::RATE_KEY, array_slice($sent, -60), 120);
+        Cache::put($key, array_slice($sent, -60), 120);
     }
 
     /** Not a Telgoo5 field (its log-in takes vendor ID, username, password, PIN): the dealer portal adds its user's ID; 1 when not set, as the portal's website check does. */
@@ -119,7 +121,7 @@ class Client
                 return $this->logged($path, $payload, Result::failure('Could not log in to Telgoo5: '.$why), 0, $stateChanging);
             }
         }
-        self::pace();
+        self::pace($path, (string) ($payload['action'] ?? ''));
         $start = microtime(true);
         try {
             $response = Http::withHeaders(['token' => $token, 'Content-Type' => 'application/json'])->timeout($timeout)
@@ -144,7 +146,7 @@ class Client
     private function authenticate(): array
     {
         $c = (array) config('services.telgoo5');
-        self::pace();
+        self::pace('/authenticate');
         try {
             $r = Http::withHeaders(['Content-Type' => 'application/json'])->timeout(30)->post(rtrim((string) $c['base_url'], '/').'/authenticate', [
                 'vendor_id' => (string) $c['vendor_id'], 'username' => (string) $c['username'], 'password' => (string) $c['password'],
