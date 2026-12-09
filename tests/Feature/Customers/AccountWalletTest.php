@@ -69,7 +69,8 @@ class AccountWalletTest extends StaffTestCase
         $this->assertSame(0, $c->wallet_cents);
         $this->assertSame([['credit', 'payment', 1000], ['debit', 'activation', 1000]],
             WalletEntry::orderBy('id')->get()->map(fn ($e) => [$e->kind, $e->type, $e->amount_cents])->all());
-        $this->get("/customers/{$c->id}")->assertSee('Account wallet')->assertSee('Activation')->assertSee('order:'.Order::sole()->id.':1');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get("/customers/{$c->id}?tab=billing")->assertSee('Wallet')->assertSee('Activation')->assertSee('order:'.Order::sole()->id.':1');
     }
 
     public function test_a_line_that_does_not_activate_takes_nothing(): void
@@ -127,6 +128,7 @@ class AccountWalletTest extends StaffTestCase
 
         $this->staff('csr');
         $this->post("/customers/{$c->id}/wallet/payment", ['amount' => '5', 'method' => 'cash'])->assertForbidden();
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get("/customers/{$c->id}")->assertOk()->assertSee('$20.00');
     }
 
@@ -140,6 +142,7 @@ class AccountWalletTest extends StaffTestCase
         $this->assertSame(['business', 'Lopez Bakery', 'es', '482916'], [$c->type, $c->business_name, $c->language, $c->port_out_pin]);
         $this->post("/customers/{$c->id}/contacts", ['first_name' => 'Ana', 'last_name' => 'Lopez', 'phone' => '(305) 555-0100', 'sms_opt_in' => '1'])->assertSessionHas('ok');
         $this->post("/customers/{$c->id}/addresses/billing", ['address1' => '9 Bay Rd', 'city' => 'Miami', 'state' => 'FL', 'zip' => '33139'])->assertSessionHas('ok');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get("/customers/{$c->id}")->assertSee('Lopez Bakery')->assertSee('Ana Lopez')->assertSee('9 Bay Rd, Miami, FL 33139')->assertDontSee('482916');
 
         $this->post("/customers/{$c->id}/port-out-pin", ['reason' => 'customer leaving'])->assertSessionHas('port_out_pin', '482916');

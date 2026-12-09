@@ -54,14 +54,10 @@ class LookupController
     }
 
     /** The customer: account, lines (the one found first), history and wallet; every action is on the line and account pages. */
-    public function show(Request $request, Customer $customer): View
+    /** One profile for every BSS customer (owner, Dec 9 2026): the lookup opens the customer profile, on the line found. */
+    public function show(Request $request, Customer $customer): \Illuminate\Http\RedirectResponse
     {
-        $customer->load(['lines.plan', 'lines.carrier', 'contacts', 'addresses']);
-        $line = $request->filled('line') ? $customer->lines->firstWhere('id', (int) $request->query('line')) : $customer->lines->sortBy(fn ($l) => $l->status === 'active' ? 0 : 1)->first();
-
-        return view('staff.lookup-show', ['q' => (string) $request->query('q', ''), 'customer' => $customer, 'line' => $line,
-            'events' => $line ? $line->events()->limit(15)->get() : collect(),
-            'wallet' => $customer->walletEntries()->limit(10)->get()]);
+        return redirect()->route('staff.customers.show', array_filter([$customer->id, 'tab' => $request->filled('line') ? 'lines' : null, 'line' => $request->query('line')]));
     }
 
     /** Name, email, contact phone, or service address (part of it). */

@@ -97,12 +97,18 @@ class CustomerController
         return redirect()->route('staff.lines.show', $line)->with('warn', ($line->attention ?? 'The line is not active yet.').' The account stays pending until it is.');
     }
 
-    public function show(Customer $customer, \App\Telgoo5\Bridge $bridge): View
+    /**
+     * The customer profile (owner, Dec 9 2026): tabs Overview, Lines, Billing, Notes, History, Access. Personal details,
+     * line details, billing and notes are shown only once the caller is verified (App\Models\CallerVerification).
+     */
+    public function show(Request $request, Customer $customer, \App\Telgoo5\Bridge $bridge): View
     {
-        $customer->load(['lines.plan', 'lines.carrierPlan', 'contacts', 'addresses']);
+        $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'overview';
+        $customer->load(['lines.plan', 'lines.carrierPlan', 'lines.carrier', 'lines.billingCode', 'lines.ildAccount', 'lines.portIn', 'contacts', 'addresses']);
+        $verified = \App\Models\CallerVerification::current($customer, $request->user());
         // Telgoo5-run lines are compared with Telgoo5 on opening (at most every 10 minutes, a few lines): differences are shown to take
         $t5Down = null;
-        if ($bridge->on()) {
+        if ($verified && $bridge->on()) {
             foreach ($customer->lines->filter(fn ($l) => $l->byTelgoo5() && $l->msisdn && (! $l->t5_checked_at || $l->t5_checked_at->lt(now()->subMinutes(10))))->take(5) as $l) {
                 try {
                     $bridge->lookup((string) $l->msisdn, $l);
@@ -112,9 +118,58 @@ class CustomerController
                 }
             }
         }
+        $data = ['customer' => $customer, 't5Down' => $t5Down, 'tab' => $tab, 'verified' => $verified,
+            'line' => $customer->lines->firstWhere('id', (int) $request->query('line')) ?? $customer->lines->first()];
+        if ($verified) {
+            $data['entries'] = $customer->walletEntries()->with('line')->limit($tab === 'billing' ? 100 : 25)->get();
+            $data['notes'] = $customer->notes()->with('line')->get();
+            if ($tab === 'history') {
+                $data['history'] = self::history($customer);
+            }
+            if ($tab === 'access') {
+                $data['access'] = self::access($customer);
+            }
+        }
 
-        return view('staff.customers.show', ['customer' => $customer, 't5Down' => $t5Down,
-            'entries' => $customer->walletEntries()->with('line')->limit(25)->get()]);
+        return view('staff.customers.show', $data);
+    }
+
+    public const TABS = ['overview', 'lines', 'billing', 'notes', 'history', 'access'];
+
+    /** Everything that happened on the account, newest first: line events, wallet movements, notes. */
+    public static function history(Customer $customer): \Illuminate\Support\Collection
+    {
+        $ids = $customer->lines->pluck('id');
+        $lineNo = $customer->lines->mapWithKeys(fn ($l) => [$l->id => $l->msisdn ? $l->number() : $l->iccid]);
+        $events = \App\Models\LineEvent::whereIn('line_id', $ids)->latest('id')->limit(200)->get()
+            ->map(fn ($e) => ['at' => $e->created_at, 'kind' => 'line', 'what' => \Illuminate\Support\Str::headline($e->event), 'text' => $e->summary, 'line' => $lineNo[$e->line_id] ?? null, 'by' => $e->by]);
+        $wallet = $customer->walletEntries()->limit(100)->get()
+            ->map(fn ($w) => ['at' => $w->created_at, 'kind' => 'wallet', 'what' => \App\Models\WalletEntry::TYPES[$w->type] ?? $w->type,
+                'text' => ($w->kind === 'credit' ? '+' : '−').\App\Support\Fmt::money($w->amount_cents).' · balance '.\App\Support\Fmt::money($w->balance_cents).($w->note ? ' · '.$w->note : ''),
+                'line' => $w->line_id ? ($lineNo[$w->line_id] ?? null) : null, 'by' => $w->by]);
+        $notes = $customer->notes()->limit(100)->get()
+            ->map(fn ($n) => ['at' => $n->created_at, 'kind' => 'note', 'what' => 'Note · '.(\App\Models\CustomerNote::TYPES[$n->type] ?? $n->type).($n->voided_at ? ' (voided)' : ''),
+                'text' => \Illuminate\Support\Str::limit($n->body, 160), 'line' => $n->line_id ? ($lineNo[$n->line_id] ?? null) : null, 'by' => $n->by]);
+
+        return $events->concat($wallet)->concat($notes)->sortByDesc('at')->values()->take(300);
+    }
+
+    /** Who looked: caller verifications (and looks without one), PIN and eSIM reveals. */
+    public static function access(Customer $customer): \Illuminate\Support\Collection
+    {
+        $refs = collect([$customer->account_number ?? 'customer-'.$customer->id]);
+        foreach ($customer->lines as $l) {
+            $refs->push('…'.substr((string) $l->iccid, -4));
+            if ($l->msisdn) {
+                $refs->push('…'.substr((string) $l->msisdn, -4));
+            }
+        }
+        $looks = SensitiveAccess::whereIn('subject_ref', $refs->unique()->all())->latest('id')->limit(200)->get()
+            ->map(fn ($a) => ['at' => $a->created_at, 'what' => \Illuminate\Support\Str::headline($a->what), 'detail' => $a->reason, 'by' => $a->by]);
+        $checks = $customer->verifications()->with('user')->limit(200)->get()
+            ->map(fn ($v) => ['at' => $v->created_at, 'what' => \App\Models\CallerVerification::METHODS[$v->method] ?? $v->method, 'detail' => $v->detail, 'by' => $v->user?->name ?? '–']);
+
+        return $looks->concat($checks)->sortByDesc('at')->values();
     }
 
     public function edit(Customer $customer): View

@@ -11,14 +11,14 @@ class Line extends Model
 {
     public const STATUSES = ['activating', 'porting', 'pending_payment', 'active', 'hotlined', 'suspended', 'deactivated', 'failed'];
 
-    protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid', 'imei',
+    protected $fillable = ['customer_id', 'carrier_id', 'plan_id', 'carrier_plan_id', 'home_billing_code_id', 'billing_code_id', 'msisdn', 'iccid', 'imei', 'make_model', 'is_esim',
         'zip', 'status', 'hotlined', 'wifi_calling', 'e911', 'paid_through', 'activated_at', 'suspended_at', 'attention', 'label', 'created_by', 'managed_by', 't5_enrollment_id'];
 
     protected $attributes = ['managed_by' => 'bss'];
 
     protected function casts(): array
     {
-        return ['hotlined' => 'boolean', 'e911' => 'array', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime',
+        return ['hotlined' => 'boolean', 'is_esim' => 'boolean', 'e911' => 'array', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime',
             't5_checked_at' => 'datetime', 't5_diff' => 'array'];
     }
 
@@ -44,6 +44,10 @@ class Line extends Model
                         app(\App\Ild\IldService::class)->ensure($l, 'line change');
                     }
                 })->afterCommit();
+            }
+            // the line's own enrollment ID: EN + 7 digits from the row number (EN1000001, ...); last, as it saves again
+            if ($line->enrollment_id === null) {
+                $line->forceFill(['enrollment_id' => 'EN'.(1_000_000 + $line->id)])->saveQuietly();
             }
         });
     }

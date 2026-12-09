@@ -1,0 +1,53 @@
+{{-- Customer profile > Billing: the account wallet (payments in; renewals, activations and plan changes out) --}}
+<div class="pf-grid">
+    <x-section title="Wallet" :lead="'Every payment goes in; renewals, activations and plan changes are taken from it. A renewal the wallet cannot pay suspends the line.'" class="full">
+        <x-slot:actions><span class="pf-chip light" style="font-size:15px">{{ Fmt::money((int) $c->wallet_cents) }}</span></x-slot:actions>
+        @if ($admin)
+            <div class="pf-grid">
+                <form method="post" action="{{ route('staff.accounts.payment', $c) }}">@csrf
+                    <div class="block-label">Add a payment</div>
+                    <div class="inline-form" style="flex-wrap:wrap;gap:8px">
+                        <input type="number" name="amount" step="0.01" min="0.01" max="5000" placeholder="Amount $" required aria-label="Amount" style="max-width:130px">
+                        <select name="method" aria-label="Paid by"><option value="cash">Cash</option><option value="card">Card at the store</option><option value="other">Other</option></select>
+                        <input type="text" name="note" maxlength="200" placeholder="Note (optional)" aria-label="Note">
+                        <button class="btn" type="submit">Add payment</button>
+                    </div>
+                </form>
+                <form method="post" action="{{ route('staff.accounts.adjust', $c) }}" data-confirm="Save this wallet adjustment?">@csrf
+                    <div class="block-label">Adjustment</div>
+                    <div class="inline-form" style="flex-wrap:wrap;gap:8px">
+                        <select name="direction" aria-label="Credit or debit"><option value="credit">Credit</option><option value="debit">Debit</option></select>
+                        <input type="number" name="amount" step="0.01" min="0.01" max="5000" placeholder="Amount $" required aria-label="Amount" style="max-width:130px">
+                        <input type="text" name="reason" minlength="5" maxlength="200" placeholder="Reason" required aria-label="Reason">
+                        <button class="btn ghost" type="submit">Save</button>
+                    </div>
+                    @error('amount')<div class="err">{{ $message }}</div>@enderror
+                </form>
+            </div>
+        @endif
+        @if ($entries->isEmpty())
+            <p class="empty" style="margin-top:12px">No wallet movements yet.</p>
+        @else
+            <div class="table-scroll" style="margin-top:14px;border:1px solid var(--line);border-radius:10px"><table>
+                <thead><tr><th>When</th><th>What</th><th>Line</th><th style="text-align:right">Amount</th><th style="text-align:right">Balance</th><th>By</th><th>Note</th></tr></thead>
+                <tbody>
+                @foreach ($entries as $e)
+                    <tr>
+                        <td>{{ Fmt::dateTime($e->created_at) }}</td>
+                        <td>{{ \App\Models\WalletEntry::TYPES[$e->type] ?? $e->type }}@if ($e->method)<span class="sub">{{ $e->method }}</span>@endif<span class="sub">{{ $e->channel }}</span></td>
+                        <td>{{ $e->line?->msisdn ? $e->line->number() : '–' }}</td>
+                        <td style="text-align:right" class="{{ $e->kind === 'credit' ? 'check-ok' : '' }}">{{ $e->kind === 'credit' ? '+' : '−' }}{{ Fmt::money($e->amount_cents) }}</td>
+                        <td style="text-align:right">{{ Fmt::money($e->balance_cents) }}</td>
+                        <td>{{ \Illuminate\Support\Str::before($e->by, ' <') }}</td>
+                        <td class="wrap">{{ $e->note ?? '' }}{{ $e->reference ? ' ('.$e->reference.')' : '' }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table></div>
+        @endif
+    </x-section>
+    <x-section title="Autopay">
+        <p style="margin:0">{{ $c->autopay ? 'On' : 'Off' }}.</p>
+        <p class="hint" style="margin-top:6px">Invoices, saved cards, autopay setup and Redeem PIN come with the billing update.</p>
+    </x-section>
+</div>

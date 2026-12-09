@@ -12,7 +12,12 @@ class Customer extends Model
 
     protected $fillable = ['account_number', 'first_name', 'last_name', 'phone', 'email', 'address1', 'address2', 'city', 'state', 'zip',
         'pin', 'status', 'created_by', 'type', 'business_name', 'port_out_pin', 'dealer_ref', 'store_ref', 'language', 'autopay',
-        'managed_by', 't5_enrollment_id', 't5_customer_id'];
+        'managed_by', 't5_enrollment_id', 't5_customer_id', 't5_account_number', 'dob',
+        'notify_txn_email', 'notify_txn_sms', 'notify_mkt_email', 'notify_mkt_sms'];
+
+    /** Notification settings (owner, Dec 9 2026): transactional = about the account (payments, renewals); marketing = offers. */
+    public const NOTIFY = ['notify_txn_email' => 'Transactional email', 'notify_txn_sms' => 'Transactional SMS',
+        'notify_mkt_email' => 'Marketing email', 'notify_mkt_sms' => 'Marketing SMS'];
 
     protected $hidden = ['pin', 'port_out_pin'];
 
@@ -20,7 +25,8 @@ class Customer extends Model
 
     protected function casts(): array
     {
-        return ['pin' => 'encrypted', 'port_out_pin' => 'encrypted', 'autopay' => 'boolean', 'wallet_cents' => 'integer'];
+        return ['pin' => 'encrypted', 'port_out_pin' => 'encrypted', 'autopay' => 'boolean', 'wallet_cents' => 'integer', 'dob' => 'date',
+            'notify_txn_email' => 'boolean', 'notify_txn_sms' => 'boolean', 'notify_mkt_email' => 'boolean', 'notify_mkt_sms' => 'boolean'];
     }
 
     protected static function booted(): void
@@ -53,6 +59,16 @@ class Customer extends Model
     public function addresses(): HasMany
     {
         return $this->hasMany(AccountAddress::class);
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(CustomerNote::class)->latest('id');
+    }
+
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(CallerVerification::class)->latest('id');
     }
 
     public function walletEntries(): HasMany

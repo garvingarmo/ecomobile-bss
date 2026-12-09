@@ -80,8 +80,18 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/lines/{line}/ild', [LineController::class, 'ildEnsure'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.ild.ensure');
         Route::post('/lines/{line}/port/check', [LineController::class, 'portCheck'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.port.check');
         Route::post('/lines/{line}/telgoo5/check', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'check'])->whereNumber('line')->middleware('throttle:30,1')->name('staff.lines.telgoo5.check');
+        // Customer profile (owner, Dec 9 2026): verify the caller, notes, notifications, live status, send the eSIM QR
+        Route::post('/customers/{customer}/verify', [\App\Http\Controllers\Staff\ProfileController::class, 'verify'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.profile.verify');
+        Route::post('/customers/{customer}/verify/end', [\App\Http\Controllers\Staff\ProfileController::class, 'endVerification'])->whereNumber('customer')->name('staff.profile.verify.end');
+        Route::post('/customers/{customer}/notes', [\App\Http\Controllers\Staff\ProfileController::class, 'addNote'])->whereNumber('customer')->middleware('throttle:30,1')->name('staff.profile.notes.add');
+        Route::post('/customers/{customer}/notes/{note}/void', [\App\Http\Controllers\Staff\ProfileController::class, 'voidNote'])->whereNumber(['customer', 'note'])->name('staff.profile.notes.void');
+        Route::post('/customers/{customer}/notifications', [\App\Http\Controllers\Staff\ProfileController::class, 'notifications'])->whereNumber('customer')->name('staff.profile.notifications');
+        Route::post('/customers/{customer}/lines/{line}/live', [\App\Http\Controllers\Staff\ProfileController::class, 'live'])->whereNumber(['customer', 'line'])->middleware('throttle:20,1')->name('staff.profile.live');
+        Route::post('/customers/{customer}/lines/{line}/send-qr', [\App\Http\Controllers\Staff\ProfileController::class, 'sendQr'])->whereNumber(['customer', 'line'])->middleware('throttle:5,1')->name('staff.profile.send-qr');
     });
     Route::middleware('staff.role:admin')->group(function () {
+        Route::post('/customers/{customer}/identity', [\App\Http\Controllers\Staff\ProfileController::class, 'identity'])->whereNumber('customer')->name('staff.profile.identity');
+        Route::post('/customers/{customer}/lines/{line}/details', [\App\Http\Controllers\Staff\ProfileController::class, 'lineDetails'])->whereNumber(['customer', 'line'])->name('staff.profile.line');
         Route::get('/customers/new', [CustomerController::class, 'create'])->name('staff.customers.new');
         // Activation orders (owner, Dec 8 2026: the dealer portal's flow, docs/portal-activation-spec.md).
         Route::get('/activation', [\App\Http\Controllers\Staff\OrderController::class, 'create'])->name('staff.orders.new');
@@ -104,8 +114,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/details', [\App\Http\Controllers\Staff\AccountController::class, 'details'])->whereNumber('customer')->name('staff.accounts.details');
         Route::post('/customers/{customer}/contacts', [\App\Http\Controllers\Staff\AccountController::class, 'addContact'])->whereNumber('customer')->name('staff.accounts.contacts.add');
         Route::post('/customers/{customer}/contacts/{contact}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeContact'])->whereNumber(['customer', 'contact'])->name('staff.accounts.contacts.remove');
-        Route::post('/customers/{customer}/addresses/{kind}', [\App\Http\Controllers\Staff\AccountController::class, 'saveAddress'])->whereNumber('customer')->whereIn('kind', ['billing', 'shipping'])->name('staff.accounts.addresses.save');
-        Route::post('/customers/{customer}/addresses/{kind}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeAddress'])->whereNumber('customer')->whereIn('kind', ['billing', 'shipping'])->name('staff.accounts.addresses.remove');
+        Route::post('/customers/{customer}/addresses/{kind}', [\App\Http\Controllers\Staff\AccountController::class, 'saveAddress'])->whereNumber('customer')->whereIn('kind', ['mailing', 'billing', 'shipping'])->name('staff.accounts.addresses.save');
+        Route::post('/customers/{customer}/addresses/{kind}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeAddress'])->whereNumber('customer')->whereIn('kind', ['mailing', 'billing', 'shipping'])->name('staff.accounts.addresses.remove');
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');
         Route::get('/lines/new', [LineController::class, 'create'])->name('staff.lines.new');
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');

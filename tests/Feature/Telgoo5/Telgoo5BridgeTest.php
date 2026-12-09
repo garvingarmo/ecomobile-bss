@@ -243,7 +243,8 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertSame('A1001', $line->t5_enrollment_id);
 
         $this->staff('admin');
-        $this->get(route('staff.customers.show', $line->customer))->assertOk()->assertSee('out of step with Telgoo5')->assertSee('Take Telgoo5');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Out of step with Telgoo5')->assertSee('Take Telgoo5');
         $this->post(route('staff.lines.telgoo5.take', $line))->assertRedirect();
         $line->refresh();
         $this->assertSame(['active', '8901260000000001001', '2026-12-20', null], [$line->status, $line->iccid, $line->paid_through->toDateString(), $line->t5_diff]);

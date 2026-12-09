@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** A billing or shipping address (the service address, also the 911 address, is the customer's own). */
 class AccountAddress extends Model
 {
-    public const KINDS = ['billing' => 'Billing address', 'shipping' => 'Shipping address'];
+    public const KINDS = ['mailing' => 'Mailing address', 'billing' => 'Billing address', 'shipping' => 'Shipping address'];
 
     protected $fillable = ['customer_id', 'kind', 'address1', 'address2', 'city', 'state', 'zip'];
 

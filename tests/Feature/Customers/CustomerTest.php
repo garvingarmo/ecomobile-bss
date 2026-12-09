@@ -54,6 +54,8 @@ class CustomerTest extends StaffTestCase
         $this->assertFalse(CustomerForm::weak($c->pin));
         $this->assertStringNotContainsString($c->pin, json_encode($c->toArray()));   // never in arrays / JSON
 
+        $this->get("/customers/{$c->id}")->assertOk()->assertSee($c->account_number)->assertSee('Verify the caller')->assertDontSee('1 Main St');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get("/customers/{$c->id}")->assertOk()->assertSee($c->account_number)->assertSee('1 Main St, Miami, FL 33101')->assertDontSee($c->pin);
         $this->get("/customers/{$c->id}/activate")->assertOk()->assertSee('value="33101"', false);
         $this->get('/customers?q=oneil')->assertOk();

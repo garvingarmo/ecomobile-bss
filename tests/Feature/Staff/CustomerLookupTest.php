@@ -42,7 +42,9 @@ class CustomerLookupTest extends StaffTestCase
         $this->get(route('staff.lookup', ['q' => 'maria lop']))->assertRedirectContains('/lookup/'.$line->customer_id);
         $this->get(route('staff.lookup', ['q' => 'Main St']))->assertRedirectContains('/lookup/'.$line->customer_id);
 
-        $this->get($to)->assertOk()->assertSee('Maria Lopez')->assertSee('(305) 555-0190')->assertSee('Line page: top-up')->assertSee('Wallet');
+        $this->get($to)->assertRedirect(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
+        $this->post(route('staff.profile.verify', $line->customer_id), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Maria Lopez')->assertSee('(305) 555-0190')->assertSee('Line page')->assertSee('Live status');
         $this->get(route('staff.lookup', ['q' => 'nobody here']))->assertOk()->assertSee('Nothing found');
     }
 

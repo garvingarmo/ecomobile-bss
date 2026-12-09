@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A line's NetworkIP PIN (international calling). The PIN is encrypted. */
 class IldAccount extends Model
 {
-    protected $fillable = ['line_id', 'pin', 'registered_msisdn', 'status', 'last_error', 'attempts', 'next_try_at'];
+    protected $fillable = ['line_id', 'pin', 'netip_account_id', 'registered_msisdn', 'status', 'last_error', 'attempts', 'next_try_at'];
 
     protected $hidden = ['pin'];
 

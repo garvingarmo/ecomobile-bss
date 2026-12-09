@@ -1,0 +1,146 @@
+{{-- Customer profile > Lines: pick a line, then everything about it, its features, and the carrier's live status --}}
+@if ($lines->isEmpty())
+    <x-section><p class="empty" style="margin:0">No lines yet.@if ($admin) <a href="{{ route('staff.customers.activate', $c) }}">Activate a line</a>.@endif</p></x-section>
+@else
+    @php
+        $l = $line;
+        $grace = $l->plan->lifecycle()['grace_days']['value'] ?? 0;
+        $graceEnds = $l->paid_through ? $l->paid_through->copy()->addDays($grace) : null;
+        try {
+            $price = app(\App\Billing\RenewalPrice::class)->forLine($l);
+        } catch (\Throwable) {
+            $price = null;
+        }
+        $accountType = ['single' => 'Single', 'family' => 'Family', 'multi_line' => 'Multi-line'][$l->plan->account_type ?? 'single'] ?? 'Single';
+        $port = $l->portIn;
+        $ild = $l->ildAccount;
+        $live = session('live');
+        $esim = $l->is_esim || \App\Inventory\EsimQr::isEsim($l);
+    @endphp
+
+    @if ($lines->count() > 1)
+        <div class="pf-lines" role="list">
+            @foreach ($lines as $o)
+                <a role="listitem" href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}" @class(['pf-linepick', 'on' => $o->id === $l->id])>
+                    <b>{{ $o->msisdn ? $o->number() : 'No number yet' }}</b>{{ Fmt::label($o->status) }} · {{ $o->plan->name }}
+                </a>
+            @endforeach
+        </div>
+    @endif
+
+    <div class="pf-grid">
+        <x-section class="full">
+            <div class="ln-head">
+                <span class="ln-num">{{ $l->msisdn ? $l->number() : 'No number yet' }}</span>
+                <x-status :value="$l->status" />
+                <span class="pf-chip light">{{ $l->carrier->name }}</span>
+                @if ($esim)<span class="pf-chip light">eSIM</span>@endif
+                @if ($l->byTelgoo5())<span class="pf-chip grey">Run by Telgoo5</span>@endif
+                @if ($l->label)<span class="pf-chip grey">{{ $l->label }}</span>@endif
+            </div>
+            @if ($l->attention)<div class="msg warn" style="margin:12px 0 0">{{ $l->attention }}</div>@endif
+
+            <div class="ln-actions">
+                <form method="post" action="{{ route('staff.profile.live', [$c, $l]) }}">@csrf<button class="btn" type="submit">Live status</button></form>
+                <a class="btn ghost" href="{{ route('staff.lines.show', $l) }}">Line page</a>
+                @if ($esim)
+                    <form method="post" action="{{ route('staff.lines.esim', $l) }}" target="_blank">@csrf
+                        <input type="hidden" name="reason" value="shown on the customer profile, caller verified">
+                        <button class="btn ghost" type="submit">eSIM QR</button>
+                    </form>
+                    <form method="post" action="{{ route('staff.profile.send-qr', [$c, $l]) }}" data-confirm="Email the eSIM QR to {{ $c->email ?? 'the customer' }}?">@csrf<button class="btn ghost" type="submit">Send QR to customer</button></form>
+                @endif
+            </div>
+
+            @if ($live && ($live['line'] ?? null) === $l->id)
+                <div class="ln-live">
+                    <div class="block-label">At the carrier now ({{ $live['at'] }})</div>
+                    <x-facts cols="2" :items="$live['facts']" />
+                </div>
+            @endif
+
+            <div style="margin-top:16px">
+                <x-facts cols="2" :items="[
+                    'MDN' => $l->msisdn ? $l->number() : null,
+                    'SIM (ICCID)' => $l->iccid,
+                    'IMEI' => $l->imei,
+                    'Make / model' => $l->make_model,
+                    'eSIM' => $esim ? 'Yes' : 'No',
+                    'Carrier' => $l->carrier->name,
+                    'Ported MDN' => $port ? $port->msisdn.' · '.Fmt::label($port->status) : 'No (new number)',
+                    'Account type' => $accountType.($lines->count() > 1 ? ' · '.$lines->count().' lines on the account' : ''),
+                    'Current plan' => $l->plan->name,
+                    'Plan price' => $price ? Fmt::money($price['total']).($price['tax'] ? ' (incl. '.Fmt::money($price['tax']).' tax)' : '') : null,
+                    'Plan expires' => $l->paid_through ? Fmt::dateTime($l->paid_through) : null,
+                    'Plan grace' => $graceEnds ? 'Until '.Fmt::date($graceEnds).' ('.$grace.' days)' : null,
+                    'Billing code' => $l->billingCode?->code,
+                    'EcoMobile enrollment ID' => $l->enrollment_id,
+                    'Telgoo5 enrollment ID' => $l->t5_enrollment_id,
+                    'NetIP account ID' => $ild?->netip_account_id ?? ($ild ? 'Not known yet' : 'No ILD account'),
+                    'Activated' => $l->activated_at ? Fmt::dateTime($l->activated_at) : null,
+                ]" />
+            </div>
+
+            @if ($admin)
+                <details class="edit-block" style="margin-top:12px"><summary class="edit-summary">Edit line details</summary>
+                    <form method="post" action="{{ route('staff.profile.line', [$c, $l]) }}">@csrf
+                        <div class="form-grid">
+                            <div class="field"><label for="imei">IMEI</label><input type="text" id="imei" name="imei" value="{{ $l->imei }}" inputmode="numeric" maxlength="16">@error('imei')<div class="err">{{ $message }}</div>@enderror</div>
+                            <div class="field"><label for="mm">Make / model</label><input type="text" id="mm" name="make_model" value="{{ $l->make_model }}" maxlength="80" placeholder="e.g. Apple iPhone 15"></div>
+                            <div class="field"><label for="t5le">Telgoo5 enrollment ID</label><input type="text" id="t5le" name="t5_enrollment_id" value="{{ $l->t5_enrollment_id }}" maxlength="20"></div>
+                            @if ($ild)<div class="field"><label for="nip">NetIP account ID</label><input type="text" id="nip" name="netip_account_id" value="{{ $ild->netip_account_id }}" inputmode="numeric" maxlength="20">@error('netip_account_id')<div class="err">{{ $message }}</div>@enderror</div>@endif
+                            <div class="field wide checks"><label><input type="checkbox" name="is_esim" value="1" @checked($l->is_esim)> eSIM</label></div>
+                        </div>
+                        <div class="form-foot"><button class="btn" type="submit">Save</button></div>
+                    </form>
+                </details>
+            @endif
+        </x-section>
+
+        <x-section title="Features" lead="What is on the line now.">
+            <div class="feat-list">
+                <div class="feat"><span>Wi-Fi Calling</span><span class="muted">{{ $l->wifi_calling ? Fmt::label($l->wifi_calling) : 'Off' }}</span></div>
+                <div class="feat"><span>911 address</span><span class="muted">{{ $l->e911Text() ?? 'The physical address' }}</span></div>
+                <div class="feat"><span>International calling (NetworkIP)</span><span class="muted">{{ $ild ? Fmt::label($ild->status) : 'Not set up' }}</span></div>
+                <div class="feat"><span>Hotline</span><span class="muted">{{ $l->hotlined ? 'On' : 'Off' }}</span></div>
+            </div>
+            <p class="hint" style="margin-top:10px">Wi-Fi Calling, top-ups and suspend are on the <a href="{{ route('staff.lines.show', $l) }}">line page</a>. Feature changes, HLR query, voicemail reset and cancel network come in the next update.</p>
+        </x-section>
+
+        <x-section title="Recent line history">
+            @php
+                $ev = $l->events()->limit(8)->get();
+            @endphp
+            @if ($ev->isEmpty())<p class="empty" style="margin:0">Nothing yet.</p>@else
+                <ul class="tl">
+                    @foreach ($ev as $e)
+                        <li><div class="tl-top"><b>{{ \Illuminate\Support\Str::headline($e->event) }}</b><span>{{ Fmt::dateTime($e->created_at) }}</span></div><div class="tl-text">{{ $e->summary }}</div></li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('staff.customers.show', [$c, 'tab' => 'history']) }}">All history →</a>
+            @endif
+        </x-section>
+
+        @if ($l->byTelgoo5())
+            <x-section title="Compared with Telgoo5" class="full">
+                @if ($t5Down)<p class="err">Telgoo5 did not answer, so the line could not be compared: {{ $t5Down }}</p>@endif
+                <div class="inline-form" style="flex-wrap:wrap;gap:8px">
+                    <span>
+                        @if ($l->t5_diff)
+                            <span class="err" style="display:inline">Out of step with Telgoo5 ({{ \App\Http\Controllers\Staff\Telgoo5Controller::describe($l->t5_diff) }})</span>
+                        @elseif ($l->t5_checked_at)
+                            Matches Telgoo5 ({{ Fmt::dateTime($l->t5_checked_at) }})
+                        @else
+                            Not compared with Telgoo5 yet
+                        @endif
+                    </span>
+                    <form method="post" action="{{ route('staff.lines.telgoo5.check', $l) }}">@csrf<button class="btn ghost sm" type="submit">Check with Telgoo5</button></form>
+                    @if ($l->t5_diff && $admin)
+                        <form method="post" action="{{ route('staff.lines.telgoo5.take', $l) }}" data-confirm="Put Telgoo5's values on this BSS line? Telgoo5 is not changed.">@csrf<button class="btn sm" type="submit">Take Telgoo5's values</button></form>
+                    @endif
+                    @if ($l->msisdn)<a class="btn ghost sm" href="{{ route('staff.telgoo5.lookup', ['q' => $l->msisdn]) }}">Telgoo5 view</a>@endif
+                </div>
+            </x-section>
+        @endif
+    </div>
+@endif
