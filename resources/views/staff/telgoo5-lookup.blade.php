@@ -58,7 +58,7 @@
 
         <x-section title="At the carrier now" lead="Telgoo5 line_inquiry (the carrier's live status).">
             @if ($live)
-                <p>Status: <b>{{ $live['status'] ?: '–' }}</b> · Next renewal: {{ $live['renews'] ?? '–' }} · Data left: {{ $live['data_kb'] !== null ? number_format($live['data_kb'] / 1048576, 2).' GB' : '–' }}</p>
+                <p>Status: <b>{{ $live['status'] ?: '–' }}</b> · Next renewal: {{ $live['renews'] ?? '–' }} · Carrier package balance: {{ $live['data_kb'] !== null ? number_format($live['data_kb'] / 1048576, 2).' GB' : '–' }} <span class="sub">(the carrier's data package every line sits on, not the customer's plan data)</span></p>
             @else
                 <p class="empty">No answer from line_inquiry.</p>
             @endif
