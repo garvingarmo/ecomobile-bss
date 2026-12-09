@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex, nofollow">
+    <meta name="robots" content="{{ \App\Http\Middleware\SecurityHeaders::ROBOTS }}">
     <title>@yield('title') · EcoMobile BSS</title>
     <link rel="icon" href="{{ asset('img/brand/ecomobile-mark.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">

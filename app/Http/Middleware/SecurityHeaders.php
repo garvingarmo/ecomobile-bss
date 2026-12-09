@@ -26,6 +26,9 @@ class SecurityHeaders
         ."worker-src blob:; "
         ."frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
+    /** Search engines and AI crawlers: do not index, follow, keep, quote, or use for AI. */
+    public const ROBOTS = 'noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate, noai, noimageai';
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -34,6 +37,8 @@ class SecurityHeaders
         $h->set('X-Frame-Options', 'DENY');
         $h->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $h->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+        // never in search engines or AI (owner, Dec 9 2026): every answer, pages, API and files alike
+        $h->set('X-Robots-Tag', self::ROBOTS);
         if ($request->isSecure()) {
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }

@@ -21,4 +21,22 @@ class WebRootTest extends TestCase
             $this->assertStringContainsString('private', $cc, $uri);
         }
     }
+
+    public function test_nothing_may_be_indexed_by_search_engines_or_ai(): void
+    {
+        foreach (['/', '/login', '/up', '/api/v1/ping', '/nothing-here'] as $uri) {
+            $tag = (string) $this->get($uri)->headers->get('X-Robots-Tag');
+            foreach (['noindex', 'nofollow', 'noarchive', 'noai'] as $word) {
+                $this->assertStringContainsString($word, $tag, $uri);
+            }
+        }
+        $this->get('/login')->assertSee('<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate, noai, noimageai">', false);
+
+        $robots = file_get_contents(public_path('robots.txt'));
+        $this->assertMatchesRegularExpression('/User-agent: \*\nDisallow: \/\n/', $robots);
+        foreach (['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'PerplexityBot'] as $bot) {
+            $this->assertStringContainsString("User-agent: {$bot}\nDisallow: /", $robots);
+        }
+        $this->assertStringContainsString('X-Robots-Tag "noindex', file_get_contents(public_path('.htaccess')));
+    }
 }
