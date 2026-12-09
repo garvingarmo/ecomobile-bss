@@ -58,7 +58,7 @@
             ]
         },
         {
-            "_source": "Dealer portal plan 100109 ((30 Day) $10 - Unlimited Talk Text - Data Blocked), Telgoo5 plan code 109; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 100109 ((30 Day) $10 - Unlimited Talk Text - Data Blocked), Telgoo5 plan code 109; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ECO-NODATA",
@@ -79,7 +79,7 @@
                 "data_mb": 0,
                 "high_speed_mb": 0,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -108,7 +108,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 100104 ((30 Day) $15 - Unlimited Talk Text - 2GB), Telgoo5 plan code 104; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 100104 ((30 Day) $15 - Unlimited Talk Text - 2GB), Telgoo5 plan code 104; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ECO-2GB",
@@ -129,7 +129,7 @@
                 "data_mb": 2048,
                 "high_speed_mb": 2048,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -158,7 +158,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 100098 ((30 Day) $20 - Unlimited Talk Text - 5GB), Telgoo5 plan code 98; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 100098 ((30 Day) $20 - Unlimited Talk Text - 5GB), Telgoo5 plan code 98; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ECO-5GB",
@@ -179,7 +179,7 @@
                 "data_mb": 5120,
                 "high_speed_mb": 5120,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -208,7 +208,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 100108 ((30 Day) $30 - Unlimited Talk Text - 15GB), Telgoo5 plan code 108; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 100108 ((30 Day) $30 - Unlimited Talk Text - 15GB), Telgoo5 plan code 108; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ECO-15GB",
@@ -229,7 +229,7 @@
                 "data_mb": 15360,
                 "high_speed_mb": 15360,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -258,7 +258,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 100100 ((30 Day) $40 - Unlimited Talk Text - 20gb; Telgoo5: 60 of 62 states), Telgoo5 plan code 100; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 100100 ((30 Day) $40 - Unlimited Talk Text - 20gb; Telgoo5: 60 of 62 states), Telgoo5 plan code 100; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ECO-20GB",
@@ -279,7 +279,7 @@
                 "data_mb": 20480,
                 "high_speed_mb": 20480,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -308,7 +308,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 200127 (GSM+ TALK TEXT (5GB DATA)), Telgoo5 plan code 127; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 200127 (GSM+ TALK TEXT (5GB DATA)), Telgoo5 plan code 127; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ATT-5GB",
@@ -329,7 +329,7 @@
                 "data_mb": 5120,
                 "high_speed_mb": 5120,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -358,7 +358,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 200128 (GSM+ TALK TEXT (10GB DATA)), Telgoo5 plan code 128; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 200128 (GSM+ TALK TEXT (10GB DATA)), Telgoo5 plan code 128; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ATT-10GB",
@@ -379,7 +379,7 @@
                 "data_mb": 10240,
                 "high_speed_mb": 10240,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -408,7 +408,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 200131 (GSM+ TALK TEXT (50GB DATA)), Telgoo5 plan code 131; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 200131 (GSM+ TALK TEXT (50GB DATA)), Telgoo5 plan code 131; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ATT-50GB",
@@ -429,7 +429,7 @@
                 "data_mb": 51200,
                 "high_speed_mb": 51200,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",
@@ -458,7 +458,7 @@
             "mappings": []
         },
         {
-            "_source": "Dealer portal plan 200132 (GSM+ TALK TEXT (100GB DATA)), Telgoo5 plan code 132; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "_source": "Dealer portal plan 200132 (GSM+ TALK TEXT (100GB DATA)), Telgoo5 plan code 132; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot: none (owner, Dec 9 2026, until confirmed). Speed after the high-speed data: not known, left empty.",
             "status": "active",
             "details": {
                 "code": "ATT-100GB",
@@ -479,7 +479,7 @@
                 "data_mb": 102400,
                 "high_speed_mb": 102400,
                 "after_high_speed": null,
-                "hotspot_mb": null,
+                "hotspot_mb": 0,
                 "cycle_type": "days",
                 "cycle_days": 30,
                 "states_mode": "all",

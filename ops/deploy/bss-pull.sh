@@ -26,5 +26,6 @@ if [ -n "$needs" ]; then
 fi
 
 git merge --ff-only --quiet origin/main
+bash ops/deploy/lock-folders.sh || echo "warning: folders not re-locked"
 echo "BSS main: $before -> $after"
 git --no-pager log --oneline "$before..$after" | head -20
