@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature\Plans;
+
+use App\Channels\Signature;
+use App\Models\Channel;
+use App\Models\Plan;
+use App\Models\ServiceZip;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Staff\StaffTestCase;
+
+/** The BSS as the one place for plans (owner, Dec 9 2026): the apps' sync, Telgoo5-only plans, the Telgoo5 comparison. */
+class PlanSyncTest extends StaffTestCase
+{
+    private int $tick = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Channel::create(['code' => 'portal', 'name' => 'Dealer portal', 'key_id' => 'bss_test', 'secret' => 'test-secret-not-real', 'active' => true]);
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/portal-plans.json'), '--apply' => true]);
+    }
+
+    private function api(string $path, array $headers = []): TestResponse
+    {
+        $ts = (string) (time() + $this->tick++);
+        $server = $this->transformHeadersToServerVars($headers + ['X-Key-Id' => 'bss_test', 'X-Timestamp' => $ts,
+            'X-Signature' => Signature::make('test-secret-not-real', $ts, 'GET', $path, ''), 'Accept' => 'application/json']);
+
+        return $this->call('GET', $path, [], [], [], $server);
+    }
+
+    public function test_the_sync_gives_every_plan_and_answers_304_when_nothing_changed(): void
+    {
+        $r = $this->api('/api/v1/plans/sync')->assertOk();
+        $this->assertSame(10, count($r->json('plans')));
+        $five = collect($r->json('plans'))->firstWhere('code', 'ECO-5GB');
+        $this->assertSame(['100098', '98', 'active', ['tmo'], 2000, 0], [$five['portal_plan_id'], $five['legacy_plan_code'], $five['status'],
+            $five['networks'], $five['price_cents']['price'], $five['allowances']['hotspot_mb']]);
+        $this->assertStringNotContainsStringIgnoringCase('telgoo', $r->getContent());
+        $etag = $r->headers->get('ETag');
+
+        $this->api('/api/v1/plans/sync', ['If-None-Match' => $etag])->assertStatus(304);   // nothing changed: cheap
+        Plan::where('code', 'ECO-5GB')->update(['name' => '$20 Unlimited Talk & Text + 5GB Data']);
+        $this->api('/api/v1/plans/sync', ['If-None-Match' => $etag])->assertOk()->assertJsonPath('plans.3.name', '$20 Unlimited Talk & Text + 5GB Data');
+    }
+
+    public function test_plans_sold_through_telgoo5_are_offered_while_their_carrier_creates_lines_there(): void
+    {
+        $codes = collect($this->api('/api/v1/plans?channel=portal&network=tmo')->assertOk()->json('plans'))->pluck('code');
+        $this->assertTrue($codes->contains('ECO-5GB'));
+        \App\Models\Carrier::where('code', 'pwg')->update(['handled_by' => 'bss']);
+        $pwg = \App\Models\Carrier::where('code', 'pwg')->value('code');
+        $codes = collect($this->api('/api/v1/plans?channel=portal&network=tmo&carrier='.$pwg)->assertOk()->json('plans'))->pluck('code');
+        $this->assertSame(['ECO-1GB'], $codes->all());   // a SIM of a carrier the BSS runs directly: only plans with that carrier's plan
+    }
+
+    public function test_staff_see_bss_plans_against_telgoo5s_plan_list(): void
+    {
+        config(['services.telgoo5' => array_merge(config('services.telgoo5'), ['enabled' => true, 'base_url' => 'https://t5.test:8080', 'vendor_id' => 'V',
+            'username' => 'u', 'password' => 'not-a-real-password', 'pin' => '0', 'agent_id' => 'a'])]);
+        ServiceZip::create(['zip' => '33101', 'state' => 'FL', 'active' => true]);
+        Http::fake(fn ($r) => str_ends_with($r->url(), '/authenticate') ? Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T'])
+            : Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T2', 'data' => [
+                ['plan_id' => '1', 'plan_code' => '103', 'plan_state' => 'FL', 'plan_name' => 'GSM: 30 Day - Unlimited Talk Text - 1GB Data', 'total_plan_price' => '10.00'],
+                ['plan_id' => '2', 'plan_code' => '98', 'plan_state' => 'FL', 'plan_name' => 'GSM: 30 Day - Unlimited Talk Text - 5GB Data', 'total_plan_price' => '25.00'],
+                ['plan_id' => '3', 'plan_code' => '104', 'plan_state' => 'FL', 'plan_name' => 'GSM: 30 Day - Unlimited Talk Text - 3GB Data', 'total_plan_price' => '15.00'],
+            ]]));
+        $this->staff('admin');
+        $this->get(route('staff.plans.telgoo5', ['state' => 'FL']))->assertOk()
+            ->assertSee('matches')->assertSee('price differs')->assertSee('data in the names differs')->assertSee('Telgoo5 does not offer code 109 in FL');
+    }
+}

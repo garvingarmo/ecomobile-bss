@@ -15,6 +15,7 @@ Route::prefix('v1')->middleware([VerifyChannelSignature::class, 'throttle:api'])
     Route::get('ping', PingController::class);
     Route::get('sims/{iccid}', [SimController::class, 'show'])->where('iccid', '[0-9 -]{18,30}');
     Route::get('plans', [PlanController::class, 'index']);
+    Route::get('plans/sync', [PlanController::class, 'sync']);
     Route::get('plans/{plan:code}', [PlanController::class, 'show']);
 
     // Dealer portal (docs/api-v1.md, Dec 8 2026): checks, orders, lines.

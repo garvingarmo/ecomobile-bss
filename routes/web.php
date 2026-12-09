@@ -127,7 +127,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::get('/queue', [QueueController::class, 'index'])->name('staff.queue');
         Route::get('/plans', [PlanController::class, 'index'])->name('staff.plans');
         Route::get('/plans/compare', [PlanController::class, 'compare'])->name('staff.plans.compare');
-        Route::get('/plans/{plan:code}', [PlanController::class, 'show'])->where('plan', '(?!new$|compare$)[A-Za-z0-9-]+')->name('staff.plans.show');
+        Route::get('/plans/telgoo5', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'plans'])->middleware('throttle:20,1')->name('staff.plans.telgoo5');
+        Route::get('/plans/{plan:code}', [PlanController::class, 'show'])->where('plan', '(?!new$|compare$|telgoo5$)[A-Za-z0-9-]+')->name('staff.plans.show');
         Route::get('/tax-rules', [TaxRuleController::class, 'index'])->name('staff.tax-rules');
         Route::get('/service-area', [ServiceAreaController::class, 'index'])->name('staff.service-area');
         Route::get('/queue/{carrierRequest:uuid}', [QueueController::class, 'show'])->name('staff.queue.show');

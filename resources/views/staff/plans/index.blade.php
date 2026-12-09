@@ -3,7 +3,7 @@
 @section('content')
     <x-head title="Plans" lead="The plans EcoMobile sells. The dealer portal and the customer sites read them from here.">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
-        <x-slot:actions>@if (auth()->user()->hasRole('admin'))<a class="btn" href="{{ route('staff.plans.new') }}">New plan</a>@endif</x-slot:actions>
+        <x-slot:actions><a class="btn ghost" href="{{ route('staff.plans.telgoo5') }}">Compare with Telgoo5</a>@if (auth()->user()->hasRole('admin'))<a class="btn" href="{{ route('staff.plans.new') }}">New plan</a>@endif</x-slot:actions>
     </x-head>
     @error('codes')<div class="msg warn">{{ $message }}</div>@enderror
 

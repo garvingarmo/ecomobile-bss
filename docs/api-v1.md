@@ -118,6 +118,15 @@ numbers not loaded into the BSS yet) by asking that system: the same endpoints, 
   created (same 422 "refused" with fields). Lines finish by themselves (status waiting → active); the number arrives when
   the line starts.
 
+## Plans (one place: the BSS; docs/plans-central.md)
+
+- `GET /plans/sync` → `{version, generated_at, plans: [...]}` with an `ETag` header: every plan (active, hidden, retired)
+  with every shared detail (`code`, `portal_plan_id`, `legacy_plan_code`, `name`, `description`, `summary`, `allowances`,
+  `cycle`, `price_cents`, `price_cents_by_state`, `tax`, `line_discounts_cents`, `networks`, `states`, `channels`, `sim`,
+  `status`, `changed_at`, ...). Keep your own copy; ask every few minutes with `If-None-Match: <ETag>` (304 = no change).
+  Your **Resync from BSS** button asks without it and replaces the copy.
+- `GET /plans?channel=&state=&zip=&network=&sim=&carrier=` → what can be sold there now; `GET /plans/{code}` → one plan.
+
 ## Not yet
 
 Webhooks to the portal (poll `GET /orders?status=unfinished` meanwhile), line changes (SIM, number, address, Wi-Fi

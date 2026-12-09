@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Models\Line;
 use App\Telgoo5\Bridge;
+use App\Telgoo5\Client;
 use App\Telgoo5\Unavailable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -122,6 +123,54 @@ class Telgoo5Controller
         \Illuminate\Support\Facades\Log::warning('Telgoo5 top-up by staff', ['number' => '…'.substr($data['number'], -4), 'cents' => $cents, 'ok' => $r['ok'], 'by' => $request->user()->email, 'reason' => $data['reason']]);
 
         return $r['ok'] ? $back->with('ok', $r['message']) : $back->withErrors(['line' => $r['message']]);
+    }
+
+    /**
+     * Plans: the BSS (the one place for plans) against Telgoo5's plan_list for a state (read-only; Telgoo5 changes only when
+     * the owner instructs Telgoo5). Flags a plan with no Telgoo5 code, a code Telgoo5 does not offer in the state, a price
+     * or name that differs.
+     */
+    public function plans(Request $request, Client $t5): \Illuminate\View\View
+    {
+        $state = strtoupper(preg_replace('/[^A-Za-z]/', '', (string) $request->query('state', 'FL'))) ?: 'FL';
+        $zip = \App\Models\ServiceZip::where('state', $state)->where('active', true)->orderBy('zip')->value('zip');
+        $out = ['state' => $state, 'zip' => $zip, 'error' => null, 'rows' => []];
+        if (! $t5->enabled()) {
+            return view('staff.plans.telgoo5', ['error' => 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).'] + $out);
+        }
+        if ($zip === null) {
+            return view('staff.plans.telgoo5', ['error' => 'No active service ZIP in '.$state.' to ask Telgoo5 with.'] + $out);
+        }
+        $r = $t5->call('/plan', ['action' => 'plan_list', 'zip_code' => $zip, 'enrollment_type' => 'NON_LIFELINE', 'is_family_plan' => 'N', 'plan_id' => '',
+            'external_transaction_id' => Bridge::txId('PC')], 40);
+        if (! $r->ok()) {
+            return view('staff.plans.telgoo5', ['error' => 'Telgoo5 did not return its plans: '.$r->message()] + $out);
+        }
+        $t = collect((array) ($r->get('data') ?? []))->map(fn ($p) => (array) $p)->groupBy(fn ($p) => trim((string) ($p['plan_code'] ?? '')));
+        $pricing = app(\App\Plans\PlanPricing::class);
+        foreach (\App\Models\Plan::whereIn('status', ['active', 'hidden'])->orderBy('display_order')->orderBy('code')->get() as $plan) {
+            $code = trim((string) $plan->t5_plan_code);
+            $theirs = $code !== '' ? $t->get($code, collect())->first(fn ($p) => in_array(strtoupper((string) ($p['plan_state'] ?? '')), ['', $state], true)) : null;
+            $bssPrice = $pricing->current($plan, $state)['price'] ?? null;
+            $t5Price = is_numeric($theirs['total_plan_price'] ?? null) ? (int) round((float) $theirs['total_plan_price'] * 100) : null;
+            $flags = array_values(array_filter([
+                $code === '' ? 'no Telgoo5 code' : null,
+                $code !== '' && $theirs === null ? 'Telgoo5 does not offer code '.$code.' in '.$state : null,
+                $theirs && $bssPrice !== null && $t5Price !== null && $t5Price !== $bssPrice ? 'price differs' : null,
+                $theirs && ! self::sameAllowance((string) $plan->name, (string) ($theirs['plan_name'] ?? '')) ? 'data in the names differs' : null,
+            ]));
+            $out['rows'][] = ['plan' => $plan, 'code' => $code, 't5' => $theirs, 'bss_price' => $bssPrice, 't5_price' => $t5Price, 'flags' => $flags];
+        }
+
+        return view('staff.plans.telgoo5', $out);
+    }
+
+    /** "5GB" in both names (or neither names an amount): the check that found the 7 mismatches (portal, Dec 8 2026). */
+    public static function sameAllowance(string $a, string $b): bool
+    {
+        $gb = fn (string $s) => preg_match('/(\d+(?:\.\d+)?)\s*GB/i', $s, $m) ? (float) $m[1] : null;
+
+        return $gb($a) === $gb($b);
     }
 
     /** "status: active (BSS) / suspended (Telgoo5), …" */

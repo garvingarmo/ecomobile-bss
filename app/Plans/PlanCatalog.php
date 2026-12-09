@@ -61,7 +61,13 @@ class PlanCatalog
 
                 $mappings = $p->activeMappings();
                 if ($mappings->isEmpty()) {
-                    return false;
+                    // sold through Telgoo5 (it knows the carrier plan): offered when its network's carrier creates lines there
+                    if (trim((string) $p->t5_plan_code) === '') {
+                        return false;
+                    }
+                    $carrier = $carrierId !== null ? Carrier::find($carrierId) : null;
+
+                    return ($carrier === null || $carrier->handled_by === 'telgoo5') && $this->pricing->current($p, $state) !== null;
                 }
                 if ($carrierId !== null && ! $mappings->contains('carrier_id', $carrierId)) {
                     return false;   // physical SIM: only its carrier's plans
@@ -74,6 +80,41 @@ class PlanCatalog
             });
 
         return ['plans' => $plans->map(fn (Plan $p) => $this->present($p, $state))->values()->all()];
+    }
+
+    /**
+     * Every plan an app may need (active, hidden, retired: old lines keep their plan), with every shared detail, for the
+     * apps' own short-lived copy (owner, Dec 9 2026: one place for plans; each app has a Resync button). The version
+     * changes whenever anything in the answer changes.
+     *
+     * @return array{version: string, generated_at: string, plans: list<array>}
+     */
+    public function sync(): array
+    {
+        $plans = Plan::whereIn('status', ['active', 'hidden', 'retired'])->with('lineDiscounts')->orderBy('display_order')->orderBy('code')->get()
+            ->map(function (Plan $p) {
+                $states = \App\Models\PlanStatePrice::where('plan_id', $p->id)->where('effective_from', '<=', now())
+                    ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', now()))->distinct()->pluck('state');
+                $byState = [];
+                foreach ($states->sort()->values() as $st) {
+                    $byState[$st] = array_diff_key((array) $this->pricing->current($p, $st), ['source' => 1]);
+                }
+
+                return $this->present($p) + [
+                    'status' => $p->status,
+                    'networks' => array_values((array) $p->networks),
+                    'states' => $p->states === null ? 'all' : array_values($p->states),
+                    'channels' => array_values((array) $p->channels),
+                    'service_type' => $p->service_type,
+                    'legacy_plan_code' => $p->t5_plan_code,   // the current activation system's plan code (until it is retired)
+                    'price_cents_by_state' => $byState ?: null,
+                    'changed_at' => optional(\App\Models\PlanChange::where('plan_id', $p->id)->latest('id')->value('created_at'))->toIso8601String()
+                        ?? $p->updated_at?->toIso8601String(),
+                ];
+            })->values()->all();
+        $version = substr(hash('sha256', json_encode($plans)), 0, 16);
+
+        return ['version' => $version, 'generated_at' => now()->toIso8601String(), 'plans' => $plans];
     }
 
     public function present(Plan $p, ?string $state = null): array
