@@ -14,6 +14,8 @@
         $tabs = ['overview' => 'Overview', 'lines' => 'Lines', 'billing' => 'Billing', 'notes' => 'Notes', 'history' => 'History', 'access' => 'Access'];
         $counts = ['lines' => $lines->count(), 'notes' => isset($notes) ? $notes->whereNull('voided_at')->count() : null];
         $mailing = $c->addresses->firstWhere('kind', 'mailing');
+        // run by Telgoo5: the wallet is Telgoo5's (on the account's main line)
+        $t5Wallet = $c->managed_by === 'telgoo5' ? $lines->map(fn ($l) => $l->t5_data['wallet_cents'] ?? null)->filter(fn ($x) => $x !== null)->first() : null;
     @endphp
 
     {{-- Who the customer is: always shown (name, account, status), as Maven's summary card --}}
@@ -37,7 +39,7 @@
             @endif
         </div>
         <div class="pf-stats">
-            <div class="pf-stat"><div class="l">Wallet</div><div class="n">{{ $v ? Fmt::money((int) $c->wallet_cents) : '•••' }}</div></div>
+            <div class="pf-stat"><div class="l">{{ $c->managed_by === 'telgoo5' ? 'Wallet (Telgoo5)' : 'Wallet' }}</div><div class="n">{{ $v ? Fmt::money((int) ($c->managed_by === 'telgoo5' ? ($t5Wallet ?? 0) : $c->wallet_cents)) : '•••' }}</div></div>
             <div class="pf-stat"><div class="l">Lines</div><div class="n">{{ $liveLines->count() }} <small>of {{ $lines->count() }} in service</small></div></div>
             <div class="pf-stat"><div class="l">Next plan expiry</div><div class="n">{{ $nextExpiry ? Fmt::date($nextExpiry) : '–' }}</div></div>
             <div class="pf-stat"><div class="l">Autopay</div><div class="n">{{ $c->autopay ? 'On' : 'Off' }}</div></div>
@@ -89,7 +91,7 @@
                 <div class="table-scroll"><table>
                     <thead><tr><th>Number</th><th>Status</th><th>Plan</th><th>Plan expires</th></tr></thead>
                     <tbody>@foreach ($lines as $l)
-                        <tr><td><b>{{ $l->msisdn ? $l->number() : '–' }}</b></td><td><x-status :value="$l->status" /></td><td>{{ $l->plan->name }}</td><td>{{ $l->paid_through ? Fmt::date($l->paid_through) : '–' }}</td></tr>
+                        <tr><td><b>{{ $l->msisdn ? $l->number() : '–' }}</b></td><td><x-status :value="$l->status" /></td><td>{{ $l->byTelgoo5() && ! empty($l->t5_data['plan_name']) ? $l->t5_data['plan_name'] : $l->plan->name }}</td><td>{{ $l->paid_through ? Fmt::date($l->paid_through) : '–' }}</td></tr>
                     @endforeach</tbody>
                 </table></div>
             @endif

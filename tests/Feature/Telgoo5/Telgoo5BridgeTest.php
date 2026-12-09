@@ -269,8 +269,9 @@ class Telgoo5BridgeTest extends StaffTestCase
 
         $this->staff('admin');
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
-        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Out of step with Telgoo5')->assertSee('Take Telgoo5');
-        $this->post(route('staff.lines.telgoo5.take', $line))->assertRedirect();
+        // run by Telgoo5: opening the profile takes Telgoo5's values (Telgoo5 wins)
+        $this->travel(3)->minutes();   // checked by the API call just now: refreshed again after 2 minutes
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertDontSee('Out of step with Telgoo5')->assertSee('EcoMobile 5GB');
         $line->refresh();
         $this->assertSame(['active', '8901260000000001001', '2026-12-20', null], [$line->status, $line->iccid, $line->paid_through->toDateString(), $line->t5_diff]);
         $this->assertSame('synced', $line->events()->first()->event);

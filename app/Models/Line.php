@@ -19,7 +19,7 @@ class Line extends Model
     protected function casts(): array
     {
         return ['hotlined' => 'boolean', 'is_esim' => 'boolean', 'e911' => 'array', 'paid_through' => 'datetime', 'activated_at' => 'datetime', 'suspended_at' => 'datetime',
-            't5_checked_at' => 'datetime', 't5_diff' => 'array'];
+            't5_checked_at' => 'datetime', 't5_diff' => 'array', 't5_data' => 'array'];
     }
 
     /** Still run by Telgoo5 (docs/telgoo5-bridge.md): the BSS only reads it and passes actions through. */

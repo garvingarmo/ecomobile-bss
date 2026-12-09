@@ -107,7 +107,7 @@ class Telgoo5Controller
     {
         $data = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'amount' => ['required', 'numeric', 'min:1', 'max:200'],
             'ref' => ['required', 'string', 'max:64'], 'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
-        $back = redirect()->route('staff.telgoo5.lookup', ['q' => $data['number']]);
+        $back = $this->backTo($data['number']);
         if ($request->session()->get('t5_topup_ref') !== $data['ref']) {
             return $back->withErrors(['line' => 'This form was already used (or is old). Look the number up again before another top-up.']);
         }
@@ -151,7 +151,16 @@ class Telgoo5Controller
         \Illuminate\Support\Facades\Log::info('Telgoo5 line change by staff', ['change' => $d['change'], 'number' => '…'.substr($d['number'], -4), 'ok' => $r['ok'], 'by' => $request->user()->email]);
         $q = $d['change'] === 'number' && ! empty($r['new']) ? $r['new'] : $d['number'];
 
-        return $r['ok'] ? redirect()->route('staff.telgoo5.lookup', ['q' => $q])->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
+        return $r['ok'] ? $this->backTo($q)->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
+    }
+
+    /** After an action: the customer's profile on that line (every Telgoo5 customer has its BSS copy), else the Telgoo5 view. */
+    private function backTo(string $number): RedirectResponse
+    {
+        $line = \App\Models\Line::where('msisdn', $number)->latest('id')->first();
+
+        return $line ? redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id])
+            : redirect()->route('staff.telgoo5.lookup', ['q' => $number]);
     }
 
     private static function day(mixed $v): ?string
@@ -166,7 +175,7 @@ class Telgoo5Controller
     {
         $data = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'addon' => ['required', 'string', 'max:40'], 'free' => ['required', 'in:0,1'],
             'ref' => ['required', 'string', 'max:64'], 'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
-        $back = redirect()->route('staff.telgoo5.lookup', ['q' => $data['number']]);
+        $back = $this->backTo($data['number']);
         if ($request->session()->get('t5_topup_ref') !== $data['ref']) {
             return $back->withErrors(['line' => 'This form was already used (or is old). Look the number up again.']);
         }

@@ -1,0 +1,191 @@
+<?php
+
+namespace App\Telgoo5;
+
+use App\Models\Carrier;
+use App\Models\Customer;
+use App\Models\Line;
+use App\Models\LineEvent;
+use App\Models\Plan;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * One profile for every customer (owner, Dec 9 2026): a customer still run by Telgoo5 has a BSS copy of its account and
+ * lines, flagged managed_by = telgoo5. The profile, search and history work the same; actions on a flagged line go to
+ * Telgoo5 instead of the BSS. Telgoo5 wins: the copy is refreshed from customer_info when the profile opens.
+ *
+ * Only copies flagged as run by Telgoo5 are overwritten. A line the BSS runs that also exists in Telgoo5 is compared
+ * only (Bridge::compare), never changed from here.
+ */
+final class Mirror
+{
+    public const BY = 'telgoo5 sync';
+
+    /** @param  array<string, mixed>  $d  one customer_info row */
+    public function sync(array $d, string $by = self::BY): Line
+    {
+        return DB::transaction(function () use ($d, $by) {
+            $e = strtoupper(trim((string) ($d['enrollment_id'] ?? '')));
+            $mdn = Bridge::ten((string) ($d['mdn'] ?? ''));
+            $line = ($e !== '' ? Line::where('t5_enrollment_id', $e)->first() : null) ?? ($mdn !== '' ? Line::where('msisdn', $mdn)->first() : null);
+            if ($line && $line->managed_by !== 'telgoo5' && $line->customer?->managed_by !== 'telgoo5') {
+                app(Bridge::class)->compare($line, $d);   // the BSS runs it: compared only
+
+                return $line;
+            }
+            $customer = $this->customer($d, $line);
+            $line = $this->line($d, $customer, $line, $by);
+            $this->settle($customer);
+
+            return $line;
+        });
+    }
+
+    /** The account the line belongs to: its own, the family main line's, or by Telgoo5's customer ID; else a new one. */
+    private function customer(array $d, ?Line $line): Customer
+    {
+        $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
+        $parent = Bridge::ten((string) ($d['parent_info']['telephone_number'] ?? ''));
+        $c = $line?->customer
+            ?? ($parent !== '' && $parent !== Bridge::ten($u('mdn')) ? Line::where('msisdn', $parent)->first()?->customer : null)
+            ?? ($u('customer_id') !== '' ? Customer::where('t5_customer_id', $u('customer_id'))->first() : null)
+            ?? Customer::where('t5_enrollment_id', strtoupper($u('enrollment_id')))->first();
+        $isMember = $parent !== '' && $parent !== Bridge::ten($u('mdn'));
+        $zip = substr(preg_replace('/\D/', '', $u('service_zip') ?: $u('zip_code')), 0, 5);
+        $fields = array_filter([
+            'first_name' => ucwords(strtolower($u('first_name'))), 'last_name' => ucwords(strtolower($u('last_name'))),
+            'email' => strtolower($u('email_id') ?: $u('email')), 'phone' => Bridge::ten($u('alternate_mobile_no')),
+            'address1' => $u('service_address_one'), 'address2' => $u('service_address_two'), 'city' => ucwords(strtolower($u('service_city'))),
+            'state' => strtoupper(substr($u('service_state'), 0, 2)), 'zip' => strlen($zip) === 5 ? $zip : null,
+            'dob' => self::day($u('dob')), 't5_customer_id' => $u('customer_id'), 't5_account_number' => $u('account_no'),
+        ], fn ($v) => $v !== null && $v !== '');
+        // the family's main line names the account; a member's own row does not overwrite it
+        if (! $isMember || $c === null) {
+            $fields['t5_enrollment_id'] = strtoupper($u('enrollment_id')) ?: null;
+        }
+        $pin = preg_replace('/\D/', '', $u('pin') ?: $u('account_pin'));
+        if (strlen($pin) >= 4 && strlen($pin) <= 10) {
+            $fields['pin'] = $pin;   // the PIN the customer already knows (caller verification)
+        }
+        if ($c === null) {
+            $c = Customer::create($fields + ['first_name' => 'Customer', 'last_name' => '-', 'pin' => \App\Customers\CustomerForm::generatePin(),
+                'status' => 'active', 'created_by' => self::BY, 'managed_by' => 'telgoo5']);
+        } elseif ($c->managed_by === 'telgoo5' && ! ($isMember && $c->lines()->where('msisdn', '!=', Bridge::ten($u('mdn')))->exists())) {
+            $c->update($fields);   // Telgoo5 wins (not from a family member's row)
+        }
+        $this->mailing($c, $d);
+
+        return $c;
+    }
+
+    private function line(array $d, Customer $c, ?Line $line, string $by): Line
+    {
+        $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
+        $status = Bridge::status($d);
+        $paid = self::day($u('plan_expiry_date'));
+        $zip = substr(preg_replace('/\D/', '', $u('service_zip') ?: $u('zip_code')), 0, 5);
+        $esim = (array) (((array) ($d['e_sim_details'] ?? []))[strtoupper($u('enrollment_id'))] ?? []);
+        $money = fn ($v) => is_numeric($v) ? (int) round((float) $v * 100) : null;
+        $parent = Bridge::ten((string) ($d['parent_info']['telephone_number'] ?? ''));
+        $children = array_values(array_filter(array_map(fn ($x) => Bridge::ten((string) (((array) $x)['mdn'] ?? '')), (array) ($d['child_info'] ?? []))));
+        $values = array_filter([
+            'customer_id' => $c->id, 'carrier_id' => $this->carrier($u('carrier'))->id, 'plan_id' => $this->plan($u('plan_code'), $u('plan_name'))->id,
+            'msisdn' => Bridge::ten($u('mdn')) ?: null, 'iccid' => Bridge::iccid($d), 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
+            'zip' => strlen($zip) === 5 ? $zip : null, 'status' => $status === 'unknown' ? null : $status,
+            'paid_through' => $paid ? Carbon::parse($paid)->endOfDay() : null, 'activated_at' => self::day($u('approved_date')),
+            't5_enrollment_id' => strtoupper($u('enrollment_id')) ?: null,
+        ], fn ($v) => $v !== null && $v !== '');
+        $values['is_esim'] = $esim !== [] && (string) ($esim['is_esim'] ?? '1') !== '0';
+        $values['managed_by'] = 'telgoo5';
+        $values['t5_checked_at'] = now();
+        $values['t5_diff'] = null;
+        $values['t5_data'] = ['plan_name' => $u('plan_name') ?: null, 'plan_code' => $u('plan_code') ?: null, 'line_status' => $u('line_status') ?: null,
+            'account_status' => $u('status') ?: null, 'wallet_cents' => $money($d['wallet_balance'] ?? null), 'renewal_cents' => $money($d['bill_to_customer'] ?? null),
+            'family' => $parent !== '' && $parent !== Bridge::ten($u('mdn')) ? ['main' => $parent] : ($children ? ['members' => $children] : null),
+            'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null];
+        if ($line === null) {
+            $line = tap((new Line)->forceFill($values + ['iccid' => '', 'zip' => $c->zip ?: '00000', 'status' => 'activating', 'created_by' => $by]))->save();
+            LineEvent::create(['line_id' => $line->id, 'event' => 'synced', 'summary' => 'Copied from Telgoo5 (run by Telgoo5)', 'by' => $by]);
+
+            return $line;
+        }
+        $watch = ['status', 'paid_through', 'iccid', 'imei', 'msisdn', 'plan_id'];
+        $before = array_map(fn ($k) => $line->$k instanceof Carbon ? $line->$k->toDateString() : (string) $line->$k, array_combine($watch, $watch));
+        $line->forceFill($values)->save();
+        $after = array_map(fn ($k) => $line->$k instanceof Carbon ? $line->$k->toDateString() : (string) $line->$k, array_combine($watch, $watch));
+        if ($changed = array_keys(array_diff_assoc($after, $before))) {
+            LineEvent::create(['line_id' => $line->id, 'event' => 'synced', 'summary' => 'Updated from Telgoo5: '.implode(', ', $changed),
+                'detail' => ['before' => array_intersect_key($before, array_flip($changed)), 'after' => array_intersect_key($after, array_flip($changed))], 'by' => $by]);
+        }
+
+        return $line;
+    }
+
+    /** Telgoo5's billing address is the mailing address when it differs from the service address. */
+    private function mailing(Customer $c, array $d): void
+    {
+        $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
+        $street = $u('billing_address_one') ?: $u('billing_address1');
+        $zip = substr(preg_replace('/\D/', '', $u('billing_zip_code') ?: $u('billing_zip')), 0, 5);
+        $state = strtoupper(substr($u('billing_state'), 0, 2));
+        if ($street === '' || strlen($zip) !== 5 || strlen($state) !== 2 || ($street === $c->address1 && $zip === $c->zip) || $c->managed_by !== 'telgoo5') {
+            return;
+        }
+        $c->addresses()->updateOrCreate(['kind' => 'mailing'], ['address1' => $street, 'address2' => $u('billing_address_two') ?: null,
+            'city' => ucwords(strtolower($u('billing_city'))) ?: '-', 'state' => $state, 'zip' => $zip]);
+    }
+
+    /** Account status from its lines: closed once every line is gone; the EM account number for every copied account. */
+    private function settle(Customer $c): void
+    {
+        $live = $c->lines()->whereNotIn('status', ['deactivated', 'failed'])->exists();
+        if ($c->managed_by === 'telgoo5') {
+            $c->update(['status' => $live ? 'active' : 'closed']);
+        }
+        if ($c->fresh()->account_number === null) {
+            $c->forceFill(['account_number' => 'EM'.(1_000_000 + $c->id)])->saveQuietly();
+        }
+    }
+
+    /** Telgoo5's carrier code → the BSS carrier (config services.telgoo5.carriers; T-Mobile codes start with TMB). */
+    private function carrier(string $t5): Carrier
+    {
+        $t5 = strtoupper($t5);
+        foreach ((array) config('services.telgoo5.carriers', []) as $code => $c) {
+            $theirs = strtoupper((string) ($c['code'] ?? ''));
+            if ($theirs !== '' && ($t5 === $theirs || str_starts_with($t5, $theirs))) {
+                if ($found = Carrier::where('code', $code)->first()) {
+                    return $found;
+                }
+            }
+        }
+
+        return Carrier::where('code', 'pwg')->first() ?? Carrier::firstOrFail();
+    }
+
+    /** The BSS plan with this Telgoo5 plan code; a plan Telgoo5 has that the BSS does not sell goes on the "Telgoo5 plan" placeholder. */
+    private function plan(string $code, string $name): Plan
+    {
+        if ($code !== '' && ($p = Plan::where('kind', 'plan')->where('t5_plan_code', $code)->orderByRaw("status = 'active' desc")->first())) {
+            return $p;
+        }
+
+        return Plan::firstOrCreate(['code' => 'T5-OTHER'], ['kind' => 'plan', 'internal_name' => 'Telgoo5 plan not in the BSS (placeholder for copied lines)',
+            'name' => 'Telgoo5 plan', 'plan_type' => 'other', 'networks' => [], 'channels' => [], 'status' => 'retired', 'service_type' => 'prepaid',
+            'account_type' => 'single']);
+    }
+
+    private static function day(?string $v): ?string
+    {
+        $v = trim((string) $v);
+        if ($v === '' || str_starts_with($v, '0000')) {
+            return null;
+        }
+        try {
+            return Carbon::parse($v)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+}

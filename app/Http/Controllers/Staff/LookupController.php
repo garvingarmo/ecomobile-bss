@@ -46,9 +46,23 @@ class LookupController
         if ($customers->isNotEmpty()) {
             return view('staff.customers.index', ['matches' => $customers->load('lines')] + $out);
         }
-        // not in the BSS: a Telgoo5 customer not loaded yet
+        // not in the BSS yet: a Telgoo5 customer (one profile for everyone, owner Dec 9 2026). Its BSS copy is made now,
+        // flagged as run by Telgoo5, and the same profile opens; its actions go to Telgoo5.
         if ($bridge->on() && in_array($kind, ['phone number', 'SIM', 'enrollment'], true)) {
-            return redirect()->route('staff.telgoo5.lookup', ['q' => $q]);
+            try {
+                $d = $bridge->info(match ($kind) {
+                    'SIM' => ['sim' => rtrim($upper, 'F')],
+                    'enrollment' => ['enrollment_id' => $upper],
+                    default => ['mdn' => Bridge::ten($upper)],
+                });
+            } catch (\App\Telgoo5\Unavailable $e) {
+                return view('staff.customers.index', ['matches' => collect(), 'error' => 'Telgoo5 did not answer: '.$e->getMessage()] + $out);
+            }
+            if ($d !== null) {
+                $line = app(\App\Telgoo5\Mirror::class)->sync($d, $request->user()->name.' <'.$request->user()->email.'> (lookup)');
+
+                return redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]);
+            }
         }
 
         return view('staff.customers.index', ['matches' => collect()] + $out);

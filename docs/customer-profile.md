@@ -26,3 +26,18 @@ Owner's list (Dec 9 2026), built in steps. Staff open it from Customers (one sea
    changes, HLR query, voicemail reset, cancel network, port in an existing number, multiline upgrade / remove.
 3. Billing: invoices, saved cards, autopay, Redeem PIN. My Account login (BSS as master).
 4. Loyalty, discounts, affiliation codes, tickets, notifications sent.
+
+## One profile for every customer (Dec 9 2026)
+
+Customers still run by Telgoo5 have a BSS copy of their account and lines, flagged `managed_by = telgoo5`
+(`App\Telgoo5\Mirror`). Search, profile, notes, history and caller verification are the same for everyone; the
+**line actions** (top up, give a top-up, Wi-Fi Calling, MDN change, SIM / eSIM swap) go to Telgoo5 for a flagged line
+and to the BSS for the others.
+
+- The copy is made when staff search a Telgoo5 customer (number, SIM or enrollment ID), and will be made for everyone
+  by the Telgoo5 customer file loader (current and past customers).
+- Telgoo5 wins: opening the profile refreshes flagged lines from customer_info (at most every 2 minutes, up to 5 lines).
+  What the BSS has no column for (Telgoo5 plan name and code, wallet, renewal price, line status, family) is kept in
+  `lines.t5_data`. A Telgoo5 plan code the BSS does not sell goes on the retired placeholder plan `T5-OTHER`.
+- A line the BSS runs that also exists in Telgoo5 is only compared, never overwritten.
+- Family: a member line joins the account of its main line. Past customers: lines deactivated, account closed.

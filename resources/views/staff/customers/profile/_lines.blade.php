@@ -16,13 +16,20 @@
         $ild = $l->ildAccount;
         $live = session('live');
         $esim = $l->is_esim || \App\Inventory\EsimQr::isEsim($l);
+        $t5Line = $l->byTelgoo5();
+        $t5d = (array) ($l->t5_data ?? []);
+        $planName = $t5Line && ! empty($t5d['plan_name']) ? $t5d['plan_name'] : $l->plan->name;
+        if ($t5Line) {
+            $price = isset($t5d['renewal_cents']) ? ['total' => (int) $t5d['renewal_cents'], 'tax' => 0] : null;
+            $accountType = ! empty($t5d['family']) ? 'Family' : 'Single';
+        }
     @endphp
 
     @if ($lines->count() > 1)
         <div class="pf-lines" role="list">
             @foreach ($lines as $o)
                 <a role="listitem" href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}" @class(['pf-linepick', 'on' => $o->id === $l->id])>
-                    <b>{{ $o->msisdn ? $o->number() : 'No number yet' }}</b>{{ Fmt::label($o->status) }} · {{ $o->plan->name }}
+                    <b>{{ $o->msisdn ? $o->number() : 'No number yet' }}</b>{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
                 </a>
             @endforeach
         </div>
@@ -35,7 +42,7 @@
                 <x-status :value="$l->status" />
                 <span class="pf-chip light">{{ $l->carrier->name }}</span>
                 @if ($esim)<span class="pf-chip light">eSIM</span>@endif
-                @if ($l->byTelgoo5())<span class="pf-chip grey">Run by Telgoo5</span>@endif
+                @if ($t5Line)<span class="pf-chip grey">Run by Telgoo5</span>@endif
                 @if ($l->label)<span class="pf-chip grey">{{ $l->label }}</span>@endif
             </div>
             @if ($l->attention)<div class="msg warn" style="margin:12px 0 0">{{ $l->attention }}</div>@endif
@@ -43,6 +50,7 @@
             <div class="ln-actions">
                 <form method="post" action="{{ route('staff.profile.live', [$c, $l]) }}">@csrf<button class="btn" type="submit">Live status</button></form>
                 <a class="btn ghost" href="{{ route('staff.lines.show', $l) }}">Line page</a>
+                @if ($t5Line && $l->msisdn)<a class="btn ghost" href="{{ route('staff.telgoo5.lookup', ['q' => $l->msisdn]) }}">Telgoo5 fields</a>@endif
                 @if ($esim)
                     <form method="post" action="{{ route('staff.lines.esim', $l) }}" target="_blank">@csrf
                         <input type="hidden" name="reason" value="shown on the customer profile, caller verified">
@@ -69,7 +77,8 @@
                     'Carrier' => $l->carrier->name,
                     'Ported MDN' => $port ? $port->msisdn.' · '.Fmt::label($port->status) : 'No (new number)',
                     'Account type' => $accountType.($lines->count() > 1 ? ' · '.$lines->count().' lines on the account' : ''),
-                    'Current plan' => $l->plan->name,
+                    'Run by' => $t5Line ? 'Telgoo5 (actions go to Telgoo5)' : 'The BSS',
+                    'Current plan' => $planName,
                     'Plan price' => $price ? Fmt::money($price['total']).($price['tax'] ? ' (incl. '.Fmt::money($price['tax']).' tax)' : '') : null,
                     'Plan expires' => $l->paid_through ? Fmt::dateTime($l->paid_through) : null,
                     'Plan grace' => $graceEnds ? 'Until '.Fmt::date($graceEnds).' ('.$grace.' days)' : null,
@@ -104,7 +113,7 @@
                 <div class="feat"><span>International calling (NetworkIP)</span><span class="muted">{{ $ild ? Fmt::label($ild->status) : 'Not set up' }}</span></div>
                 <div class="feat"><span>Hotline</span><span class="muted">{{ $l->hotlined ? 'On' : 'Off' }}</span></div>
             </div>
-            <p class="hint" style="margin-top:10px">Wi-Fi Calling, top-ups and suspend are on the <a href="{{ route('staff.lines.show', $l) }}">line page</a>. Feature changes, HLR query, voicemail reset and cancel network come in the next update.</p>
+            <p class="hint" style="margin-top:10px">Feature changes, HLR query, voicemail reset and cancel network come in the next update.</p>
         </x-section>
 
         <x-section title="Recent line history">
@@ -121,7 +130,11 @@
             @endif
         </x-section>
 
-        @if ($l->byTelgoo5())
+        @if ($admin)
+            @include('staff.customers.profile._actions')
+        @endif
+
+        @if ($l->t5_diff && ! $t5Line)
             <x-section title="Compared with Telgoo5" class="full">
                 @if ($t5Down)<p class="err">Telgoo5 did not answer, so the line could not be compared: {{ $t5Down }}</p>@endif
                 <div class="inline-form" style="flex-wrap:wrap;gap:8px">

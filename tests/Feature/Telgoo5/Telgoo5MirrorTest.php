@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Feature\Telgoo5;
+
+use App\Models\Carrier;
+use App\Models\Customer;
+use App\Models\Line;
+use App\Models\Plan;
+use App\Telgoo5\Mirror;
+use Tests\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+/** One profile for every customer: the BSS copy of a Telgoo5 customer (App\Telgoo5\Mirror). */
+class Telgoo5MirrorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+    }
+
+    private function row(array $over = []): array
+    {
+        return $over + ['enrollment_id' => 'a5001', 'customer_id' => '9001', 'account_no' => '102718', 'mdn' => '6195550101', 'status' => 'Active', 'carrier' => 'TMB',
+            'first_name' => 'ANA', 'last_name' => 'RUIZ', 'email_id' => 'ANA@EXAMPLE.TEST', 'dob' => '1990-02-03', 'pin' => '7391',
+            'service_address_one' => '5 Elm St', 'service_city' => 'SAN DIEGO', 'service_state' => 'CA', 'service_zip' => '92101',
+            'billing_address_one' => 'PO Box 7', 'billing_city' => 'SAN DIEGO', 'billing_state' => 'CA', 'billing_zip_code' => '92102',
+            'plan_code' => 'NOPE', 'plan_name' => 'Old Telgoo5 Plan', 'plan_expiry_date' => '2026-12-28', 'approved_date' => '2025-01-02',
+            'wallet_balance' => '4.25', 'bill_to_customer' => '30.00', 'sim' => '8901260000000005001', 'esn_number' => '356000000005001',
+            'child_info' => ['A5002' => ['mdn' => '6195550102']]];
+    }
+
+    public function test_a_family_is_copied_once_with_its_details_and_telgoo5_wins_on_refresh(): void
+    {
+        $m = app(Mirror::class);
+        $main = $m->sync($this->row());
+        $c = $main->customer;
+        $this->assertSame(['telgoo5', 'active', 'Ana', 'ana@example.test', '1990-02-03', '7391', '102718', 'A5001', 'EM'.(1_000_000 + $c->id)],
+            [$c->managed_by, $c->status, $c->first_name, $c->email, $c->dob->toDateString(), $c->pin, $c->t5_account_number, $c->t5_enrollment_id, $c->account_number]);
+        $this->assertSame('PO Box 7', $c->addresses()->where('kind', 'mailing')->value('address1'));
+        $this->assertSame(['telgoo5', 'active', 'T5-OTHER', '2026-12-28', 425, 3000, ['members' => ['6195550102']]],
+            [$main->managed_by, $main->status, $main->plan->code, $main->paid_through->toDateString(), $main->t5_data['wallet_cents'], $main->t5_data['renewal_cents'], $main->t5_data['family']]);
+
+        // the member joins the main line's account; its own row does not rename the account
+        $member = $m->sync(['enrollment_id' => 'A5002', 'customer_id' => '9002', 'mdn' => '6195550102', 'status' => 'Active', 'carrier' => 'TMB', 'first_name' => 'LUIS',
+            'last_name' => 'RUIZ', 'plan_code' => (string) Plan::where('kind', 'plan')->value('t5_plan_code'), 'parent_info' => ['telephone_number' => '6195550101']]);
+        $this->assertSame([$c->id, 'Ana', 'A5001'], [$member->customer_id, $c->fresh()->first_name, $c->fresh()->t5_enrollment_id]);
+        $this->assertSame(1, Customer::count());
+
+        // Telgoo5 wins: a refresh updates the copy and says what changed
+        $again = $m->sync($this->row(['status' => 'Suspend', 'plan_expiry_date' => '2027-01-28']));
+        $this->assertSame([$main->id, 'suspended', '2027-01-28'], [$again->id, $again->status, $again->paid_through->toDateString()]);
+        $this->assertStringContainsString('status', $again->events()->first()->summary);
+    }
+
+    public function test_a_past_customer_is_kept_closed_and_a_bss_line_is_only_compared(): void
+    {
+        $gone = app(Mirror::class)->sync($this->row(['enrollment_id' => 'A6001', 'customer_id' => '9100', 'mdn' => '6195550200', 'status' => 'Inactive',
+            'is_disconnected' => 'Y', 'disconnection_date' => '2026-03-01', 'disconnection_reason' => 'Non payment', 'child_info' => []]));
+        $this->assertSame(['deactivated', 'closed', '2026-03-01'], [$gone->status, $gone->customer->status, $gone->t5_data['disconnected']]);
+        $this->assertNotNull($gone->customer->account_number);
+
+        $c = Customer::create(['first_name' => 'Bss', 'last_name' => 'Owner', 'pin' => '1234', 'created_by' => 'test']);
+        $own = Line::create(['customer_id' => $c->id, 'carrier_id' => Carrier::where('code', 'pwg')->value('id'), 'plan_id' => Plan::first()->id, 'msisdn' => '6195550300',
+            'iccid' => '8901260000000003000', 'zip' => '92101', 'status' => 'active', 'created_by' => 'test']);
+        $r = app(Mirror::class)->sync($this->row(['enrollment_id' => 'A7001', 'customer_id' => '9200', 'mdn' => '6195550300', 'status' => 'Suspend', 'child_info' => []]));
+        $own->refresh();
+        $this->assertSame([$own->id, 'bss', 'active', 'Bss'], [$r->id, $own->managed_by, $own->status, $c->fresh()->first_name]);
+        $this->assertSame(['active', 'suspended'], $own->t5_diff['status']);
+    }
+}

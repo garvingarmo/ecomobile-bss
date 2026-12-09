@@ -18,6 +18,7 @@
         </form>
     </x-section>
 
+    @if (! empty($error))<div class="msg bad">{{ $error }}</div>@endif
     @if ($matches !== null)
         @if ($matches->isNotEmpty())
             <x-section :title="$matches->count().' customers match'" lead="Pick one." flush>
@@ -38,11 +39,11 @@
             </x-section>
         @else
             <x-section>
-                <p class="empty" style="margin:0">Nothing found for this {{ $kind }}{{ in_array($kind, ['IMEI', 'account', 'name, email or address'], true) ? ' in the BSS. Customers still in Telgoo5 are found by phone number, SIM or enrollment ID until they are loaded.' : '.' }}</p>
+                <p class="empty" style="margin:0">Nothing found for this {{ $kind }}{{ in_array($kind, ['IMEI', 'account', 'name, email or address'], true) ? ' in the BSS. Customers not loaded from Telgoo5 yet are found by phone number, SIM or enrollment ID.' : ', in the BSS or in Telgoo5.' }}</p>
             </x-section>
         @endif
     @else
-        <x-section title="All customers in the BSS" lead="Newest first. Customers still only in Telgoo5 are not listed here: search them by number, SIM or enrollment ID." flush>
+        <x-section title="All customers in the BSS" lead="Newest first, including customers run by Telgoo5 that have been loaded. Any other Telgoo5 customer: search by number, SIM or enrollment ID." flush>
             @if ($customers->isEmpty())
                 <p class="empty">No customers yet.</p>
             @else

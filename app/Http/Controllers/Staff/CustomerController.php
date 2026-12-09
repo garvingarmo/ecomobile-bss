@@ -99,16 +99,27 @@ class CustomerController
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'overview';
         $customer->load(['lines.plan', 'lines.carrierPlan', 'lines.carrier', 'lines.billingCode', 'lines.ildAccount', 'lines.portIn', 'contacts', 'addresses']);
         $verified = \App\Models\CallerVerification::current($customer, $request->user());
-        // Telgoo5-run lines are compared with Telgoo5 on opening (at most every 10 minutes, a few lines): differences are shown to take
+        // Lines run by Telgoo5 are refreshed from Telgoo5 on opening (Telgoo5 wins; at most every 2 minutes, up to 5 lines).
+        // A line the BSS runs that also exists in Telgoo5 is only compared (App\Telgoo5\Mirror).
         $t5Down = null;
-        if ($verified && $bridge->on()) {
-            foreach ($customer->lines->filter(fn ($l) => $l->byTelgoo5() && $l->msisdn && (! $l->t5_checked_at || $l->t5_checked_at->lt(now()->subMinutes(10))))->take(5) as $l) {
+        if ($bridge->on()) {
+            $stale = $customer->lines->filter(fn ($l) => $l->byTelgoo5() && ($l->t5_enrollment_id || $l->msisdn) && (! $l->t5_checked_at || $l->t5_checked_at->lt(now()->subMinutes(2))))->take(5);
+            foreach ($stale as $l) {
                 try {
-                    $bridge->lookup((string) $l->msisdn, $l);
+                    $d = $bridge->info($l->t5_enrollment_id ? ['enrollment_id' => $l->t5_enrollment_id] : ['mdn' => (string) $l->msisdn]);
+                    if ($d !== null) {
+                        app(\App\Telgoo5\Mirror::class)->sync($d);
+                    }
                 } catch (\App\Telgoo5\Unavailable $e) {
                     $t5Down = $e->getMessage();
                     break;
                 }
+            }
+            if ($stale->isNotEmpty()) {
+                $customer->refresh()->load(['lines.plan', 'lines.carrierPlan', 'lines.carrier', 'lines.billingCode', 'lines.ildAccount', 'lines.portIn', 'contacts', 'addresses']);
+            }
+            if ($customer->lines->contains(fn ($l) => $l->byTelgoo5())) {
+                $request->session()->put('t5_topup_ref', 'staff-'.\Illuminate\Support\Str::uuid());   // one form, one top-up
             }
         }
         $data = ['customer' => $customer, 't5Down' => $t5Down, 'tab' => $tab, 'verified' => $verified,

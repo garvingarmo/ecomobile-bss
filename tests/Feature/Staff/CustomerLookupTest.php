@@ -70,15 +70,24 @@ class CustomerLookupTest extends StaffTestCase
             };
         });
         $this->staff('admin');
-        $this->get(route('staff.customers', ['q' => '6196777775']))->assertRedirect(route('staff.telgoo5.lookup', ['q' => '6196777775']));
-        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('Jose Diaz')->assertSee('2.00 GB')->assertSee('MDN change');
+        // one profile for everyone: the Telgoo5 customer gets its BSS copy, flagged as run by Telgoo5, and the same profile opens
+        $this->get(route('staff.customers', ['q' => '6196777775']))->assertRedirect();
+        $line = \App\Models\Line::sole();
+        $this->assertSame(['telgoo5', 'telgoo5', 'A9001', '6196777775', 'Jose', '92101'], [$line->managed_by, $line->customer->managed_by, $line->t5_enrollment_id, $line->msisdn,
+            $line->customer->first_name, $line->customer->zip]);
+        $this->assertMatchesRegularExpression('/^EM\d+$/', $line->customer->account_number);
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Jose Diaz')
+            ->assertSee('Run by Telgoo5')->assertSee('sent to Telgoo5')->assertSee('MDN change')->assertSee('EcoMobile 5GB');
+        $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('Jose Diaz')->assertSee('2.00 GB');   // Telgoo5's own fields
 
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'wifi_on', 'reason' => 'customer asked'])->assertSessionHas('ok', 'Wi-Fi Calling is on.');
         $wfc = Http::recorded()->map(fn ($x) => $x[0]->data())->where('action', 'change_feature')->values();
         $this->assertSame(['Inactive', 'Active', '9 Bay Rd'], [$wfc[0]['feature_action'], $wfc[1]['feature_action'], $wfc[1]['address_one']]);
 
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'number', 'zip' => '92101', 'reason' => 'harassment'])
-            ->assertRedirect(route('staff.telgoo5.lookup', ['q' => '6195550000']));
+            ->assertRedirect(route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
+        $this->assertSame('6195550000', $line->fresh()->msisdn);
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'sim', 'new_sim' => '8901260000000009876', 'sim_reason' => 'lost', 'reason' => 'lost phone'])
             ->assertSessionHas('ok');
         $swap = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('action', 'sim_swap');
