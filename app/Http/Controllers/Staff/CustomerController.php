@@ -113,6 +113,10 @@ class CustomerController
                 } catch (\App\Telgoo5\Unavailable $e) {
                     $t5Down = $e->getMessage();
                     break;
+                } catch (\Throwable $e) {
+                    // what Telgoo5 sent did not fit the BSS copy: the profile still opens, with what the BSS has
+                    report($e);
+                    $t5Down = 'the refresh of '.$l->numberLabel().' failed ('.mb_substr($e->getMessage(), 0, 160).'); shown as last loaded';
                 }
             }
             if ($stale->isNotEmpty()) {

@@ -46,6 +46,7 @@
         </div>
     </section>
 
+    @if ($t5Down)<div class="msg warn">Telgoo5: {{ $t5Down }}</div>@endif
     @if ($errors->any() && ! $errors->hasAny(['pin', 'reason', 'id_type']))<div class="msg bad">{{ $errors->first() }}</div>@endif
 
     @if (! $v)

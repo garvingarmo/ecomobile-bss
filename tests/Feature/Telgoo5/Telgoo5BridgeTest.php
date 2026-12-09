@@ -278,6 +278,22 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertCount(0, $this->sent('add_wallet'));   // Telgoo5 itself is never changed by a sync
     }
 
+    /** A refresh Telgoo5's answer does not fit: the profile still opens, with a warning; the lookup explains instead of a 500. */
+    public function test_a_failed_refresh_does_not_break_the_profile_or_the_lookup(): void
+    {
+        $line = $this->bssLine();
+        $this->app->instance(\App\Telgoo5\Mirror::class, new class extends \App\Telgoo5\Mirror {
+            public function sync(array $d, string $by = self::BY, bool $groupByAccount = false): Line
+            {
+                throw new \RuntimeException('Data too long for column iccid');
+            }
+        });
+        $this->staff('admin');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', $line->customer))->assertOk()->assertSee('failed (Data too long for column iccid)');
+        $this->get(route('staff.customers', ['q' => '3055550104']))->assertOk()->assertSee('could not be made in the BSS');
+    }
+
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void
     {
         $line = $this->bssLine(['paid_through' => now()->subDay()]);

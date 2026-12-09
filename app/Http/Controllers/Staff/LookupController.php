@@ -60,7 +60,14 @@ class LookupController
                 return view('staff.customers.index', ['matches' => collect(), 'error' => 'Telgoo5 did not answer: '.$e->getMessage()] + $out);
             }
             if ($d !== null) {
-                $line = app(\App\Telgoo5\Mirror::class)->sync($d, $request->user()->name.' <'.$request->user()->email.'> (lookup)');
+                try {
+                    $line = app(\App\Telgoo5\Mirror::class)->sync($d, $request->user()->name.' <'.$request->user()->email.'> (lookup)');
+                } catch (\Throwable $e) {
+                    report($e);
+
+                    return view('staff.customers.index', ['matches' => collect(), 'error' => 'Found in Telgoo5, but its copy could not be made in the BSS ('
+                        .mb_substr($e->getMessage(), 0, 200).'). Telgoo5\'s own view: '.route('staff.telgoo5.lookup', ['q' => $q])] + $out);
+                }
 
                 return redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]);
             }

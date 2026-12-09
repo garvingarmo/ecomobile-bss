@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * Only copies flagged as run by Telgoo5 are overwritten. A line the BSS runs that also exists in Telgoo5 is compared
  * only (Bridge::compare), never changed from here.
  */
-final class Mirror
+class Mirror
 {
     public const BY = 'telgoo5 sync';
 
