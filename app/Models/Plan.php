@@ -19,7 +19,7 @@ class Plan extends Model
     protected $fillable = ['code', 'portal_plan_id', 't5_plan_code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'status', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
-        'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'esim_allowed', 'physical_allowed',
+        'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'allow_new', 'allow_port_in', 'esim_allowed', 'physical_allowed',
         'byod_only', 'seller_roles', 'auto_renew_allowed', 'autopay_allowed', 'grace_days', 'number_retention_days', 'reactivation_fee_cents', 'grace_status',
         'after_grace_status', 'fallback_plan_id', 'notifications', 'max_cycles_per_customer', 'advance_months_max',
         'advance_discount_pct', 'autopay_discount_card_cents', 'autopay_discount_bank_cents', 'tax_mode',
@@ -30,7 +30,7 @@ class Plan extends Model
         return [
             'networks' => 'array', 'states' => 'array', 'channels' => 'array', 'seller_roles' => 'array',
             'unlimited_talk' => 'boolean', 'unlimited_text' => 'boolean', 'unlimited_data' => 'boolean',
-            'international' => 'boolean', 'roaming' => 'boolean', 'in_activation_wizard' => 'boolean',
+            'international' => 'boolean', 'roaming' => 'boolean', 'in_activation_wizard' => 'boolean', 'allow_new' => 'boolean', 'allow_port_in' => 'boolean',
             'esim_allowed' => 'boolean', 'physical_allowed' => 'boolean', 'byod_only' => 'boolean',
             'auto_renew_allowed' => 'boolean', 'autopay_allowed' => 'boolean', 'notifications' => 'boolean',
             'regulatory_fee' => 'boolean',

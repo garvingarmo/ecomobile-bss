@@ -84,6 +84,16 @@ final class OrderService
 
                 continue;
             }
+            if ($in['type'] === 'port' && ! $plan->allow_port_in) {
+                $errors["lines.{$i}.plan"] = 'This plan is not sold for port-ins.';
+
+                continue;
+            }
+            if ($in['type'] !== 'port' && ! $plan->allow_new) {
+                $errors["lines.{$i}.plan"] = 'This plan is not sold for new numbers.';
+
+                continue;
+            }
             $port = null;
             if ($in['type'] === 'port') {
                 try {

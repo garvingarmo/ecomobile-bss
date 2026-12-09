@@ -75,4 +75,21 @@ class PlanSyncTest extends StaffTestCase
         $this->get(route('staff.plans.telgoo5', ['state' => 'FL']))->assertOk()
             ->assertSee('matches')->assertSee('price differs')->assertSee('data in the names differs')->assertSee('Telgoo5 does not offer code 109 in FL');
     }
+
+    public function test_short_name_and_sale_switches_are_in_the_sync_and_the_switch_stops_a_port_order(): void
+    {
+        $plans = collect($this->api('/api/v1/plans/sync')->assertOk()->json('plans'))->keyBy('code');
+        $this->assertSame(['1GB', 'No data', '20GB'], [$plans['ECO-1GB']['short_name'], $plans['ECO-NODATA']['short_name'], $plans['ECO-20GB']['short_name']]);
+        $this->assertSame(['new' => true, 'port_in' => true], $plans['ECO-5GB']['sale']);
+
+        Plan::where('code', 'ECO-1GB')->update(['allow_port_in' => false]);
+        $this->assertSame(['new' => true, 'port_in' => false], collect($this->api('/api/v1/plans/sync')->json('plans'))->firstWhere('code', 'ECO-1GB')['sale']);
+        try {
+            app(\App\Orders\OrderService::class)->readLines(new \Illuminate\Http\Request(['lines' => [['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'),
+                'iccid' => '8901260000000001236', 'type' => 'port', 'port' => ['number' => '3055557777', 'account' => '1', 'pin' => '1']]]]), 'FL');
+            $this->fail('a port on a plan not sold for port-ins must be refused');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertSame('This plan is not sold for port-ins.', $e->errors()['lines.0.plan'][0]);
+        }
+    }
 }

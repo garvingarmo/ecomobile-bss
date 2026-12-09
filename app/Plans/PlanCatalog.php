@@ -117,6 +117,19 @@ class PlanCatalog
         return ['version' => $version, 'generated_at' => now()->toIso8601String(), 'plans' => $plans];
     }
 
+    public static function shortName(Plan $p): string
+    {
+        if ($p->unlimited_data) {
+            return 'Unlimited';
+        }
+        $mb = (int) ($p->high_speed_mb ?: $p->data_mb);
+        if ($mb <= 0) {
+            return 'No data';
+        }
+
+        return $mb >= 1024 ? rtrim(rtrim(number_format($mb / 1024, 1, '.', ''), '0'), '.').'GB' : $mb.'MB';
+    }
+
     public function present(Plan $p, ?string $state = null): array
     {
         $price = $this->pricing->current($p, $state);
@@ -127,7 +140,9 @@ class PlanCatalog
             'name' => $p->name,
             'badge' => $p->badge,
             'description' => $p->description,
-            'summary' => \App\Support\Fmt::allowance($p),   // e.g. "Unlimited talk and text · 1 GB high speed, then 128 kbps"
+            'summary' => \App\Support\Fmt::allowance($p),
+            'short_name' => self::shortName($p),   // "1GB", "No data", "Unlimited" (the portal's plan_description)
+            'sale' => ['new' => (bool) ($p->allow_new ?? true), 'port_in' => (bool) ($p->allow_port_in ?? true)],   // e.g. "Unlimited talk and text · 1 GB high speed, then 128 kbps"
             'group' => $p->group,
             'plan_type' => $p->plan_type,
             'account_type' => $p->account_type,

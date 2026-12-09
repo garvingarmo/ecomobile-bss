@@ -82,7 +82,8 @@
             </div>
             <div class="field-block">
                 <div class="block-label">SIM</div>
-                <div class="checks grid-checks">@foreach (['esim_allowed' => 'eSIM allowed', 'physical_allowed' => 'Physical SIM allowed', 'byod_only' => 'Bring your own device only', 'in_activation_wizard' => 'Shown in the activation wizard'] as $k => $l)<label><input type="checkbox" name="{{ $k }}" value="1" @checked($chk($k))> {{ $l }}</label>@endforeach</div>
+                <div class="checks grid-checks">@foreach (['esim_allowed' => 'eSIM allowed', 'physical_allowed' => 'Physical SIM allowed', 'byod_only' => 'Bring your own device only', 'in_activation_wizard' => 'Shown in the activation wizard'] as $k => $l)<label><input type="checkbox" name="{{ $k }}" value="1" @checked($chk($k))> {{ $l }}</label>@endforeach
+                    @foreach (['allow_new' => 'Sold for new numbers', 'allow_port_in' => 'Sold for port-ins'] as $k => $l)<label><input type="hidden" name="{{ $k }}" value="0"><input type="checkbox" name="{{ $k }}" value="1" @checked($plan->exists ? $chk($k) : old($k, true))> {{ $l }}</label>@endforeach</div>
             </div>
             <div class="field-block">
                 <div class="block-label">States</div>

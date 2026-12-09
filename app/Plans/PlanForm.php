@@ -67,6 +67,9 @@ final class PlanForm
             'esim_allowed', 'physical_allowed', 'byod_only', 'auto_renew_allowed', 'autopay_allowed', 'notifications', 'regulatory_fee'] as $b) {
             $d[$b] = $request->boolean($b);
         }
+        // sold for new numbers / port-ins: on unless switched off (the form sends 0 for an unticked box; a plan file may leave them out)
+        $d['allow_new'] = $request->boolean('allow_new', true);
+        $d['allow_port_in'] = $request->boolean('allow_port_in', true);
         foreach (['data' => 'data_mb', 'high_speed' => 'high_speed_mb', 'hotspot' => 'hotspot_mb'] as $f => $col) {
             if ($request->has($f.'_amount')) {
                 $amount = $request->input($f.'_amount');
