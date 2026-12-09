@@ -492,8 +492,10 @@ class Bridge
     /** The fields compared with a BSS line. */
     private function fields(array $d): array
     {
+        $imei = preg_replace('/\D/', '', (string) ($d['esn_number'] ?? ''));
+
         return ['status' => self::status($d), 'paid_through' => self::date($d['plan_expiry_date'] ?? null), 'iccid' => self::iccid($d),
-            'imei' => preg_replace('/\D/', '', (string) ($d['esn_number'] ?? '')) ?: null];
+            'imei' => strlen($imei) >= 14 && strlen($imei) <= 16 ? $imei : null];   // the device field is not always an IMEI
     }
 
     public static function iccid(array $d): ?string

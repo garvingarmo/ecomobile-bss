@@ -90,4 +90,10 @@ class Telgoo5MirrorTest extends TestCase
         $this->assertSame(['APPLE IPHONE 13', '2027-01-02', 3500, 'es', '2468', '9 Mail Rd'],
             [$l->make_model, $l->t5_data['grace_until'], $l->t5_data['plan_price_cents'], $c->language, $c->pin, $c->addresses()->where('kind', 'mailing')->value('address1')]);
     }
+
+    public function test_a_device_value_that_is_not_an_imei_is_kept_aside(): void
+    {
+        $l = app(Mirror::class)->sync($this->row(['enrollment_id' => 'IMA7251', 'customer_id' => '9900', 'mdn' => '6195550990', 'esn_number' => '8901260000000007251', 'child_info' => []]));
+        $this->assertSame([null, '8901260000000007251'], [$l->imei, $l->t5_data['esn_as_given']]);
+    }
 }

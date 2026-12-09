@@ -104,7 +104,7 @@ class Mirror
         $children = array_values(array_filter(array_map(fn ($x) => Bridge::ten((string) (((array) $x)['mdn'] ?? '')), (array) ($d['child_info'] ?? []))));
         $values = array_filter([
             'customer_id' => $c->id, 'carrier_id' => $this->carrier($u('carrier'))->id, 'plan_id' => $this->plan($u('plan_code'), $u('plan_name'))->id,
-            'iccid' => strlen((string) Bridge::iccid($d)) >= 18 && strlen((string) Bridge::iccid($d)) <= 22 ? Bridge::iccid($d) : null, 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
+            'iccid' => strlen((string) Bridge::iccid($d)) >= 18 && strlen((string) Bridge::iccid($d)) <= 22 ? Bridge::iccid($d) : null, 'imei' => self::imei($u('esn_number')),
             'make_model' => mb_substr($u('make_model'), 0, 80) ?: null,
             'zip' => strlen($zip) === 5 ? $zip : null, 'status' => $status === 'unknown' ? null : $status,
             'paid_through' => $paid ? Carbon::parse($paid)->endOfDay() : null, 'activated_at' => self::day($u('approved_date')),
@@ -120,6 +120,8 @@ class Mirror
             'account_status' => $u('status') ?: null, 'wallet_cents' => $money($d['wallet_balance'] ?? null), 'renewal_cents' => $money($d['bill_to_customer'] ?? null),
             'family' => $parent !== '' && $parent !== Bridge::ten($u('mdn')) ? ['main' => $parent] : ($children ? ['members' => $children] : null),
             // a SIM value that is not an ICCID (18 to 22 digits) is kept as Telgoo5 gave it, here only
+            // Telgoo5's device field sometimes holds something other than an IMEI (14 to 16 digits): kept as given, here only
+            'esn_as_given' => $u('esn_number') !== '' && self::imei($u('esn_number')) === null ? mb_substr($u('esn_number'), 0, 40) : null,
             'sim_as_given' => ($bad = Bridge::iccid($d)) !== null && (strlen($bad) < 18 || strlen($bad) > 22) ? mb_substr($u('sim'), 0, 40) : null,
             'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null];
         // the number: a line still in service holds it; a past line keeps it only as its former number (Telgoo5 reuses
@@ -219,6 +221,14 @@ class Mirror
         return Plan::firstOrCreate(['code' => 'T5-OTHER'], ['kind' => 'plan', 'internal_name' => 'Telgoo5 plan not in the BSS (placeholder for copied lines)',
             'name' => 'Telgoo5 plan', 'plan_type' => 'other', 'networks' => [], 'channels' => [], 'status' => 'retired', 'service_type' => 'prepaid',
             'account_type' => 'single']);
+    }
+
+    /** An IMEI is 14 to 16 digits; anything else is not one. */
+    private static function imei(string $v): ?string
+    {
+        $d = preg_replace('/\D/', '', $v);
+
+        return strlen($d) >= 14 && strlen($d) <= 16 ? $d : null;
     }
 
     private static function day(?string $v): ?string
