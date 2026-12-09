@@ -104,6 +104,17 @@ class Line extends Model
     }
 
     /** The phone number as (555) 123-4567, or "not known yet". */
+    /** The number for display: in service, or the former number of a past line, or "No number yet". */
+    public function numberLabel(): string
+    {
+        if ($this->msisdn) {
+            return $this->number();
+        }
+        $former = (string) ($this->t5_data['former_mdn'] ?? '');
+
+        return $former !== '' ? preg_replace('/^(\d{3})(\d{3})(\d{4})$/', '($1) $2-$3', $former).' (former)' : 'No number yet';
+    }
+
     public function number(): string
     {
         $d = preg_replace('/\D/', '', (string) $this->msisdn);

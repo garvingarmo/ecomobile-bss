@@ -49,3 +49,8 @@ update lines already in the BSS). Reads every `*.csv` in the folder (comma, tab 
 files on the enrollment ID (else the phone number; a later file only fills empty values), loads main lines before family
 members, and never reads the SSN or password columns. Output is counts only. Fields the download lacks (plan expiry,
 wallet, IMEI, plan code) come from Telgoo5 when the profile opens.
+- Telgoo5 reuses numbers: lines are matched by enrollment ID; a line in service holds its number, a past line keeps it
+  as `t5_data.former_mdn` (shown "(former)", found by search after the line in service and Telgoo5). Two lines in service
+  with the same number: the second is not loaded and is listed.
+- The dry run also prints the status values as Telgoo5 writes them, how full each column is, how Main MDN relates to
+  the line's number, and numbers shared by several lines (counts only).

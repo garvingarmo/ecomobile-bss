@@ -29,7 +29,7 @@
         <div class="pf-lines" role="list">
             @foreach ($lines as $o)
                 <a role="listitem" href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}" @class(['pf-linepick', 'on' => $o->id === $l->id])>
-                    <b>{{ $o->msisdn ? $o->number() : 'No number yet' }}</b>{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
+                    <b>{{ $o->numberLabel() }}</b>{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
                 </a>
             @endforeach
         </div>
@@ -38,7 +38,7 @@
     <div class="pf-grid">
         <x-section class="full">
             <div class="ln-head">
-                <span class="ln-num">{{ $l->msisdn ? $l->number() : 'No number yet' }}</span>
+                <span class="ln-num">{{ $l->numberLabel() }}</span>
                 <x-status :value="$l->status" />
                 <span class="pf-chip light">{{ $l->carrier->name }}</span>
                 @if ($esim)<span class="pf-chip light">eSIM</span>@endif
@@ -69,7 +69,7 @@
 
             <div style="margin-top:16px">
                 <x-facts cols="2" :items="[
-                    'MDN' => $l->msisdn ? $l->number() : null,
+                    'MDN' => $l->numberLabel(),
                     'SIM (ICCID)' => $l->iccid,
                     'IMEI' => $l->imei,
                     'Make / model' => $l->make_model,

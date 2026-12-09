@@ -66,6 +66,17 @@ class LookupController
             }
         }
 
+        // last: past customers who had this number (Telgoo5 reuses numbers, so it is checked after the line in service)
+        if ($kind === 'phone number') {
+            $past = Customer::whereIn('id', Line::where('t5_data->former_mdn', Bridge::ten($upper))->select('customer_id'))->get();
+            if ($past->count() === 1) {
+                return redirect()->route('staff.customers.show', $past->first()->id);
+            }
+            if ($past->isNotEmpty()) {
+                return view('staff.customers.index', ['matches' => $past->load('lines')] + $out);
+            }
+        }
+
         return view('staff.customers.index', ['matches' => collect()] + $out);
     }
 

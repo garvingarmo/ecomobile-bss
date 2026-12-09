@@ -91,7 +91,7 @@
                 <div class="table-scroll"><table>
                     <thead><tr><th>Number</th><th>Status</th><th>Plan</th><th>Plan expires</th></tr></thead>
                     <tbody>@foreach ($lines as $l)
-                        <tr><td><b>{{ $l->msisdn ? $l->number() : '–' }}</b></td><td><x-status :value="$l->status" /></td><td>{{ $l->byTelgoo5() && ! empty($l->t5_data['plan_name']) ? $l->t5_data['plan_name'] : $l->plan->name }}</td><td>{{ $l->paid_through ? Fmt::date($l->paid_through) : '–' }}</td></tr>
+                        <tr><td><b>{{ $l->numberLabel() }}</b></td><td><x-status :value="$l->status" /></td><td>{{ $l->byTelgoo5() && ! empty($l->t5_data['plan_name']) ? $l->t5_data['plan_name'] : $l->plan->name }}</td><td>{{ $l->paid_through ? Fmt::date($l->paid_through) : '–' }}</td></tr>
                     @endforeach</tbody>
                 </table></div>
             @endif

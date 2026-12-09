@@ -92,15 +92,22 @@ class Telgoo5LoadCustomers extends Command
         uasort($rows, fn ($a, $b) => (int) $this->isMember($a) <=> (int) $this->isMember($b));
 
         $count = ['new' => 0, 'existing' => 0, 'refreshed' => 0, 'failed' => 0];
+        $this->profile($rows);
         $status = [];
         $members = 0;
+        $done = 0;
+        $total = count($rows);
         foreach ($rows as $r) {
+            if ($apply && ++$done % 5000 === 0) {
+                $this->line("  … {$done} of {$total} (".date('H:i:s').')');
+            }
             $d = $this->customerInfo($r);
             $st = Bridge::status($d);
             $status[$st] = ($status[$st] ?? 0) + 1;
             $members += (int) $this->isMember($r);
             $mdn = Bridge::ten((string) ($d['mdn'] ?? ''));
-            $exists = Line::where('t5_enrollment_id', strtoupper((string) ($d['enrollment_id'] ?? '')) ?: '-')->orWhere('msisdn', $mdn ?: '-')->exists();
+            $e = strtoupper((string) ($d['enrollment_id'] ?? ''));
+            $exists = $e !== '' ? Line::where('t5_enrollment_id', $e)->exists() : ($mdn !== '' && Line::where('msisdn', $mdn)->exists());
             if ($exists && ! $this->option('refresh')) {
                 $count['existing']++;
 
@@ -202,6 +209,40 @@ class Telgoo5LoadCustomers extends Command
         fclose($h);
 
         return ['rows' => $rows, 'n' => $n, 'used' => array_values(array_unique($used)), 'ignored' => array_values(array_unique($ignored)), 'never' => $never];
+    }
+
+    /** What the joined lines hold (counts only): status as Telgoo5 writes it, how full each column is, family and numbers. */
+    private function profile(array $rows): void
+    {
+        $raw = collect($rows)->countBy(fn ($r) => trim((string) ($r['status'] ?? '')) ?: '(empty)')->sortDesc();
+        $this->line('Subscriber status as written: '.$raw->map(fn ($n, $s) => "{$s} {$n}")->implode(', ').'.');
+        $fill = [];
+        foreach ($rows as $r) {
+            foreach ($r as $k => $v) {
+                $fill[$k] = ($fill[$k] ?? 0) + 1;
+            }
+        }
+        arsort($fill);
+        $this->line('Lines with a value, by field: '.collect($fill)->map(fn ($n, $k) => "{$k} {$n}")->implode(', ').'.');
+        $main = ['same as the line' => 0, 'another number (family)' => 0, 'empty' => 0];
+        $live = $all = [];
+        foreach ($rows as $r) {
+            $m = Bridge::ten((string) ($r['mdn'] ?? ''));
+            $p = Bridge::ten((string) ($r['main_mdn'] ?? ''));
+            $main[$p === '' ? 'empty' : ($p === $m ? 'same as the line' : 'another number (family)')]++;
+            if ($m !== '') {
+                $all[$m] = ($all[$m] ?? 0) + 1;
+                if (Bridge::status($this->customerInfo($r)) !== 'deactivated') {
+                    $live[$m] = ($live[$m] ?? 0) + 1;
+                }
+            }
+        }
+        $this->line('Main MDN: '.collect($main)->map(fn ($n, $k) => "{$k} {$n}")->implode(', ').'.');
+        $noNumber = count($rows) - array_sum($all);
+        $reused = count(array_filter($all, fn ($n) => $n > 1));
+        $clash = count(array_filter($live, fn ($n) => $n > 1));
+        $this->line("Numbers: lines without one {$noNumber}; numbers on more than one line {$reused} (Telgoo5 reuses numbers: past lines keep theirs as their former number)"
+            .($clash ? "; numbers on more than one line IN SERVICE {$clash} (only the first is loaded with it; the others are listed as failed)" : '').'.');
     }
 
     /** How the lists overlap, and per field how many lines differ between them (counts only, no values). */

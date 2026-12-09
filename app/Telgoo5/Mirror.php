@@ -28,7 +28,12 @@ final class Mirror
         return DB::transaction(function () use ($d, $by) {
             $e = strtoupper(trim((string) ($d['enrollment_id'] ?? '')));
             $mdn = Bridge::ten((string) ($d['mdn'] ?? ''));
-            $line = ($e !== '' ? Line::where('t5_enrollment_id', $e)->first() : null) ?? ($mdn !== '' ? Line::where('msisdn', $mdn)->first() : null);
+            // the same line: by its enrollment ID. A number alone matches only a line that has no Telgoo5 enrollment (one the
+            // BSS runs): Telgoo5 reuses numbers, so a past customer's number may belong to someone else's line today.
+            $line = $e !== '' ? Line::where('t5_enrollment_id', $e)->first() : null;
+            if ($line === null && $mdn !== '') {
+                $line = Line::where('msisdn', $mdn)->where(fn ($q) => $q->whereNull('t5_enrollment_id')->orWhere('t5_enrollment_id', $e === '' ? '-' : $e))->first();
+            }
             if ($line && $line->managed_by !== 'telgoo5' && $line->customer?->managed_by !== 'telgoo5') {
                 app(Bridge::class)->compare($line, $d);   // the BSS runs it: compared only
 
@@ -91,7 +96,7 @@ final class Mirror
         $children = array_values(array_filter(array_map(fn ($x) => Bridge::ten((string) (((array) $x)['mdn'] ?? '')), (array) ($d['child_info'] ?? []))));
         $values = array_filter([
             'customer_id' => $c->id, 'carrier_id' => $this->carrier($u('carrier'))->id, 'plan_id' => $this->plan($u('plan_code'), $u('plan_name'))->id,
-            'msisdn' => Bridge::ten($u('mdn')) ?: null, 'iccid' => Bridge::iccid($d), 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
+            'iccid' => Bridge::iccid($d), 'imei' => preg_replace('/\D/', '', $u('esn_number')) ?: null,
             'zip' => strlen($zip) === 5 ? $zip : null, 'status' => $status === 'unknown' ? null : $status,
             'paid_through' => $paid ? Carbon::parse($paid)->endOfDay() : null, 'activated_at' => self::day($u('approved_date')),
             't5_enrollment_id' => strtoupper($u('enrollment_id')) ?: null,
@@ -104,6 +109,24 @@ final class Mirror
             'account_status' => $u('status') ?: null, 'wallet_cents' => $money($d['wallet_balance'] ?? null), 'renewal_cents' => $money($d['bill_to_customer'] ?? null),
             'family' => $parent !== '' && $parent !== Bridge::ten($u('mdn')) ? ['main' => $parent] : ($children ? ['members' => $children] : null),
             'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null];
+        // the number: a line still in service holds it; a past line keeps it only as its former number (Telgoo5 reuses
+        // numbers). A past line holding the number gives it up; another line in service holding it is a conflict.
+        $mdn = Bridge::ten($u('mdn'));
+        $values['msisdn'] = null;
+        $values['t5_data']['former_mdn'] = null;
+        if ($mdn !== '' && ($values['status'] ?? $line?->status) !== 'deactivated') {
+            $holder = Line::where('msisdn', $mdn)->when($line, fn ($q) => $q->where('id', '!=', $line->id))->first();
+            if ($holder && ! in_array($holder->status, ['deactivated', 'failed'], true)) {
+                throw new \RuntimeException('Number in use by another line in service (line '.$holder->id.'); not copied.');
+            }
+            if ($holder) {
+                $holder->forceFill(['msisdn' => null, 't5_data' => ['former_mdn' => $mdn] + (array) $holder->t5_data])->saveQuietly();
+                LineEvent::create(['line_id' => $holder->id, 'event' => 'number_released', 'summary' => 'Number '.$mdn.' now belongs to another line (Telgoo5)', 'by' => $by]);
+            }
+            $values['msisdn'] = $mdn;
+        } elseif ($mdn !== '') {
+            $values['t5_data']['former_mdn'] = $mdn;
+        }
         if ($line === null) {
             $line = tap((new Line)->forceFill($values + ['iccid' => '', 'zip' => $c->zip ?: '00000', 'status' => 'activating', 'created_by' => $by]))->save();
             LineEvent::create(['line_id' => $line->id, 'event' => 'synced', 'summary' => 'Copied from Telgoo5 (run by Telgoo5)', 'by' => $by]);

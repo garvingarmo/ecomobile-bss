@@ -8,9 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /** telgoo5:load-customers: Telgoo5's customer download (several CSV files) into the BSS, flagged as run by Telgoo5. */
-class Telgoo5LoadCustomersTest extends TestCase
+class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
 {
-    use RefreshDatabase;
 
     /** The download's columns as the owner sent them (Dec 9 2026): repeated names, SSN included. */
     private const HEADER = ['#', 'Account Type', 'Enrollment ID', 'Account Number', 'Address 1', 'Address 2', 'Advertising Code', 'Billing Address 1', 'Billing Address 2',
@@ -92,8 +91,8 @@ class Telgoo5LoadCustomersTest extends TestCase
             [$c->managed_by, $c->first_name, $c->email, $c->dob->toDateString(), $maria->activated_at->toDateString(), $maria->t5_enrollment_id,
                 $c->t5_account_number, $maria->t5_data['plan_name'], $c->addresses()->where('kind', 'mailing')->value('address1')]);
         $this->assertSame($c->id, Line::where('msisdn', '6195550101')->value('customer_id'));   // the family member joined its main line's account
-        $old = Line::where('msisdn', '6195550200')->sole();
-        $this->assertSame(['deactivated', 'closed', 'bc'], [$old->status, $old->customer->status, $old->carrier->code]);
+        $old = Line::where('t5_enrollment_id', 'A200')->sole();
+        $this->assertSame(['deactivated', 'closed', 'bc', null, '6195550200'], [$old->status, $old->customer->status, $old->carrier->code, $old->msisdn, $old->t5_data['former_mdn']]);
         $this->assertSame(2, Customer::count());
         // the SSN is never kept anywhere
         $this->assertStringNotContainsString('123-45-6789', json_encode([Customer::all()->makeVisible(['pin'])->toArray(), Line::all()->toArray()]));
@@ -129,5 +128,32 @@ class Telgoo5LoadCustomersTest extends TestCase
         $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->assertSuccessful();
         $ana = Line::where('msisdn', '6195550300')->sole();
         $this->assertSame(['suspended', 'Ana', '12 "B" St Apt 5\'6'], [$ana->status, $ana->customer->first_name, $ana->customer->address1]);
+    }
+
+    /** Telgoo5 reuses numbers: the line in service holds it, past lines keep it as their former number; both found by search. */
+    public function test_a_reused_number_stays_with_the_line_in_service(): void
+    {
+        $this->write('list.csv', [
+            ['Enrollment ID' => 'A400', 'Subscriber Status' => 'Inactive', 'First Name' => 'PAST', 'Last Name' => 'OWNER', 'Cellular Phone' => '6195550400',
+                'Main MDN' => '6195550400', 'Disconnection Date' => '01/02/2024', 'Customer ID' => '940'],
+            ['Enrollment ID' => 'A401', 'Subscriber Status' => 'Active', 'First Name' => 'NEW', 'Last Name' => 'OWNER', 'Cellular Phone' => '6195550400',
+                'Main MDN' => '6195550400', 'Customer ID' => '941', 'Carrier' => 'TMB'],
+            ['Enrollment ID' => 'A402', 'Subscriber Status' => 'Inactive', 'First Name' => 'OTHER', 'Last Name' => 'PAST', 'Cellular Phone' => '6195550402', 'Customer ID' => '942'],
+        ]);
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir])
+            ->expectsOutputToContain('Subscriber status as written: Inactive 2, Active 1.')
+            ->expectsOutputToContain('Main MDN: same as the line 2, another number (family) 0, empty 1.')
+            ->expectsOutputToContain('numbers on more than one line 1')
+            ->assertSuccessful();
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--apply' => true])->expectsOutputToContain('New lines loaded: 3')->assertSuccessful();
+        $past = Line::where('t5_enrollment_id', 'A400')->sole();
+        $now = Line::where('t5_enrollment_id', 'A401')->sole();
+        $this->assertSame([null, '6195550400', '6195550400'], [$past->msisdn, $past->t5_data['former_mdn'], $now->msisdn]);
+        $this->assertSame('(619) 555-0400 (former)', $past->numberLabel());
+        $this->assertNotSame($past->customer_id, $now->customer_id);
+
+        $this->staff('csr');
+        $this->get(route('staff.customers', ['q' => '6195550400']))->assertRedirect(route('staff.customers.show', ['customer' => $now->customer_id, 'tab' => 'lines', 'line' => $now->id]));
+        $this->get(route('staff.customers', ['q' => '6195550402']))->assertRedirect(route('staff.customers.show', Line::where('t5_enrollment_id', 'A402')->value('customer_id')));
     }
 }
