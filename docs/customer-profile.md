@@ -61,3 +61,6 @@ wallet, IMEI, plan code) come from Telgoo5 when the profile opens.
 - `--skip-never-activated`: leaves out past applications with no number, no SIM and not in service (the 2015-era
   AECN… / WEM… rows: 4,148 in batch 1). `--examples=shared-account` lists Telgoo5 Account Numbers shared by several
   lines; `--group-by-account` puts such lines on one BSS account (the first line loaded holds it; members never rename it).
+- After the load: `php artisan telgoo5:refresh` (dry run: one call, prints the field names customer_info returns and
+  whether a PIN is among them) then `--apply` refreshes every Telgoo5 line in service not refreshed in the last hour
+  (`--all` includes past lines, `--limit=N`). One call after another, no pauses.

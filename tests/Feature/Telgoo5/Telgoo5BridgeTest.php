@@ -294,6 +294,21 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->get(route('staff.customers', ['q' => '3055550104']))->assertOk()->assertSee('could not be made in the BSS');
     }
 
+    /** After the file load: lines in service filled in from customer_info, one call after another. */
+    public function test_refresh_fills_in_lines_in_service_from_telgoo5(): void
+    {
+        $line = $this->bssLine(['paid_through' => null, 'imei' => null]);
+        $past = $this->bssLine(['msisdn' => null, 'iccid' => '8901260000000009104', 'status' => 'deactivated', 't5_enrollment_id' => 'A1004']);
+        $this->artisan('telgoo5:refresh')->expectsOutputToContain('DRY RUN')->expectsOutputToContain('Telgoo5 returns these fields (names only): ')
+            ->expectsOutputToContain('PIN among them: no.')->assertSuccessful();
+        $this->assertNull($line->fresh()->paid_through);
+        $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Refreshed 1; not found in Telgoo5 0; failed 0.')->assertSuccessful();
+        $line->refresh();
+        $this->assertSame(['2026-12-20', '356000000000101', 350], [$line->paid_through->toDateString(), $line->imei, $line->t5_data['wallet_cents']]);
+        $this->assertNull($past->fresh()->t5_checked_at);   // past lines only with --all
+        $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Refreshed 0')->assertSuccessful();   // refreshed within the hour
+    }
+
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void
     {
         $line = $this->bssLine(['paid_through' => now()->subDay()]);
