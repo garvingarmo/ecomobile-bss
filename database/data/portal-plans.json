@@ -1,0 +1,511 @@
+{
+    "_about": "EcoMobile plans matching the dealer portal's plans whose Telgoo5 code checks out (Dec 9 2026). Sold through Telgoo5: each has its Telgoo5 plan code; no direct carrier plan. Load: php artisan plans:load database/data/portal-plans.json (dry run; --apply to save). The 7 portal plans held for the owner's review (200125, 200126, 200129, 200130, 100097, 100101, 100102) are not here.",
+    "plans": [
+        {
+            "_source": "Owner, Dec 4 2026: the $10 plan, linked to PWG plan 511 (1 GB high speed, 30 days). No hotspot: PWG 511 blocks tethering (owner, Dec 4 2026). Dec 9 2026: dealer portal plan 100103, Telgoo5 plan code 103 (portal production list).",
+            "status": "active",
+            "details": {
+                "code": "ECO-1GB",
+                "internal_name": "$10 1GB, PWG 511",
+                "name": "$10 Unlimited Talk & Text + 1GB",
+                "description": "Unlimited talk and text, 1 GB high-speed data, then 128 kbps. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 10,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 30000,
+                "high_speed_mb": 1024,
+                "after_high_speed": "128 kbps",
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "100103",
+                "t5_plan_code": "103"
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": [
+                {
+                    "carrier": "pwg",
+                    "carrier_plan": "511",
+                    "esim_route": true
+                }
+            ]
+        },
+        {
+            "_source": "Dealer portal plan 100109 ((30 Day) $10 - Unlimited Talk Text - Data Blocked), Telgoo5 plan code 109; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ECO-NODATA",
+                "internal_name": "$10 talk & text, data blocked (portal 100109)",
+                "name": "$10 Unlimited Talk & Text (no data)",
+                "description": "Unlimited talk and text, no data. 30 days.",
+                "plan_type": "talk_text",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "talk_text",
+                "display_order": 11,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 0,
+                "high_speed_mb": 0,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "100109",
+                "t5_plan_code": "109"
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 100104 ((30 Day) $15 - Unlimited Talk Text - 2GB), Telgoo5 plan code 104; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ECO-2GB",
+                "internal_name": "$15 2GB (portal 100104)",
+                "name": "$15 Unlimited Talk & Text + 2GB",
+                "description": "Unlimited talk and text, 2 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 20,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 2048,
+                "high_speed_mb": 2048,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "100104",
+                "t5_plan_code": "104"
+            },
+            "price": {
+                "price": "15.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 100098 ((30 Day) $20 - Unlimited Talk Text - 5GB), Telgoo5 plan code 98; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ECO-5GB",
+                "internal_name": "$20 5GB (portal 100098)",
+                "name": "$20 Unlimited Talk & Text + 5GB",
+                "description": "Unlimited talk and text, 5 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 30,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 5120,
+                "high_speed_mb": 5120,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "100098",
+                "t5_plan_code": "98"
+            },
+            "price": {
+                "price": "20.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 100108 ((30 Day) $30 - Unlimited Talk Text - 15GB), Telgoo5 plan code 108; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ECO-15GB",
+                "internal_name": "$30 15GB (portal 100108)",
+                "name": "$30 Unlimited Talk & Text + 15GB",
+                "description": "Unlimited talk and text, 15 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 50,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 15360,
+                "high_speed_mb": 15360,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "100108",
+                "t5_plan_code": "108"
+            },
+            "price": {
+                "price": "30.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 100100 ((30 Day) $40 - Unlimited Talk Text - 20gb; Telgoo5: 60 of 62 states), Telgoo5 plan code 100; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ECO-20GB",
+                "internal_name": "$40 20GB (portal 100100)",
+                "name": "$40 Unlimited Talk & Text + 20GB",
+                "description": "Unlimited talk and text, 20 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 60,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 20480,
+                "high_speed_mb": 20480,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "100100",
+                "t5_plan_code": "100"
+            },
+            "price": {
+                "price": "40.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 200127 (GSM+ TALK TEXT (5GB DATA)), Telgoo5 plan code 127; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ATT-5GB",
+                "internal_name": "AT&T $20 5GB (portal 200127)",
+                "name": "$20 Unlimited Talk & Text + 5GB (AT&T)",
+                "description": "Unlimited talk and text, 5 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 130,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 5120,
+                "high_speed_mb": 5120,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "200127",
+                "t5_plan_code": "127"
+            },
+            "price": {
+                "price": "20.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 200128 (GSM+ TALK TEXT (10GB DATA)), Telgoo5 plan code 128; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ATT-10GB",
+                "internal_name": "AT&T $30 10GB (portal 200128)",
+                "name": "$30 Unlimited Talk & Text + 10GB (AT&T)",
+                "description": "Unlimited talk and text, 10 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 140,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 10240,
+                "high_speed_mb": 10240,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "200128",
+                "t5_plan_code": "128"
+            },
+            "price": {
+                "price": "30.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 200131 (GSM+ TALK TEXT (50GB DATA)), Telgoo5 plan code 131; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ATT-50GB",
+                "internal_name": "AT&T $70 50GB (portal 200131)",
+                "name": "$70 Unlimited Talk & Text + 50GB (AT&T)",
+                "description": "Unlimited talk and text, 50 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 170,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 51200,
+                "high_speed_mb": 51200,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "200131",
+                "t5_plan_code": "131"
+            },
+            "price": {
+                "price": "70.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Dealer portal plan 200132 (GSM+ TALK TEXT (100GB DATA)), Telgoo5 plan code 132; from the portal production list, Dec 8 2026. Sold through Telgoo5 (no direct carrier plan yet). Hotspot and speed after the high-speed data: not known, left empty.",
+            "status": "active",
+            "details": {
+                "code": "ATT-100GB",
+                "internal_name": "AT&T $100 100GB (portal 200132)",
+                "name": "$100 Unlimited Talk & Text + 100GB (AT&T)",
+                "description": "Unlimited talk and text, 100 GB high-speed data. 30 days.",
+                "plan_type": "talk_text_data",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 180,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": true,
+                "unlimited_text": true,
+                "data_mb": 102400,
+                "high_speed_mb": 102400,
+                "after_high_speed": null,
+                "hotspot_mb": null,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": true,
+                "auto_renew_allowed": true,
+                "autopay_allowed": true,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "portal_plan_id": "200132",
+                "t5_plan_code": "132"
+            },
+            "price": {
+                "price": "100.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        }
+    ]
+}

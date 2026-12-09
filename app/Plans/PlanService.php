@@ -19,7 +19,7 @@ use InvalidArgumentException;
 class PlanService
 {
     /** Fields edited on the plan form. */
-    public const DETAIL_FIELDS = ['internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    public const DETAIL_FIELDS = ['internal_name', 'portal_plan_id', 't5_plan_code', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'esim_allowed', 'physical_allowed',
@@ -208,8 +208,9 @@ class PlanService
             $p[] = 'No price.';
         }
         $mappings = $plan->activeMappings();
-        if ($mappings->isEmpty()) {
-            $p[] = 'No carrier mapping: at least one carrier is needed before the plan can be activated.';
+        if ($mappings->isEmpty() && trim((string) $plan->t5_plan_code) === '') {
+            // a plan with a Telgoo5 plan code is sold through Telgoo5 (it knows the carrier plan); otherwise a carrier is needed
+            $p[] = 'No carrier mapping: at least one carrier (or a Telgoo5 plan code) is needed before the plan can be activated.';
         }
         foreach ($mappings as $m) {
             $cp = $m->carrierPlan;
@@ -304,7 +305,7 @@ class PlanService
     public function clone(Plan $plan, string $newCode, string $by, string $reason): Plan
     {
         return DB::transaction(function () use ($plan, $newCode, $by, $reason) {
-            $copy = $this->create(['code' => $newCode] + $plan->only(self::DETAIL_FIELDS)
+            $copy = $this->create(['code' => $newCode] + $plan->only(array_diff(self::DETAIL_FIELDS, ['portal_plan_id']))
                 + ['internal_name' => $plan->internal_name.' (copy)'], $by, $reason);
             $copy->update(['internal_name' => $plan->internal_name.' (copy)']);
 
