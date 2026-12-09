@@ -1,0 +1,525 @@
+{
+    "_about": "Data top-ups and add-ons (kind addon) from Telgoo5's topup_list, Dec 9 2026 (My Account session, state CA). Load: php artisan plans:load database/data/topups.json (dry run; --apply to save). Left out: the Points items (221, 222, 223: courtesy points, not customer top-ups), 512000 \"Data A Topup\" ($21, looks internal / test), and the Verizon items (no Verizon lines yet). T-Mobile amounts come from the names (Telgoo5 gives no data field for them).",
+    "plans": [
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: 201 / plan_id 85, \"500 MB Data Booster (U)\", $5, 30 days.",
+            "status": "active",
+            "details": {
+                "code": "TOPUP-TMO-500MB",
+                "internal_name": "500MB data top-up (TMO, Telgoo5 201)",
+                "name": "500MB data top-up",
+                "description": "500MB of data, valid 30 days.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 901,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 500,
+                "high_speed_mb": 500,
+                "after_high_speed": null,
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "days",
+                "portal_plan_id": null,
+                "t5_plan_code": "201"
+            },
+            "price": {
+                "price": "5.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: 202 / plan_id 86, \"1GB Data Booster (U)\", $10, 30 days.",
+            "status": "active",
+            "details": {
+                "code": "TOPUP-TMO-1GB",
+                "internal_name": "1GB data top-up (TMO, Telgoo5 202)",
+                "name": "1GB data top-up",
+                "description": "1GB of data, valid 30 days.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 902,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 1024,
+                "high_speed_mb": 1024,
+                "after_high_speed": null,
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "days",
+                "portal_plan_id": null,
+                "t5_plan_code": "202"
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: 203 / plan_id 87, \"2GB Data Booster (U)\", $10, 30 days.",
+            "status": "active",
+            "details": {
+                "code": "TOPUP-TMO-2GB",
+                "internal_name": "2GB data top-up (TMO, Telgoo5 203)",
+                "name": "2GB data top-up",
+                "description": "2GB of data, valid 30 days.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 903,
+                "max_lines": 1,
+                "networks": [
+                    "tmo"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 2048,
+                "high_speed_mb": 2048,
+                "after_high_speed": null,
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "days",
+                "portal_plan_id": null,
+                "t5_plan_code": "203"
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2001 / plan_id 4873, \"1 GB DATA ADDON\", $4, plan period.",
+            "status": "active",
+            "details": {
+                "code": "TOPUP-ATT-1GB",
+                "internal_name": "1GB data top-up (AT&T) (ATT, Telgoo5 A2001)",
+                "name": "1GB data top-up (AT&T)",
+                "description": "1GB of data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 911,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 1024,
+                "high_speed_mb": 1024,
+                "after_high_speed": null,
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2001"
+            },
+            "price": {
+                "price": "4.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2002 / plan_id 4997, \"2 GB DATA ADDON\", $6, plan period.",
+            "status": "active",
+            "details": {
+                "code": "TOPUP-ATT-2GB",
+                "internal_name": "2GB data top-up (AT&T) (ATT, Telgoo5 A2002)",
+                "name": "2GB data top-up (AT&T)",
+                "description": "2GB of data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 912,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 2048,
+                "high_speed_mb": 2048,
+                "after_high_speed": null,
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2002"
+            },
+            "price": {
+                "price": "6.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2005 / plan_id 5121, \"5 GB DATA ADDON\", $10, plan period.",
+            "status": "active",
+            "details": {
+                "code": "TOPUP-ATT-5GB",
+                "internal_name": "5GB data top-up (AT&T) (ATT, Telgoo5 A2005)",
+                "name": "5GB data top-up (AT&T)",
+                "description": "5GB of data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 913,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 5120,
+                "high_speed_mb": 5120,
+                "after_high_speed": null,
+                "hotspot_mb": 0,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2005"
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2105 / plan_id 5245, \"5 GB HOTSPOT DATA\", $5, plan period.",
+            "status": "active",
+            "details": {
+                "code": "HOTSPOT-ATT-5GB",
+                "internal_name": "5GB hotspot data (AT&T) (ATT, Telgoo5 A2105)",
+                "name": "5GB hotspot data (AT&T)",
+                "description": "5GB of hotspot data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 921,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 5120,
+                "high_speed_mb": 5120,
+                "after_high_speed": null,
+                "hotspot_mb": 5120,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2105"
+            },
+            "price": {
+                "price": "5.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2110 / plan_id 5369, \"10 GB HOTSPOT DATA\", $10, plan period.",
+            "status": "active",
+            "details": {
+                "code": "HOTSPOT-ATT-10GB",
+                "internal_name": "10GB hotspot data (AT&T) (ATT, Telgoo5 A2110)",
+                "name": "10GB hotspot data (AT&T)",
+                "description": "10GB of hotspot data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 922,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 10240,
+                "high_speed_mb": 10240,
+                "after_high_speed": null,
+                "hotspot_mb": 10240,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2110"
+            },
+            "price": {
+                "price": "10.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2115 / plan_id 5493, \"15 GB HOTSPOT DATA\", $15, plan period.",
+            "status": "active",
+            "details": {
+                "code": "HOTSPOT-ATT-15GB",
+                "internal_name": "15GB hotspot data (AT&T) (ATT, Telgoo5 A2115)",
+                "name": "15GB hotspot data (AT&T)",
+                "description": "15GB of hotspot data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 923,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 15360,
+                "high_speed_mb": 15360,
+                "after_high_speed": null,
+                "hotspot_mb": 15360,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2115"
+            },
+            "price": {
+                "price": "15.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        },
+        {
+            "_source": "Telgoo5 topup_list (DATA), state CA, read by the My Account session Dec 9 2026: A2120 / plan_id 5617, \"20 GB HOTSPOT DATA\", $20, plan period.",
+            "status": "active",
+            "details": {
+                "code": "HOTSPOT-ATT-20GB",
+                "internal_name": "20GB hotspot data (AT&T) (ATT, Telgoo5 A2120)",
+                "name": "20GB hotspot data (AT&T)",
+                "description": "20GB of hotspot data, until the end of the line's plan period.",
+                "plan_type": "data_only",
+                "service_type": "prepaid",
+                "account_type": "single",
+                "group": "regular",
+                "display_order": 924,
+                "max_lines": 1,
+                "networks": [
+                    "att"
+                ],
+                "unlimited_talk": false,
+                "unlimited_text": false,
+                "data_mb": 20480,
+                "high_speed_mb": 20480,
+                "after_high_speed": null,
+                "hotspot_mb": 20480,
+                "cycle_type": "days",
+                "cycle_days": 30,
+                "states_mode": "all",
+                "channels": [
+                    "portal",
+                    "myaccount",
+                    "csr"
+                ],
+                "esim_allowed": true,
+                "physical_allowed": true,
+                "in_activation_wizard": false,
+                "auto_renew_allowed": false,
+                "autopay_allowed": false,
+                "notifications": true,
+                "regulatory_fee": true,
+                "advance_months_max": 1,
+                "advance_discount_pct": 0,
+                "kind": "addon",
+                "addon_validity": "period",
+                "portal_plan_id": null,
+                "t5_plan_code": "A2120"
+            },
+            "price": {
+                "price": "20.00",
+                "activation_fee": "0.00",
+                "sim_fee": "0.00"
+            },
+            "mappings": []
+        }
+    ]
+}

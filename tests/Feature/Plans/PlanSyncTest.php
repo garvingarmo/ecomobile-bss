@@ -109,4 +109,14 @@ class PlanSyncTest extends StaffTestCase
         $this->assertNull(collect($this->api('/api/v1/plans?channel=myaccount')->json('plans'))->firstWhere('code', 'TOPUP-2GB'));
         $this->assertNull(\App\Api\Neutral::plan('TOPUP-2GB'));   // an order cannot start a line on a top-up
     }
+
+    public function test_the_top_up_file_loads_active_add_ons(): void
+    {
+        $this->artisan('plans:load', ['file' => base_path('database/data/topups.json'), '--apply' => true])->assertSuccessful();
+        $addons = collect($this->api('/api/v1/plans/sync')->assertOk()->json('addons'))->keyBy('code');
+        $this->assertCount(10, $addons);
+        $this->assertSame(['tmo', 'days', 30, 'A2001', 'period'], [$addons['TOPUP-TMO-1GB']['networks'][0], $addons['TOPUP-TMO-1GB']['validity']['type'],
+            $addons['TOPUP-TMO-1GB']['validity']['days'], $addons['TOPUP-ATT-1GB']['legacy_plan_code'], $addons['TOPUP-ATT-1GB']['validity']['type']]);
+        $this->assertSame('active', $addons['HOTSPOT-ATT-20GB']['status']);
+    }
 }
