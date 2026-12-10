@@ -70,15 +70,15 @@ class NetworkIpTest extends StaffTestCase
     {
         $line = $this->line();   // the line's start creates the PIN at once
         $a = IldAccount::where('line_id', $line->id)->sole();
-        $this->assertSame(['3055550170', '3055550170', 'active'], [$a->pin, $a->registered_msisdn, $a->status]);
-        $this->assertSame(['3055550170'], $this->pins['3055550170']);
+        $this->assertSame(['20000001', '20000001', '3055550170', 'active'], [$a->pin, $a->netip_account_id, $a->registered_msisdn, $a->status]);   // EcoMobile's own IDs from 20000001
+        $this->assertSame(['3055550170'], $this->pins['20000001']);
         $first = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('method', 'createAccount');
-        $this->assertSame([md5('not-a-real-key3055550170'), 'CUST', 'ECOMOBILEAPI', 'PAYGo', 'Unlimited'],
+        $this->assertSame([md5('not-a-real-key20000001'), 'CUST', 'ECOMOBILEAPI', 'PAYGo', 'Unlimited'],
             [$first['check'], $first['customer'], $first['dnisSet'], $first['retailPlan'], $first['unlimitedRatePlan']]);
 
         $line->update(['msisdn' => '3055550171']);   // number change
-        $this->assertSame(['3055550171', '3055550170'], [$a->fresh()->registered_msisdn, $a->fresh()->pin]);   // same PIN, new number
-        $this->assertContains('3055550171', $this->pins['3055550170']);
+        $this->assertSame(['3055550171', '20000001'], [$a->fresh()->registered_msisdn, $a->fresh()->pin]);   // same account, new number
+        $this->assertSame(['3055550171'], $this->pins['20000001']);   // the old number came off
         $this->assertSame(1, \App\Models\SupplierCall::where('supplier', 'networkip')->where('operation', 'createAccount')->count());
         $this->assertArrayNotHasKey('check', \App\Models\SupplierCall::where('supplier', 'networkip')->first()->request);   // never logged
     }
@@ -115,10 +115,10 @@ class NetworkIpTest extends StaffTestCase
         $mk('ILD-UNL', 'unlimited');
         $mk('ILD-PAYGO', 'paygo');
         $this->staff('admin');
-        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('International calling')->assertSee('Set (…0170)');
+        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('International calling')->assertSee('Set (…0001)');   // account 20000001
         $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-UNL', 'free' => '1', 'reason' => 'courtesy'])->assertSessionHas('ok', 'ILD-UNL given free.');
         $reload = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('method', 'requestAccountReload');
-        $this->assertSame(['UILD', 'Unlimited', '10.00', '3055550170'], [$reload['transCode'], $reload['retailPlan'], $reload['adjustment'], $reload['account']]);
+        $this->assertSame(['UILD', 'Unlimited', '10.00', '20000001'], [$reload['transCode'], $reload['retailPlan'], $reload['adjustment'], $reload['account']]);   // account 20000001
         $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-PAYGO', 'free' => '0', 'reason' => 'bought'])->assertSessionHas('ok');
         $this->assertSame(['RILD', 'PAYGo'], array_values(collect(Http::recorded()->map(fn ($x) => $x[0]->data())->where('method', 'requestAccountReload')->last())->only(['transCode', 'retailPlan'])->all()));
         config(['services.networkip.trans_code_promo' => '']);   // a kind with no code is not sent

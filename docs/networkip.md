@@ -31,7 +31,7 @@ switch-over the BSS takes each customer's existing account from NetworkIP this w
 
 | Line event | NetworkIP call | Check built on |
 |---|---|---|
-| Activation | createAccount (reference1 = the line's EcoMobile enrollment ID), then addRegisteredPhoneNumber | account; phone number |
+| Activation | createAccount: account ID 20000001 upward (20000000 + the line's NetworkIP record; Telgoo5 keeps its own numbering), reference1 = the line's EcoMobile enrollment ID; then addRegisteredPhoneNumber | account; phone number |
 | MDN change | removeRegisteredPhoneNumber (old), addRegisteredPhoneNumber (new) | phone number |
 | Deactivation | removeRegisteredPhoneNumber; the account stays tied to the enrollment | phone number |
 | Reactivation | addRegisteredPhoneNumber on the same account | phone number |

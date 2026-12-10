@@ -14,6 +14,9 @@ use App\Models\Plan;
  */
 class IldService
 {
+    /** The first NetworkIP account ID for lines the BSS activates (owner, Dec 10 2026). */
+    public const FIRST_ACCOUNT = 20000001;
+
     public function __construct(private NetworkIp $nip)
     {
     }
@@ -38,18 +41,15 @@ class IldService
         }
         $steps = [];
         if (! $acct->pin) {
-            $pin = $this->nip->findPin($mdn);
-            if ($pin === null) {
-                $r = $this->nip->createAccount($mdn, (string) $line->enrollment_id);
-                if (! $r['ok']) {
-                    return $this->failed($acct, $line, 'PIN not created: '.$r['message'], $by);
-                }
-                $pin = (string) ($r['data']['pin'] ?? '') ?: $mdn;   // EcoMobile's PINs are the line's number at creation
-                $steps[] = 'PIN created';
-            } else {
-                $steps[] = 'PIN found';
+            // direct BSS activations: EcoMobile's own account IDs, 20000001 upward (owner, Dec 10 2026); Telgoo5's lines keep
+            // Telgoo5's numbering. One per line's NetworkIP record, so the same ID is asked for again after a failure.
+            $account = (string) (self::FIRST_ACCOUNT - 1 + $acct->id);
+            $r = $this->nip->createAccount($account, (string) $line->enrollment_id);
+            if (! $r['ok'] && $r['fault'] !== '2003') {   // 2003: already made by an earlier try
+                return $this->failed($acct, $line, 'Account '.$account.' not created: '.$r['message'], $by);
             }
-            $acct->update(['pin' => $pin]);
+            $acct->update(['pin' => $account, 'netip_account_id' => $account]);
+            $steps[] = 'account '.$account.' created';
         }
         if ($acct->registered_msisdn !== $mdn) {
             // a number change: the old number comes off the account first (removeRegisteredPhoneNumber)
