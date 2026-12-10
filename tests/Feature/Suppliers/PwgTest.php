@@ -165,6 +165,43 @@ XML;
         $this->assertSame([], $result->data);
     }
 
+    public function test_duplicate_transaction_refusal_is_sent_again_after_a_short_wait(): void
+    {
+        $dup = str_replace(['GENS-0031', 'SIM NOT FOUND'], ['ERR', 'Transaction ID can not be duplicate..'], self::FAILURE);
+        $n = 0;
+        Http::fake(function () use (&$n, $dup) {
+            return Http::response(++$n <= 2 ? $dup : self::SERVICE_INFO);
+        });
+
+        $result = $this->supplier(['query_retries' => 0])->lineInquiry('9045550101');
+
+        $this->assertTrue($result->ok());
+        $this->assertSame(3, $n);
+        $this->assertCount(2, $this->pwgWaits);
+        $this->assertGreaterThanOrEqual(1.0, $this->pwgWaits[0]);
+    }
+
+    public function test_duplicate_transaction_resends_stop_after_three(): void
+    {
+        $dup = str_replace('SIM NOT FOUND', 'Transaction ID can not be duplicate..', self::FAILURE);
+        Http::fake([self::URL => Http::response($dup)]);
+
+        $result = $this->supplier(['query_retries' => 0])->querySim('8901260000000001236');
+
+        $this->assertSame(Outcome::Failed, $result->outcome);
+        Http::assertSentCount(1 + Client::DUPLICATE_RESENDS);
+    }
+
+    public function test_other_refusals_are_not_resent(): void
+    {
+        Http::fake([self::URL => Http::response(self::FAILURE)]);
+
+        $this->supplier(['query_retries' => 1])->querySim('8901260000000009999');
+
+        Http::assertSentCount(1);
+        $this->assertSame([], $this->pwgWaits);
+    }
+
     public function test_line_inquiry_finds_plan_expiry_balances_and_features(): void
     {
         Http::fake([self::URL => Http::response(self::SERVICE_INFO)]);

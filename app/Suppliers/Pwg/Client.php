@@ -21,10 +21,18 @@ use SimpleXMLElement;
  * - State-changing calls are sent once (a timeout is Outcome::Unknown); queries are retried (config query_retries).
  * - PWG accepts requests only from the server's registered IP, and allows 8 transactions a second per MVNO for all
  *   callers together (portal, Telgoo5 and the BSS).
+ * - PWG numbers each request itself; when two requests on our PWG account (portal, Telgoo5 and the BSS share it) get
+ *   the same number, PWG refuses one with "Transaction ID can not be duplicate" and does nothing with it. That refusal
+ *   is sent again after a short wait (DUPLICATE_RESENDS times), for changes too: nothing was done.
  */
 class Client
 {
     private const NS = 'http://www.oss.vcarecorporation.com/oss';
+
+    public const DUPLICATE_RESENDS = 3;
+
+    /** How the client waits before a resend, in seconds (tests replace it so they never wait). @var (callable(float): void)|null */
+    public static $sleep = null;
 
     /** @param  array<string, mixed>  $config  config('suppliers.pwg') */
     public function __construct(private readonly array $config) {}
@@ -74,8 +82,27 @@ class Client
             .'<request type="'.$e($type).'">'.$body.'</request></wholeSaleApi>';
     }
 
+    /** PWG's refusal of a request whose transaction number clashed with another one: PWG did nothing with it. */
+    public static function duplicateRefusal(SupplierResult $r): bool
+    {
+        return $r->outcome === Outcome::Failed && preg_match('/transaction\s*id\s*can\s*not\s*be\s*duplicate/i', (string) $r->errorMessage) === 1;
+    }
+
     /** @param  array<string, string|null>  $fields */
     private function send(string $type, array $fields, bool $stateChanging): SupplierResult
+    {
+        $result = $this->sendOnce($type, $fields, $stateChanging);
+        for ($i = 1; $i <= self::DUPLICATE_RESENDS && self::duplicateRefusal($result); $i++) {
+            $wait = 1.1 + random_int(0, 400) / 1000;
+            self::$sleep ? (self::$sleep)($wait) : usleep((int) ($wait * 1_000_000));
+            $result = $this->sendOnce($type, $fields, $stateChanging);
+        }
+
+        return $result;
+    }
+
+    /** @param  array<string, string|null>  $fields */
+    private function sendOnce(string $type, array $fields, bool $stateChanging): SupplierResult
     {
         foreach (['clec_id', 'username', 'token', 'pin'] as $key) {
             if (empty($this->config[$key])) {
