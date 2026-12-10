@@ -12,6 +12,7 @@
         <x-slot:meta>
             <span>Code <b>{{ $plan->code }}</b></span>
             <span>Internal name <b>{{ $plan->internal_name }}</b></span>
+            <span>Telgoo5 code <b class="code">{{ $plan->t5_plan_code ?: 'none' }}</b></span>
             <span>Group <b>{{ \App\Models\Plan::GROUPS[$plan->group] }}</b></span>
             <span>Account <b>{{ \App\Models\Plan::ACCOUNT_TYPES[$plan->account_type] }}</b></span>
         </x-slot:meta>
@@ -48,6 +49,7 @@
     <x-section title="Plan details">
         <x-facts cols="2" :items="[
             'Networks' => $names($plan->networks, \App\Models\Plan::NETWORKS),
+            'Telgoo5 plan code' => $plan->t5_plan_code ?: 'None: cannot be activated or renewed through Telgoo5',
             'States' => $plan->states === null ? 'All states' : implode(', ', $plan->states),
             'Sold in' => $names($plan->channels, \App\Models\Plan::CHANNELS) ?: 'nowhere yet',
             'SIM' => $plan->byod_only ? 'Bring your own device only' : collect(['eSIM' => $plan->esim_allowed, 'Physical SIM' => $plan->physical_allowed])->filter()->keys()->implode(', '),
