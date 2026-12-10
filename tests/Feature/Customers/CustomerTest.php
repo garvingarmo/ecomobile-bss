@@ -41,12 +41,12 @@ class CustomerTest extends StaffTestCase
     public function test_admin_creates_an_account_with_a_generated_pin_then_activates_from_it(): void
     {
         $this->staff('admin');
-        $this->get('/customers')->assertOk()->assertSee('No customers yet.');    // no search
+        $this->get('/customers')->assertOk()->assertSee('No searches yet');    // no search: recent searches, not every customer
         $this->get('/lines')->assertOk();
         $this->get('/lines/new')->assertOk();
         $this->get('/customers/new')->assertOk();
         $this->post('/customers', $this->holder + $this->line())->assertRedirect();
-        $this->get('/customers')->assertOk()->assertSee((string) (1_000_000 + Customer::sole()->id));
+        $this->get('/customers?q='.(1_000_000 + Customer::sole()->id))->assertRedirect(route('staff.customers.show', Customer::sole()->id));
         $this->assertSame(['active', '33101'], [\App\Models\Line::sole()->status, \App\Models\Line::sole()->zip]);   // service ZIP = address ZIP
         $c = Customer::sole();
         $this->assertSame([(string) (1_000_000 + $c->id), '3055550142', 'maria@example.test', 'FL'], [$c->account_number, $c->phone, $c->email, $c->state]);

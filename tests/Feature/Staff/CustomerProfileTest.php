@@ -78,6 +78,23 @@ class CustomerProfileTest extends StaffTestCase
             ->assertSee('Maria Lopez')->assertSee('Liam Lopez')->assertSee('liam@example.test')->assertSee('Member');
     }
 
+    public function test_the_customers_page_shows_my_recent_searches_not_every_customer(): void
+    {
+        $line = $this->line();
+        Customer::create(['first_name' => 'Other', 'last_name' => 'Person', 'pin' => '1234', 'created_by' => 'test']);
+        $this->staff('csr');
+
+        $this->get(route('staff.customers'))->assertOk()->assertSee('No searches yet')->assertDontSee('Maria Lopez')->assertDontSee('Other Person');
+        $this->get(route('staff.customers', ['q' => '(305) 555-0190']))->assertRedirect();
+        $this->get(route('staff.customers', ['q' => 'nobody-here']));   // found nothing: not kept
+
+        $this->get(route('staff.customers'))->assertSee('Your recent searches')->assertSee('(305) 555-0190')->assertSee('Maria Lopez')
+            ->assertSee(route('staff.customers.show', $line->customer_id))->assertDontSee('nobody-here')->assertDontSee('Other Person');
+
+        $this->staff('csr_manager');   // each staff member sees their own
+        $this->get(route('staff.customers'))->assertSee('No searches yet');
+    }
+
     public function test_wrong_pins_are_limited_and_a_look_without_verifying_needs_a_reason(): void
     {
         $c = $this->line()->customer;
