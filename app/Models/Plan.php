@@ -25,7 +25,7 @@ class Plan extends Model
     public const GROUPS = ['regular' => 'Regular', 'visitor' => 'Visitor', 'talk_text' => 'Talk & text', 'verification' => 'Verification'];
     public const STATUSES = ['draft', 'active', 'hidden', 'retired'];
     /** How a plan's new lines are activated (owner, Dec 10 2026): chosen on the plan. */
-    public const ACTIVATE_VIA = ['telgoo5' => 'Through Telgoo5', 'carrier' => 'Directly with the carrier'];
+    public const ACTIVATE_VIA = ['telgoo5' => 'Telgoo5', 'carrier' => 'Carrier direct'];
 
     public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'CSR (BSS activation screens)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
     public const NETWORKS = ['tmo' => 'T-Mobile', 'att' => 'AT&T', 'vzw' => 'Verizon'];

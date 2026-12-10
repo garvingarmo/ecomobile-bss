@@ -111,8 +111,8 @@ keeps its own slower pace (`--per-minute=30` by default) so staff pages and the 
 
 ## Which route a new line takes (owner, Dec 10 2026)
 
-- **The plan decides**: Plans > Edit details > *Activate through*: **Through Telgoo5** (needs the Telgoo5 plan code) or
-  **Directly with the carrier** (needs a carrier plan linked). Existing plans started as Telgoo5 when they had a Telgoo5
+- **The plan decides**: Plans > Edit details > *Activate through*: **Telgoo5** (needs the Telgoo5 plan code) or
+  **Carrier direct** (needs a carrier plan linked). Existing plans started as Telgoo5 when they had a Telgoo5
   code. Through Telgoo5 also needs New activations through Telgoo5 on and the carrier's Telgoo5 code.
 - **Which screens offer a plan** is the plan's *Sold in* channels: **CSR** = the BSS activation screens (New activation,
   Add a line; the direct form on a customer's page lists the CSR plans activated directly with the carrier), Dealer portal,
