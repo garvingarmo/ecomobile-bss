@@ -58,6 +58,9 @@ class NetworkIp
         $fault = (string) ($data['faultCode'] ?? '');
         $ok = $status >= 200 && $status < 300 && $fault === '0';
         $message = $ok ? 'OK' : ($why ?? (($data['faultString'] ?? '') ?: ($status ? 'HTTP '.$status : 'no answer')));
+        if (! $ok && isset(self::FAULTS[$fault])) {
+            $message .= ' ('.$fault.': '.self::FAULTS[$fault].')';
+        }
         try {
             $mask = fn (array $a) => array_map(fn ($v) => is_string($v) && strlen($v) >= 8 ? str_repeat('*', strlen($v) - 4).substr($v, -4) : $v,
                 array_diff_key($a, ['check' => 1, 'username' => 1]));
@@ -72,22 +75,49 @@ class NetworkIp
         return ['ok' => $ok, 'fault' => $fault, 'message' => $message, 'data' => $data];
     }
 
-    /** Read-only: the PIN registered to a phone number, with NetworkIP's answer. @return array{ok: bool, pin: ?string, message: string, data: array} */
+    /** NetworkIP's fault codes in words (Nitrogen API reference, Dec 2026). */
+    public const FAULTS = ['2000' => 'username or check key not accepted', '2054' => 'the PIN is terminated', '2057' => 'too many requests: blocked for about 30 minutes',
+        '7001' => 'this login is not allowed to use this method', '7003' => 'a value was not accepted', '7012' => 'this login has no access to it (it belongs to another NetworkIP customer)',
+        '7015' => 'not found', '7018' => 'it belongs to another NetworkIP customer', '7019' => 'no such PIN or account'];
+
+    /**
+     * Read-only: an account by its ID (getAccountDetails, check on the account). Tells whether this login can see an
+     * account, e.g. one Telgoo5 made (7012 / 7018: another NetworkIP customer's).
+     *
+     * @return array{ok: bool, fault: string, message: string, data: array<string, string>}
+     */
+    public function account(string $account): array
+    {
+        return $this->call('getAccountDetails', $account, ['account' => $account, 'customer' => (string) config('services.networkip.customer'),
+            'dnisSet' => self::DNIS_SET, 'subCustomer' => (string) config('services.networkip.sub_customer', '')]);
+    }
+
+    /**
+     * Read-only: the account registered to a phone number (owner, Dec 10 2026: findAccountByRegisteredPhoneNumber returns
+     * the account number, e.g. Telgoo5's NETIP ACCOUNT ID, with its balances), else the PIN it would use
+     * (findPinByRegisteredPhoneNumber). The 10 digits first, then 1 + the 10 digits. 'pin' holds the account number found.
+     *
+     * @return array{ok: bool, pin: ?string, message: string, data: array, as?: string}
+     */
     public function lookup(string $phone): array
     {
-        // the number as 10 digits first; NetworkIP may hold it with the country code (1 + 10 digits), tried when not found
-        foreach (array_unique([$phone, strlen($phone) === 10 ? '1'.$phone : $phone]) as $i => $form) {
-            $r = $this->call('findPinByRegisteredPhoneNumber', $form, ['phoneNumber' => $form]);
-            $pin = (string) ($r['data']['pin'] ?? '');
-            $found = ['ok' => $r['ok'], 'pin' => $pin !== '' ? $pin : null, 'message' => $r['message'], 'data' => $r['data'], 'as' => $form];
-            // an HTTP error or a found PIN ends it; "not found" tries the other form
-            if ($pin !== '' || str_starts_with((string) $r['message'], 'HTTP') || ($r['data']['faultCode'] ?? '') === '') {
-                return $found;
+        $c = (array) config('services.networkip');
+        $first = null;
+        foreach (array_unique([$phone, strlen($phone) === 10 ? '1'.$phone : $phone]) as $form) {
+            foreach (['findAccountByRegisteredPhoneNumber', 'findPinByRegisteredPhoneNumber'] as $method) {
+                $fields = ['phoneNumber' => $form] + ($method === 'findAccountByRegisteredPhoneNumber' ? ['customer' => (string) ($c['customer'] ?? ''), 'dnisSet' => self::DNIS_SET] : []);
+                $r = $this->call($method, $form, $fields);
+                $id = (string) ($r['data']['account'] ?? ($r['data']['pin'] ?? ''));
+                $found = ['ok' => $r['ok'], 'pin' => $id !== '' ? $id : null, 'message' => $r['message'], 'data' => $r['data'], 'as' => $form];
+                // found, or no answer / not accepted (an HTTP error, a bad username / key): stop; "not found" tries the next way
+                if ($id !== '' || str_starts_with((string) $r['message'], 'HTTP') || ($r['data']['faultCode'] ?? '') === '' || ($r['data']['faultCode'] ?? '') === '2000') {
+                    return $found;
+                }
+                $first ??= $found;
             }
-            $first ??= $found;
         }
 
-        return $first ?? $found;
+        return $first;
     }
 
     /** The PIN registered to a phone number, or null. */

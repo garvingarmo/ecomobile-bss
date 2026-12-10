@@ -63,6 +63,21 @@ class IntegrationController
         return redirect()->route('staff.integrations.show', $key);
     }
 
+    /** NetworkIP: look up an account by its ID (read-only), to see whether this login can reach it. */
+    public function networkipAccount(Request $request, \App\Ild\NetworkIp $nip): RedirectResponse
+    {
+        $d = $request->validate(['account' => ['required', 'regex:/^\d{5,16}$/']], ['account.regex' => 'An account ID is 5 to 16 digits.']);
+        $back = redirect()->route('staff.integrations.show', 'networkip');
+        if (! $nip->configured()) {
+            return $back->withErrors(['account' => 'Set the NetworkIP keys first.']);
+        }
+        $r = $nip->account($d['account']);
+        $show = collect($r['data'])->only(['account', 'customer', 'subCustomer', 'dnisSet', 'accountStatus', 'retailPlan', 'ildBalance', 'ildExpire', 'promoBalance',
+            'promoExpire', 'unlimitedEnabled', 'unlimitedExpire', 'lastUseDate', 'callCount'])->filter(fn ($v) => $v !== '')->all();
+
+        return $back->with('networkip_account', ['account' => $d['account'], 'ok' => $r['ok'], 'message' => $r['message'], 'data' => $r['ok'] ? $show : []]);
+    }
+
     /** Change the Telispire password now (normally automatic on the 1st): authenticator code and reason. */
     public function telispirePassword(Request $request, TwoFactor $twoFactor, \App\Integrations\TelispirePassword $rotation): RedirectResponse
     {

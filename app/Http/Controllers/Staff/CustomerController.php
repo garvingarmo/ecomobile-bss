@@ -166,8 +166,14 @@ class CustomerController
             $line->forceFill(['t5_data' => ['netip_account' => $r['pin']] + (array) $line->t5_data])->saveQuietly();
         }
 
-        return ['found' => (bool) $r['pin'], 'account' => $r['pin'], 'status' => $r['data']['pinStatus'] ?? null,
-            'message' => $r['pin'] ? 'Account '.$r['pin'].(! empty($r['data']['pinStatus']) ? ' · '.$r['data']['pinStatus'] : '')
+        $status = $r['data']['accountStatus'] ?? ($r['data']['pinStatus'] ?? null);
+        $bal = collect(['ILD $' => $r['data']['ildBalance'] ?? null, 'promo $' => $r['data']['promoBalance'] ?? null])->filter(fn ($v) => is_numeric($v))
+            ->map(fn ($v, $k) => $k.number_format((float) $v, 2))->implode(', ');
+        $unl = ($r['data']['unlimitedEnabled'] ?? '') === 'true' ? 'unlimited until '.($r['data']['unlimitedExpire'] ?? '?') : '';
+
+        return ['found' => (bool) $r['pin'], 'account' => $r['pin'], 'status' => $status,
+            'message' => $r['pin'] ? 'Account '.$r['pin'].($status ? ' · '.(['A' => 'active', 'I' => 'inactive', 'T' => 'terminated', 'S' => 'suspended'][$status] ?? $status) : '')
+                .($unl ? ' · '.$unl : '').($bal ? ' · '.$bal : '')
                 : ($connected ? 'No NetworkIP account on this number (NetworkIP: '.$r['message'].')' : 'NetworkIP did not answer ('.$r['message'].')')];
     }
 

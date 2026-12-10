@@ -41,6 +41,11 @@ class NetworkIpTest extends StaffTestCase
                 'createAccount' => tap($ok(), function () use ($f) { $this->pins[$f['account']] = []; }),
                 'addRegisteredPhoneNumber' => tap($ok(), function () use ($f) { $this->pins[$f['pin']][] = $f['phoneNumber']; }),
                 'requestAccountReload' => $ok(['unlimitedEnabled' => 'true']),
+                'findAccountByRegisteredPhoneNumber' => ($acct = collect($this->pins)->search(fn ($n) => in_array($f['phoneNumber'], $n, true))) !== false
+                    ? $ok(['account' => $acct, 'customer' => 'CUST', 'accountStatus' => 'A', 'ildBalance' => '1.5', 'unlimitedEnabled' => 'true', 'unlimitedExpire' => '2026-12-31'])
+                    : Http::response('faultCode=7015&faultString=NO_DATA_FOUND'),
+                'getAccountDetails' => isset($this->pins[$f['account']]) ? $ok(['account' => $f['account'], 'customer' => 'CUST', 'accountStatus' => 'A', 'ildBalance' => '2.5'])
+                    : Http::response('faultCode=7012&faultString=NO_ACCESS'),
                 default => Http::response('faultCode=1&faultString=unknown'),
             };
         });
@@ -151,7 +156,7 @@ class NetworkIpTest extends StaffTestCase
         $line->forceFill(['managed_by' => 'telgoo5'])->saveQuietly();
         $this->staff('csr');
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
-        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Account 10000897')->assertDontSee('Not set up');
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Account 10000897 · active · unlimited until 2026-12-31 · ILD $1.50')->assertDontSee('Not set up');
         $this->assertSame('10000897', $line->fresh()->t5_data['netip_account']);
         $this->get(route('staff.customers.show', $line->customer))->assertSee('10000897');   // overview
         $this->get(route('staff.lines', ['run' => 'telgoo5']))->assertOk()->assertSee('(619) 677-7775');
@@ -165,6 +170,20 @@ class NetworkIpTest extends StaffTestCase
         $r = app(\App\Ild\NetworkIp::class)->lookup('6196777775');
         $this->assertSame(['10000897', '16196777775'], [$r['pin'], $r['as']]);
         $none = app(\App\Ild\NetworkIp::class)->lookup('6196770000');
-        $this->assertSame([null, 'PIN not found'], [$none['pin'], $none['message']]);
+        $this->assertSame([null, 'NO_DATA_FOUND (7015: not found)'], [$none['pin'], $none['message']]);   // the first answer: by account
+    }
+
+    /** Integrations > NetworkIP > Look up an account: found, or NetworkIP's refusal in words (another customer's account). */
+    public function test_an_account_is_looked_up_by_its_id_read_only(): void
+    {
+        $this->pins['20000001'] = [];
+        $this->staff('admin');
+        $this->post(route('staff.integrations.networkip-account'), ['account' => '20000001'])->assertRedirect(route('staff.integrations.show', 'networkip'));
+        $this->get(route('staff.integrations.show', 'networkip'))->assertSee('Found: this login can see account 20000001')->assertSee('2.5');
+        $this->post(route('staff.integrations.networkip-account'), ['account' => '10000897']);
+        $this->get(route('staff.integrations.show', 'networkip'))->assertSee('7012: this login has no access to it (it belongs to another NetworkIP customer)');
+        $this->post(route('staff.integrations.networkip-account'), ['account' => 'abc'])->assertSessionHasErrors('account');
+        $this->staff('csr_manager');
+        $this->post(route('staff.integrations.networkip-account'), ['account' => '20000001'])->assertForbidden();
     }
 }

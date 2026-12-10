@@ -71,6 +71,24 @@
         </x-section>
     @endif
 
+    @if ($key === 'networkip')
+        <x-section title="Look up an account" lead="Read-only (getAccountDetails): whether this NetworkIP login can see an account, e.g. the NETIP ACCOUNT ID Telgoo5 shows for a customer.">
+            <form method="post" action="{{ route('staff.integrations.networkip-account') }}" class="pf-form">@csrf
+                <input type="text" name="account" inputmode="numeric" maxlength="16" required placeholder="Account ID, e.g. 10000897" aria-label="Account ID" value="{{ old('account', session('networkip_account.account')) }}">
+                <button class="btn" type="submit">Look up</button>
+                @error('account')<div class="err">{{ $message }}</div>@enderror
+            </form>
+            @if ($a = session('networkip_account'))
+                @if ($a['ok'])
+                    <div class="msg ok" style="margin:12px 0 8px">Found: this login can see account {{ $a['account'] }}.</div>
+                    <x-facts cols="2" :items="$a['data']" />
+                @else
+                    <div class="msg bad" style="margin:12px 0 0">Account {{ $a['account'] }}: {{ $a['message'] }}</div>
+                @endif
+            @endif
+        </x-section>
+    @endif
+
     @if ($key === 'telispire')
         @php
             $pw = ((array) ($row?->secrets_meta ?? []))[\App\Integrations\TelispirePassword::ENV] ?? null;
