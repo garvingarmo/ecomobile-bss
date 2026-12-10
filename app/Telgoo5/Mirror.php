@@ -152,7 +152,14 @@ class Mirror
             'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null,
             // the line's own holder in Telgoo5: a family member keeps its own name, contact and Telgoo5 account here,
             // since its line sits on the main line's account (owner, Dec 10 2026: shown on the family's lines)
-            'holder' => self::holder($d)];
+            'holder' => self::holder($d, $live)];
+        // Telgoo5's customer_info answers a family member's line with the main line holder's details (owner, Dec 10
+        // 2026: Mark is the main line, Sharon and Ryan the members). The member's own holder from the download is kept.
+        $isMemberLine = $parent !== '' && $parent !== Bridge::ten($u('mdn'));
+        $had = (array) (((array) ($line?->t5_data ?? []))['holder'] ?? []);
+        if ($live && ($had['source'] ?? null) === 'download' && ($isMemberLine || ! empty(((array) ($line?->t5_data ?? []))['family']['main']))) {
+            $values['t5_data']['holder'] = $had;
+        }
         // keys this copy does not set (e.g. the NetworkIP account) are kept
         $values['t5_data'] += array_diff_key((array) ($line?->t5_data ?? []), $values['t5_data']);
         // the number: a line still in service holds it; a past line keeps it only as its former number (Telgoo5 reuses
@@ -192,7 +199,7 @@ class Mirror
     }
 
     /** The line holder's own details from Telgoo5 (name, contact, Telgoo5 customer and account number, service address). */
-    private static function holder(array $d): ?array
+    public static function holder(array $d, bool $live = true): ?array
     {
         $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
         $name = trim(ucwords(strtolower($u('first_name'))).' '.ucwords(strtolower($u('last_name'))));
@@ -201,7 +208,7 @@ class Mirror
         $h = array_filter(['name' => $name, 'email' => strtolower($u('email_id') ?: $u('email')), 'phone' => Bridge::ten($u('alternate_mobile_no')),
             'customer_id' => $u('customer_id'), 'account_no' => $u('account_no'), 'address' => $address], fn ($v) => $v !== '');
 
-        return $h ?: null;
+        return $h ? $h + ['source' => $live ? 'telgoo5' : 'download'] : null;
     }
 
     /** The mailing address (customer_info's mailing_*, else the download's billing address) when it differs from the service address. */

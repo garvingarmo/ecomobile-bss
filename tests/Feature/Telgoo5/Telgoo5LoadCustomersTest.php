@@ -207,4 +207,35 @@ class Telgoo5LoadCustomersTest extends \Tests\Feature\Staff\StaffTestCase
         app(\App\Telgoo5\Mirror::class)->sync(['enrollment_id' => 'A602', 'customer_id' => '962', 'account_no' => '77001', 'mdn' => '6195550602', 'status' => 'Active', 'first_name' => 'KID']);
         $this->assertSame('Holder', $holder->fresh()->first_name);
     }
+
+    /** Telgoo5 answers a member's line with the main holder's name: the member's own holder comes from the files and stays. */
+    public function test_holders_from_the_files_and_a_refresh_keeps_a_members_own_holder(): void
+    {
+        $mirror = app(\App\Telgoo5\Mirror::class);
+        $plan = (string) \App\Models\Plan::where('kind', 'plan')->value('t5_plan_code');
+        $base = ['status' => 'Active', 'carrier' => 'TMB', 'plan_code' => $plan, 'last_name' => 'TIERNAN'];
+        $mirror->sync($base + ['enrollment_id' => 'M1', 'customer_id' => '1', 'mdn' => '2066604952', 'first_name' => 'MARK', 'child_info' => ['K1' => ['mdn' => '2068186390']]]);
+        $kid = $mirror->sync($base + ['enrollment_id' => 'K1', 'customer_id' => '2', 'mdn' => '2068186390', 'first_name' => 'MARK',
+            'parent_info' => ['telephone_number' => '2066604952']]);   // Telgoo5's answer: the main holder's name
+        $this->assertSame('Mark Tiernan', $kid->fresh()->holder()['name']);
+
+        $this->write('people.csv', [
+            ['Enrollment ID' => 'K1', 'First Name' => 'SHARON', 'Last Name' => 'TIERNAN', 'Account Number' => '7002', 'Cellular Phone' => '2068186390', 'Main MDN' => '2066604952'],
+            ['Enrollment ID' => 'M1', 'First Name' => 'MARK', 'Last Name' => 'TIERNAN', 'Account Number' => '7001', 'Cellular Phone' => '2066604952', 'Main MDN' => '2066604952'],
+            ['Enrollment ID' => 'X9', 'First Name' => 'NOT', 'Last Name' => 'HERE', 'Cellular Phone' => '6195559999'],
+        ]);
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--holders' => true])
+            ->expectsOutputToContain('Line holders would be written: 2 (of them on family member lines: 1)')->expectsOutputToContain('Not in the BSS: 1')->assertSuccessful();
+        $this->assertSame('Mark Tiernan', $kid->fresh()->holder()['name']);
+        $this->artisan('telgoo5:load-customers', ['dir' => $this->dir, '--holders' => true, '--apply' => true])->assertSuccessful();
+        $this->assertSame(['Sharon Tiernan', '7002', 'download'], [$kid->fresh()->holder()['name'], $kid->fresh()->holder()['account_no'], $kid->fresh()->holder()['source']]);
+        $this->assertSame(2, Line::count());   // nothing else loaded
+
+        // Telgoo5 refreshes the member line with Mark's name again: Sharon stays; the main line takes Telgoo5's answer
+        $mirror->sync($base + ['enrollment_id' => 'K1', 'customer_id' => '2', 'mdn' => '2068186390', 'first_name' => 'MARK',
+            'parent_info' => ['telephone_number' => '2066604952']]);
+        $this->assertSame('Sharon Tiernan', $kid->fresh()->holder()['name']);
+        $mirror->sync($base + ['enrollment_id' => 'M1', 'customer_id' => '1', 'mdn' => '2066604952', 'first_name' => 'MARKUS', 'child_info' => ['K1' => ['mdn' => '2068186390']]]);
+        $this->assertSame('Markus Tiernan', Line::where('t5_enrollment_id', 'M1')->sole()->holder()['name']);
+    }
 }

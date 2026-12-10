@@ -21,7 +21,8 @@ class Telgoo5LoadCustomers extends Command
 {
     protected $signature = 'telgoo5:load-customers {dir : folder holding the CSV files} {--apply : load them (otherwise a dry run)} {--refresh : also update lines already in the BSS} {--examples= : show up to 10 examples (no personal details) of: no-number, in-service-shared-number, unknown-status, shared-account}'
         .' {--skip-never-activated : leave out past applications that never got a number or SIM}'
-        .' {--group-by-account : lines sharing a Telgoo5 Account Number go on one BSS account (families)}';
+        .' {--group-by-account : lines sharing a Telgoo5 Account Number go on one BSS account (families)}'
+        .' {--holders : only write each line\'s own holder (name, contact, Telgoo5 account) from the files onto lines already in the BSS; nothing else changes}';
 
     protected $description = 'Load Telgoo5 customers (current and past) from its CSV download, flagged as run by Telgoo5';
 
@@ -44,6 +45,47 @@ class Telgoo5LoadCustomers extends Command
         'planexpirydate' => 'plan_expiry_date', 'planexpirationdate' => 'plan_expiry_date', 'expirydate' => 'plan_expiry_date',
         'walletbalance' => 'wallet_balance', 'carrier' => 'carrier', 'pin' => 'pin', 'accountpin' => 'pin',
     ];
+
+    /**
+     * Each line's own holder from the files (owner, Dec 10 2026): Telgoo5's customer_info gives a family member's line
+     * the main line holder's details, so the member's own name, contact and Telgoo5 account come from the download.
+     */
+    private function holders(array $rows, bool $apply): int
+    {
+        $n = ['written' => 0, 'same' => 0, 'not_in_bss' => 0, 'no_details' => 0, 'members' => 0];
+        foreach ($rows as $r) {
+            $d = $this->customerInfo($r);
+            $e = strtoupper((string) ($d['enrollment_id'] ?? ''));
+            $line = $e !== '' ? Line::where('t5_enrollment_id', $e)->first() : null;
+            if ($line === null) {
+                $n['not_in_bss']++;
+
+                continue;
+            }
+            $h = Mirror::holder($d, false);
+            if ($h === null) {
+                $n['no_details']++;
+
+                continue;
+            }
+            $t5 = (array) ($line->t5_data ?? []);
+            if (array_diff_key((array) ($t5['holder'] ?? []), ['source' => 1]) == array_diff_key($h, ['source' => 1]) && ($t5['holder']['source'] ?? '') === 'download') {
+                $n['same']++;
+
+                continue;
+            }
+            $n['written']++;
+            $n['members'] += (int) (! empty($t5['family']['main']) || $this->isMember($r));
+            if ($apply) {
+                $line->forceFill(['t5_data' => ['holder' => $h] + $t5])->saveQuietly();
+            }
+        }
+        $verb = $apply ? 'written' : 'would be written';
+        $this->info("Line holders {$verb}: {$n['written']} (of them on family member lines: {$n['members']}). Already the same: {$n['same']}."
+            ." Not in the BSS: {$n['not_in_bss']}. No name or contact in the files: {$n['no_details']}.");
+
+        return self::SUCCESS;
+    }
 
     private const DATES = ['dob', 'approved_date', 'approved_date2', 'approved_date3', 'disconnection_date', 'plan_expiry_date'];
 
@@ -104,6 +146,9 @@ class Telgoo5LoadCustomers extends Command
             $this->examples($rows, (string) $this->option('examples'));
 
             return self::SUCCESS;
+        }
+        if ($this->option('holders')) {
+            return $this->holders($rows, $apply);
         }
         $status = [];
         $members = 0;
