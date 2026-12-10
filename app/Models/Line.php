@@ -23,6 +23,25 @@ class Line extends Model
     }
 
     /** Still run by Telgoo5 (docs/telgoo5-bridge.md): the BSS only reads it and passes actions through. */
+    /**
+     * Who uses this line: Telgoo5's holder of the line (a family member keeps its own name, contact and Telgoo5 account
+     * number), else the account holder. Keys: name, email, phone, customer_id, account_no, address, own (true when
+     * the details are the line's own, not the account's).
+     *
+     * @return array<string, mixed>
+     */
+    public function holder(): array
+    {
+        $own = (array) (((array) ($this->t5_data ?? []))['holder'] ?? []);
+        if ($own !== []) {
+            return $own + ['own' => true];
+        }
+        $c = $this->customer;
+
+        return array_filter(['name' => $c?->name(), 'email' => $c?->email, 'phone' => $c?->phone,
+            'account_no' => $c?->t5_account_number], fn ($v) => $v !== null && $v !== '') + ['own' => false];
+    }
+
     public function byTelgoo5(): bool
     {
         return $this->managed_by === 'telgoo5' || $this->customer?->managed_by === 'telgoo5';

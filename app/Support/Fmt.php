@@ -35,6 +35,14 @@ final class Fmt
         return $d === null ? $none : $d->format('M j, Y g:i A');
     }
 
+    /** A 10-digit number as (619) 555-0101; anything else as given. */
+    public static function phone(?string $n, string $none = '–'): string
+    {
+        $n = trim((string) $n);
+
+        return $n === '' ? $none : (preg_replace('/^(\d{3})(\d{3})(\d{4})$/', '($1) $2-$3', $n) ?? $n);
+    }
+
     public static function number(?int $n, string $none = '–'): string
     {
         return $n === null ? $none : number_format($n);

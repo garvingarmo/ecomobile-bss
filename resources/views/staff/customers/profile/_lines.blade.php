@@ -18,6 +18,7 @@
         $esim = $l->is_esim || \App\Inventory\EsimQr::isEsim($l);
         $t5Line = $l->byTelgoo5();
         $t5d = (array) ($l->t5_data ?? []);
+        $holder = $l->holder();
         $planName = $t5Line && ! empty($t5d['plan_name']) ? $t5d['plan_name'] : $l->plan->name;
         if ($t5Line) {
             $cents = $t5d['plan_price_cents'] ?? $t5d['renewal_cents'] ?? null;
@@ -34,7 +35,7 @@
         <div class="pf-lines" role="list">
             @foreach ($lines as $o)
                 <a role="listitem" href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}" @class(['pf-linepick', 'on' => $o->id === $l->id])>
-                    <b>{{ $o->numberLabel() }}</b>{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
+                    <b>{{ $o->numberLabel() }}</b>@if (! empty($o->holder()['name'])){{ $o->holder()['name'] }} · @endif{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
                 </a>
             @endforeach
         </div>
@@ -74,6 +75,8 @@
 
             <div style="margin-top:16px">
                 <x-facts cols="2" :items="[
+                    'Line holder' => $holder['name'] ?? null,
+                    'Holder contact' => implode(' · ', array_filter([$holder['email'] ?? null, isset($holder['phone']) ? Fmt::phone($holder['phone']) : null])) ?: null,
                     'MDN' => $l->numberLabel(),
                     'SIM (ICCID)' => $l->iccid,
                     'IMEI' => $l->imei,
@@ -90,6 +93,7 @@
                     'Billing code' => $l->billingCode?->code,
                     'EcoMobile enrollment ID' => $l->enrollment_id,
                     'Telgoo5 enrollment ID' => $l->t5_enrollment_id,
+                    'Telgoo5 account number' => $t5Line ? ($holder['account_no'] ?? $c->t5_account_number) : null,
                     'NetIP account ID' => $ild?->netip_account_id ?? ($netip['account'] ?? ($l->t5_data['netip_account'] ?? ($ild ? 'Not known yet' : ($netip['message'] ?? 'No ILD account')))),
                     'Activated' => $l->activated_at ? Fmt::dateTime($l->activated_at) : null,
                 ]" />

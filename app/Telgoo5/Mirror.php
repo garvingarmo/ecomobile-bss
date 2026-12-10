@@ -149,7 +149,12 @@ class Mirror
             // Telgoo5's device field sometimes holds something other than an IMEI (14 to 16 digits): kept as given, here only
             'esn_as_given' => $u('esn_number') !== '' && self::imei($u('esn_number')) === null ? mb_substr($u('esn_number'), 0, 40) : null,
             'sim_as_given' => ($bad = Bridge::iccid($d)) !== null && (strlen($bad) < 18 || strlen($bad) > 22) ? mb_substr($u('sim'), 0, 40) : null,
-            'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null];
+            'disconnected' => self::day($u('disconnection_date')), 'disconnection_reason' => $u('disconnection_reason') ?: null,
+            // the line's own holder in Telgoo5: a family member keeps its own name, contact and Telgoo5 account here,
+            // since its line sits on the main line's account (owner, Dec 10 2026: shown on the family's lines)
+            'holder' => self::holder($d)];
+        // keys this copy does not set (e.g. the NetworkIP account) are kept
+        $values['t5_data'] += array_diff_key((array) ($line?->t5_data ?? []), $values['t5_data']);
         // the number: a line still in service holds it; a past line keeps it only as its former number (Telgoo5 reuses
         // numbers). A past line holding the number gives it up; another line in service holding it is a conflict.
         $mdn = Bridge::ten($u('mdn'));
@@ -184,6 +189,19 @@ class Mirror
         }
 
         return $line;
+    }
+
+    /** The line holder's own details from Telgoo5 (name, contact, Telgoo5 customer and account number, service address). */
+    private static function holder(array $d): ?array
+    {
+        $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
+        $name = trim(ucwords(strtolower($u('first_name'))).' '.ucwords(strtolower($u('last_name'))));
+        $address = implode(', ', array_filter([trim($u('service_address_one').' '.$u('service_address_two')), ucwords(strtolower($u('service_city'))),
+            trim(strtoupper(substr($u('service_state'), 0, 2)).' '.substr(preg_replace('/\D/', '', $u('service_zip') ?: $u('zip_code')), 0, 5))]));
+        $h = array_filter(['name' => $name, 'email' => strtolower($u('email_id') ?: $u('email')), 'phone' => Bridge::ten($u('alternate_mobile_no')),
+            'customer_id' => $u('customer_id'), 'account_no' => $u('account_no'), 'address' => $address], fn ($v) => $v !== '');
+
+        return $h ?: null;
     }
 
     /** The mailing address (customer_info's mailing_*, else the download's billing address) when it differs from the service address. */

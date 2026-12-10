@@ -106,6 +106,28 @@ class Telgoo5MirrorTest extends TestCase
         $this->assertSame('deactivated', \App\Telgoo5\Bridge::status(['status' => 'Inactive', 'disconnection_date' => '2025-08-26']));
     }
 
+    public function test_each_family_line_keeps_its_own_holder_and_the_profile_shows_them(): void
+    {
+        $m = app(Mirror::class);
+        $main = $m->sync($this->row(['enrollment_id' => 'H1000', 'customer_id' => '31000', 'account_no' => '500100', 'mdn' => '6195551000',
+            'first_name' => 'ANNA', 'last_name' => 'TIERNAN', 'email_id' => 'anna@example.com', 'child_info' => ['H1001' => ['mdn' => '6195551001']]]));
+        $kid = $m->sync($this->row(['enrollment_id' => 'H1001', 'customer_id' => '31001', 'account_no' => '500101', 'mdn' => '6195551001',
+            'first_name' => 'LIAM', 'last_name' => 'TIERNAN', 'email_id' => 'liam@example.com', 'child_info' => [],
+            'parent_info' => ['telephone_number' => '6195551000']]));
+
+        $this->assertSame($main->customer_id, $kid->customer_id);
+        $this->assertSame('Anna Tiernan', $main->customer->name());   // the member's row does not rename the account
+        $this->assertSame(['name' => 'Liam Tiernan', 'email' => 'liam@example.com', 'account_no' => '500101'],
+            array_intersect_key($kid->fresh()->holder(), array_flip(['name', 'email', 'account_no'])));
+        $this->assertTrue($kid->fresh()->holder()['own']);
+
+        // a refresh keeps what the copy does not set
+        $kid->forceFill(['t5_data' => ['netip_account' => '10000897'] + (array) $kid->fresh()->t5_data])->saveQuietly();
+        $m->sync($this->row(['enrollment_id' => 'H1001', 'customer_id' => '31001', 'account_no' => '500101', 'mdn' => '6195551001',
+            'first_name' => 'LIAM', 'last_name' => 'TIERNAN', 'child_info' => [], 'parent_info' => ['telephone_number' => '6195551000']]));
+        $this->assertSame('10000897', $kid->fresh()->t5_data['netip_account']);
+    }
+
     /** Family lines copied on their own accounts come together when the main line (child_info) or a member (parent_info) is refreshed. */
     public function test_family_members_copied_alone_join_the_main_line_account(): void
     {

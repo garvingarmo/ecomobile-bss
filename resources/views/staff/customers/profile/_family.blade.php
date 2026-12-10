@@ -6,6 +6,31 @@
     $manager = auth()->user()->hasRole('csr_manager');
     $anyT5 = $lines->contains(fn ($x) => $x->byTelgoo5());
 @endphp
+@if ($lines->count() > 1)
+    @php
+        $mainNo = $lines->map(fn ($x) => $x->t5_data['family']['main'] ?? null)->filter()->first();
+    @endphp
+    <x-section title="Who uses each line" :lead="'Each line\'s own holder'.($anyT5 ? ' as Telgoo5 has them (family members keep their own name and Telgoo5 account).' : '.')" flush class="full">
+        <div class="table-scroll"><table>
+            <thead><tr><th>Line</th><th>Holder</th><th>Contact</th>@if ($anyT5)<th>Telgoo5 account</th>@endif<th>Role</th><th>Status</th><th>Plan</th></tr></thead>
+            <tbody>@foreach ($lines as $o)
+                @php
+                    $h = $o->holder();
+                    $role = ! empty($o->t5_data['family']['members']) || ($mainNo && $o->msisdn === $mainNo) ? 'Main line' : (! empty($o->t5_data['family']['main']) ? 'Member' : '–');
+                @endphp
+                <tr @class(['on' => $o->id === $l->id])>
+                    <td><a href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}">{{ $o->numberLabel() }}</a></td>
+                    <td>{{ $h['name'] ?? '–' }}@if (! $h['own'] && $o->byTelgoo5())<div class="hint">Not read from Telgoo5 yet</div>@endif</td>
+                    <td>{{ implode(' · ', array_filter([$h['email'] ?? null, isset($h['phone']) ? Fmt::phone($h['phone']) : null])) ?: '–' }}@if (! empty($h['address']))<div class="hint">{{ $h['address'] }}</div>@endif</td>
+                    @if ($anyT5)<td>{{ $h['account_no'] ?? '–' }}</td>@endif
+                    <td>{{ $role }}</td>
+                    <td><x-status :value="$o->status" /></td>
+                    <td>{{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}</td>
+                </tr>
+            @endforeach</tbody>
+        </table></div>
+    </x-section>
+@endif
 @if ($manager)
     <x-section title="Lines on this account" :lead="$lines->count().' line'.($lines->count() === 1 ? '' : 's').' on account '.$c->accountLabel().'. A new line is an activation; an existing line can be moved here or taken off.'.($anyT5 ? ' For lines run by Telgoo5, also change the family plan in Telgoo5\'s own screens (it has no API for this).' : '')" class="full">
         @error('family')<div class="msg bad" style="margin:0 0 12px">{{ $message }}</div>@enderror

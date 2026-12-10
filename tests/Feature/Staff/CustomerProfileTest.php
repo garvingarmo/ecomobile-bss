@@ -65,6 +65,19 @@ class CustomerProfileTest extends StaffTestCase
         $this->get(route('staff.customers.show', $c))->assertSee('Verify the caller')->assertDontSee('maria@example.test');
     }
 
+    public function test_a_family_shows_who_uses_each_line(): void
+    {
+        $main = $this->line();
+        $c = $main->customer;
+        $this->line(['customer_id' => $c->id, 'msisdn' => '3055550191', 'iccid' => '8901260000000001910', 'imei' => '356000000000191'])
+            ->forceFill(['t5_data' => ['holder' => ['name' => 'Liam Lopez', 'email' => 'liam@example.test', 'account_no' => '500101'], 'family' => ['main' => '3055550190']]])->saveQuietly();
+        $this->staff('csr');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'pin', 'pin' => '4821']);
+
+        $this->get(route('staff.customers.show', [$c, 'tab' => 'lines']))->assertOk()->assertSee('Who uses each line')
+            ->assertSee('Maria Lopez')->assertSee('Liam Lopez')->assertSee('liam@example.test')->assertSee('Member');
+    }
+
     public function test_wrong_pins_are_limited_and_a_look_without_verifying_needs_a_reason(): void
     {
         $c = $this->line()->customer;
