@@ -449,7 +449,11 @@ class Telgoo5Controller
                 $kind === 'plan' && $names->contains(fn ($n) => ! self::sameAllowance((string) $plan->name, $n)) ? 'data in the names differs' : null,
             ]));
             $out['rows'][] = ['plan' => $plan, 'code' => $code, 't5_name' => $t5Name, 't5' => $first, 'bss_price' => $bssPrice, 't5_price' => $t5Price,
-                'prices' => $prices, 'states_found' => count($found), 'flags' => $flags];
+                'prices' => $prices, 'states_found' => count($found), 'flags' => $flags,
+                // which carrier: the BSS plan's network and carrier plans, and the carrier Telgoo5 lists the plan under
+                'networks' => collect($plan->networks ?? [])->map(fn ($n) => \App\Models\Plan::NETWORKS[$n] ?? strtoupper((string) $n))->values()->all(),
+                'mappings' => $plan->activeMappings()->load('carrier', 'carrierPlan'),
+                't5_carriers' => collect($found)->map(fn ($p) => trim((string) ($p['carrier'] ?? '')))->filter()->unique()->values()->all()];
         }
 
         return $out;

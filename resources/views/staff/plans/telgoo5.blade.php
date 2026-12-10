@@ -30,13 +30,15 @@
             <input type="hidden" name="kind" value="{{ $kind }}"><input type="hidden" name="state" value="{{ $state }}">
             <x-section flush>
                 <div class="table-scroll"><table>
-                    <thead><tr><th>@if ($admin)<input type="checkbox" data-tick-all="codes[]" aria-label="Tick all" title="Tick all">@endif</th><th>BSS {{ rtrim($word, 's') }}</th><th style="text-align:right">BSS price</th><th>Telgoo5 code</th><th>Telgoo5 {{ rtrim($word, 's') }}</th><th style="text-align:right">Telgoo5 price</th><th>Check</th></tr></thead>
+                    <thead><tr><th>@if ($admin)<input type="checkbox" data-tick-all="codes[]" aria-label="Tick all" title="Tick all">@endif</th><th>BSS {{ rtrim($word, 's') }}</th><th>Carrier</th><th style="text-align:right">BSS price</th><th>Telgoo5 code</th><th>Telgoo5 {{ rtrim($word, 's') }}</th><th style="text-align:right">Telgoo5 price</th><th>Check</th></tr></thead>
                     <tbody>
                     @foreach ($rows as $r)
                         @php($differs = $r['t5_price'] !== null && $r['t5_price'] !== $r['bss_price'])
                         <tr>
                             <td>@if ($admin && $differs)<input type="checkbox" name="codes[]" value="{{ $r['plan']->code }}" aria-label="Take Telgoo5's price for {{ $r['plan']->code }}">@endif</td>
                             <td><a href="{{ route('staff.plans.show', $r['plan']) }}"><b>{{ $r['plan']->code }}</b></a><span class="sub">{{ $r['plan']->name }}</span></td>
+                            <td>@forelse ($r['mappings'] as $m){{ $m->carrier->name }} <span class="code">{{ $m->carrierPlan->code }}</span>@if (! $loop->last)<br>@endif @empty{{ $r['networks'] ? implode(', ', $r['networks']) : '–' }}<span class="sub">no carrier plan linked</span>@endforelse
+                                @if ($r['t5_carriers'])<span class="sub">Telgoo5: {{ implode(', ', $r['t5_carriers']) }}</span>@endif</td>
                             <td style="text-align:right">{{ $r['bss_price'] !== null ? Fmt::money($r['bss_price']) : '–' }}</td>
                             <td class="code">{{ $r['code'] ?: '–' }}</td>
                             <td>{{ $r['t5_name'] ?: '–' }}</td>

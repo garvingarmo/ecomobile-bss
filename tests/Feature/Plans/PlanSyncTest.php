@@ -102,7 +102,7 @@ class PlanSyncTest extends StaffTestCase
             ]]);
         });
         $this->staff('admin');
-        $this->get(route('staff.plans.telgoo5'))->assertOk()->assertSee('All states (2)')->assertSee('States read: CA, FL')
+        $this->get(route('staff.plans.telgoo5'))->assertOk()->assertSee('<th>Carrier</th>', false)->assertSee('All states (2)')->assertSee('States read: CA, FL')
             ->assertSee('in 2 states')->assertSee('Telgoo5&#039;s price differs by state: CA $12.00, FL $10.00', false)->assertSee('varies');
         $this->assertSame(2, $lists);
 
