@@ -168,7 +168,7 @@ class CustomerController
 
         return ['found' => (bool) $r['pin'], 'account' => $r['pin'], 'status' => $r['data']['pinStatus'] ?? null,
             'message' => $r['pin'] ? 'Account '.$r['pin'].(! empty($r['data']['pinStatus']) ? ' · '.$r['data']['pinStatus'] : '')
-                : ($connected ? 'No NetworkIP account on this number' : 'NetworkIP did not answer ('.$r['message'].')')];
+                : ($connected ? 'No NetworkIP account on this number (NetworkIP: '.$r['message'].')' : 'NetworkIP did not answer ('.$r['message'].')')];
     }
 
     /** Everything that happened on the account, newest first: line events, wallet movements, notes. */

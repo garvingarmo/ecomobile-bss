@@ -169,7 +169,7 @@ final class IntegrationTester
             return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': account found ('.($r['data']['pinStatus'] ?? 'status not given').').'];
         }
         if ($fault !== '' && ! str_starts_with($r['message'], 'HTTP')) {
-            return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': no account on that number ('.$r['message'].').'];
+            return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': no account on that number, with or without the leading 1 (NetworkIP: '.$r['message'].', fault '.$fault.').'];
         }
 
         return ['tone' => 'bad', 'title' => 'Refused', 'detail' => 'NetworkIP: '.$r['message'].(str_contains($r['message'], '403') ? '. This server\'s address (allow-list) or the keys.' : '.')];

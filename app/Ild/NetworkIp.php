@@ -75,10 +75,19 @@ class NetworkIp
     /** Read-only: the PIN registered to a phone number, with NetworkIP's answer. @return array{ok: bool, pin: ?string, message: string, data: array} */
     public function lookup(string $phone): array
     {
-        $r = $this->call('findPinByRegisteredPhoneNumber', $phone, ['phoneNumber' => $phone]);
-        $pin = (string) ($r['data']['pin'] ?? '');
+        // the number as 10 digits first; NetworkIP may hold it with the country code (1 + 10 digits), tried when not found
+        foreach (array_unique([$phone, strlen($phone) === 10 ? '1'.$phone : $phone]) as $i => $form) {
+            $r = $this->call('findPinByRegisteredPhoneNumber', $form, ['phoneNumber' => $form]);
+            $pin = (string) ($r['data']['pin'] ?? '');
+            $found = ['ok' => $r['ok'], 'pin' => $pin !== '' ? $pin : null, 'message' => $r['message'], 'data' => $r['data'], 'as' => $form];
+            // an HTTP error or a found PIN ends it; "not found" tries the other form
+            if ($pin !== '' || str_starts_with((string) $r['message'], 'HTTP') || ($r['data']['faultCode'] ?? '') === '') {
+                return $found;
+            }
+            $first ??= $found;
+        }
 
-        return ['ok' => $r['ok'], 'pin' => $pin !== '' ? $pin : null, 'message' => $r['message'], 'data' => $r['data']];
+        return $first ?? $found;
     }
 
     /** The PIN registered to a phone number, or null. */

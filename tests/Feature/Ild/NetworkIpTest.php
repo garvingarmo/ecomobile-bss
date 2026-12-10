@@ -157,4 +157,14 @@ class NetworkIpTest extends StaffTestCase
         $this->get(route('staff.lines', ['run' => 'telgoo5']))->assertOk()->assertSee('(619) 677-7775');
         $this->get(route('staff.lines', ['run' => 'bss']))->assertOk()->assertDontSee('(619) 677-7775');
     }
+
+    /** NetworkIP may hold a number with the country code: the lookup tries 1 + the number when the 10 digits are not found. */
+    public function test_the_lookup_also_tries_the_number_with_the_leading_1(): void
+    {
+        $this->pins['10000897'] = ['16196777775'];
+        $r = app(\App\Ild\NetworkIp::class)->lookup('6196777775');
+        $this->assertSame(['10000897', '16196777775'], [$r['pin'], $r['as']]);
+        $none = app(\App\Ild\NetworkIp::class)->lookup('6196770000');
+        $this->assertSame([null, 'PIN not found'], [$none['pin'], $none['message']]);
+    }
 }
