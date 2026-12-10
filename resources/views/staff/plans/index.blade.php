@@ -44,7 +44,7 @@
                             <td><x-status :value="$p->status" /></td>
                             <td class="num">{{ $r['price'] ? Fmt::money($r['price']['price']) : '–' }}<span class="sub">per {{ $p->cycle_type === 'month' ? 'month' : $p->cycle_days.' days' }}</span></td>
                             <td class="wrap">{{ Fmt::allowance($p) }}</td>
-                            <td>@forelse ($r['mappings'] as $m){{ $m->carrier->name }} <span class="code">{{ $m->carrierPlan->code }}</span>@if ($m->carrierPlan->billingCode)<span class="sub code">{{ $m->carrierPlan->billingCode->code }}</span>@endif @if (! $loop->last)<br>@endif @empty – @endforelse</td>
+                            <td>@forelse ($r['mappings'] as $m){{ $m->carrier->name }} <span class="code">{{ $m->carrierPlan->code }}</span>@if ($m->carrierPlan->billingCode)<span class="sub code">{{ $m->carrierPlan->billingCode->code }}</span>@endif @if (! $loop->last)<br>@endif @empty{{ collect($p->networks ?? [])->map(fn ($n) => \App\Models\Plan::NETWORKS[$n] ?? strtoupper((string) $n))->implode(', ') ?: '–' }}@if ($p->kind === 'plan')<span class="sub">no carrier plan linked</span>@endif @endforelse</td>
                             <td class="num">{{ Fmt::money($r['wholesale']) }}</td>
                             <td class="num">{{ Fmt::money($r['margin']) }}</td>
                             <td>
