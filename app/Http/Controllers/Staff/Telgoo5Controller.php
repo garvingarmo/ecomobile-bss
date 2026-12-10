@@ -347,10 +347,39 @@ class Telgoo5Controller
         return $back->with('ok', $done ? 'Price taken from Telgoo5: '.implode('; ', $done).'.' : 'Nothing to change: the ticked prices already match.');
     }
 
-    /** @return list<string> the states with an active service ZIP */
+    /** @return list<string> the states to read: with an active service ZIP, else with lines in service */
     public static function servedStates(): array
     {
-        return \App\Models\ServiceZip::where('active', true)->distinct()->orderBy('state')->pluck('state')->map(fn ($s) => strtoupper((string) $s))->filter()->values()->all();
+        return array_keys(self::stateZips());
+    }
+
+    /**
+     * One ZIP per state to ask Telgoo5 with: the service area's first active ZIP; for a state with none (the service
+     * area may not be loaded yet), the ZIP of a line in service there (customers loaded from Telgoo5).
+     *
+     * @return array<string, string> state => ZIP, by state
+     */
+    public static function stateZips(): array
+    {
+        static $memo = null;
+        if ($memo !== null && ! app()->runningUnitTests()) {
+            return $memo;
+        }
+        $zips = [];
+        foreach (\App\Models\ServiceZip::where('active', true)->orderBy('zip')->get(['zip', 'state']) as $z) {
+            $zips[strtoupper((string) $z->state)] ??= (string) $z->zip;
+        }
+        $fromLines = \App\Models\Line::query()->join('customers', 'customers.id', '=', 'lines.customer_id')
+            ->whereIn('lines.status', ['active', 'suspended'])->whereNotNull('customers.state')->where('lines.zip', '!=', '00000')
+            ->selectRaw('upper(customers.state) as st, min(lines.zip) as zip')->groupBy('st')->get();
+        foreach ($fromLines as $r) {
+            if (strlen((string) $r->st) === 2 && preg_match('/^\d{5}$/', (string) $r->zip)) {
+                $zips[(string) $r->st] ??= (string) $r->zip;
+            }
+        }
+        ksort($zips);
+
+        return $memo = $zips;
     }
 
     /**
@@ -365,9 +394,9 @@ class Telgoo5Controller
         if (! $fresh && is_array($hit = Cache::get($key))) {
             return $hit;
         }
-        $zip = \App\Models\ServiceZip::where('state', $state)->where('active', true)->orderBy('zip')->value('zip');
+        $zip = self::stateZips()[$state] ?? null;
         if ($kind === 'plan' && $zip === null) {
-            return ['zip' => null, 'error' => 'no active service ZIP in '.$state.' to ask Telgoo5 with', 'groups' => []];
+            return ['zip' => null, 'error' => 'no ZIP in '.$state.' to ask Telgoo5 with (no active service ZIP and no line in service there)', 'groups' => []];
         }
         $r = $kind === 'addon'
             ? $t5->call('/topup', ['action' => 'topup_list', 'topup_type' => 'ALL', 'payment_method' => 'Credit Card', 'state' => $state, 'external_transaction_id' => Bridge::txId('TL')], 40)
@@ -399,7 +428,7 @@ class Telgoo5Controller
             return ['error' => 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).'] + $out;
         }
         if ($states === []) {
-            return ['error' => 'No active service ZIPs: no state to ask Telgoo5 about.'] + $out;
+            return ['error' => 'No state to ask Telgoo5 about: no active service ZIP (Service area) and no line in service.'] + $out;
         }
         $lists = [];
         $errors = [];

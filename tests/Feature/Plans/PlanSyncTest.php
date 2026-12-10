@@ -118,6 +118,18 @@ class PlanSyncTest extends StaffTestCase
         $this->assertSame(4, $lists);
     }
 
+    /** No service area loaded: the states and ZIPs come from the lines in service (owner, Dec 10 2026: "All states (0)"). */
+    public function test_without_a_service_area_the_states_come_from_lines_in_service(): void
+    {
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $c = \App\Models\Customer::create(['first_name' => 'A', 'last_name' => 'B', 'pin' => '1234', 'state' => 'WA', 'created_by' => 'test']);
+        \App\Models\Line::create(['customer_id' => $c->id, 'carrier_id' => \App\Models\Carrier::where('code', 'pwg')->value('id'), 'plan_id' => Plan::first()->id,
+            'msisdn' => '2065550100', 'iccid' => '8901260000000005100', 'zip' => '98101', 'status' => 'active', 'created_by' => 'test']);
+        $this->assertSame(['WA' => '98101'], \App\Http\Controllers\Staff\Telgoo5Controller::stateZips());
+        ServiceZip::create(['zip' => '33101', 'state' => 'FL', 'active' => true]);
+        $this->assertSame(['FL' => '33101', 'WA' => '98101'], \App\Http\Controllers\Staff\Telgoo5Controller::stateZips());
+    }
+
     public function test_top_ups_have_their_own_tab_and_sync_against_telgoo5s_top_up_list(): void
     {
         $this->artisan('plans:load', ['file' => base_path('database/data/topups.json'), '--apply' => true]);
