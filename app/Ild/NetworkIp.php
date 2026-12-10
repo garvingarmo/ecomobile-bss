@@ -76,6 +76,14 @@ class NetworkIp
     }
 
     /** NetworkIP's fault codes in words (Nitrogen API reference, Dec 2026). */
+    /** Faults that mean this login may not do it (not that nothing was found). */
+    public const NOT_ALLOWED = ['2000', '7001', '7012', '7018'];
+
+    /** Each method's permission code (Nitrogen API reference), for "ask NetworkIP to grant …". */
+    public const PERMISSIONS = ['findAccountByRegisteredPhoneNumber' => 'pnrGetPinDetail', 'findPinByRegisteredPhoneNumber' => 'pnrGetPinDetail',
+        'getAccountDetails' => 'pnrGetPinDetail', 'createAccount' => 'apiBlackFriday', 'addRegisteredPhoneNumber' => 'pnrAddVirtualPin',
+        'removeRegisteredPhoneNumber' => 'pnrDelVirtualPin', 'requestAccountReload' => 'apiReqAcctReload'];
+
     public const FAULTS = ['2000' => 'username or check key not accepted', '2054' => 'the PIN is terminated', '2057' => 'too many requests: blocked for about 30 minutes',
         '7001' => 'this login is not allowed to use this method', '7003' => 'a value was not accepted', '7012' => 'this login has no access to it (it belongs to another NetworkIP customer)',
         '7015' => 'not found', '7018' => 'it belongs to another NetworkIP customer', '7019' => 'no such PIN or account'];
@@ -110,7 +118,8 @@ class NetworkIp
                 $id = (string) ($r['data']['account'] ?? ($r['data']['pin'] ?? ''));
                 $found = ['ok' => $r['ok'], 'pin' => $id !== '' ? $id : null, 'message' => $r['message'], 'data' => $r['data'], 'as' => $form];
                 // found, or no answer / not accepted (an HTTP error, a bad username / key): stop; "not found" tries the next way
-                if ($id !== '' || str_starts_with((string) $r['message'], 'HTTP') || ($r['data']['faultCode'] ?? '') === '' || ($r['data']['faultCode'] ?? '') === '2000') {
+                // not allowed (2000 login, 7001 / 7012 permission) is not "not found": no other try helps
+                if ($id !== '' || str_starts_with((string) $r['message'], 'HTTP') || in_array(($r['data']['faultCode'] ?? ''), ['', '2000', '7001', '7012'], true)) {
                     return $found;
                 }
                 $first ??= $found;
@@ -130,21 +139,30 @@ class NetworkIp
     }
 
     /** A new PIN account (the account number is the line's phone number, as EcoMobile set it up), on the standard rate plans. */
-    public function createAccount(string $account): array
+    public function createAccount(string $account, string $reference = ''): array
     {
         $c = (array) config('services.networkip');
 
         return $this->call('createAccount', $account, ['account' => $account, 'customer' => (string) $c['customer'], 'subCustomer' => (string) ($c['sub_customer'] ?? ''),
             'ildBalance' => 0, 'promoBalance' => 0, 'unlimitedBalance' => 0, 'pinStatus' => 'A', 'retailPlan' => 'PAYGo', 'dnisSet' => self::DNIS_SET,
-            'reference1' => '', 'reference2' => '', 'ildRatePlan' => 'PAYGo', 'promoRatePlan' => 'Promo', 'unlimitedRatePlan' => 'Unlimited',
+            // the line's EcoMobile enrollment ID ties the account to the enrollment (owner, Dec 10 2026); 1-15 word characters
+            'reference1' => substr(preg_replace('/\W/', '', $reference), 0, 15), 'reference2' => '', 'ildRatePlan' => 'PAYGo', 'promoRatePlan' => 'Promo', 'unlimitedRatePlan' => 'Unlimited',
             'inboundUnlBalance' => 0, 'inboundUnlRatePlan' => 'PAYGo'], true);
     }
 
     /** Link a phone number to a PIN (the number the subscriber calls from). */
     public function register(string $pin, string $phone): array
     {
-        return $this->call('addRegisteredPhoneNumber', $pin, ['pin' => $pin, 'customer' => (string) config('services.networkip.customer'), 'phoneNumber' => $phone,
+        // the check is built on the phone number for this method (Nitrogen API reference)
+        return $this->call('addRegisteredPhoneNumber', $phone, ['pin' => $pin, 'customer' => (string) config('services.networkip.customer'), 'phoneNumber' => $phone,
             'securityCode' => '', 'dnisSet' => self::DNIS_SET], true);
+    }
+
+    /** Unlink a phone number from a PIN (number change, deactivation); the account stays. */
+    public function unregister(string $pin, string $phone): array
+    {
+        return $this->call('removeRegisteredPhoneNumber', $phone, ['pin' => $pin, 'customer' => (string) config('services.networkip.customer'),
+            'dnisSet' => self::DNIS_SET, 'phoneNumber' => $phone, 'securityCode' => ''], true);
     }
 
     /** A top-up on the PIN: kind unlimited / paygo / promo, with the transaction code and retail plan set per kind (Integrations). */

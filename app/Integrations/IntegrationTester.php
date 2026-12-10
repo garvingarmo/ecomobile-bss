@@ -168,6 +168,12 @@ final class IntegrationTester
         if ($r['pin']) {
             return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': account found ('.($r['data']['pinStatus'] ?? 'status not given').').'];
         }
+        if ($fault === '7001') {
+            return ['tone' => 'bad', 'title' => 'Not allowed', 'detail' => 'NetworkIP accepts this login but does not let it look accounts up (7001 Permission denied). Ask NetworkIP to grant the login the permission pnrGetPinDetail; for the BSS to manage lines it also needs apiBlackFriday (createAccount), pnrAddVirtualPin (add number), pnrDelVirtualPin (remove number) and apiReqAcctReload (reloads).'];
+        }
+        if (in_array($fault, ['2000', '7012', '7018'], true)) {
+            return ['tone' => 'bad', 'title' => 'Not allowed', 'detail' => 'NetworkIP: '.$r['message'].'.'];
+        }
         if ($fault !== '' && ! str_starts_with($r['message'], 'HTTP')) {
             return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': no account on that number, with or without the leading 1 (NetworkIP: '.$r['message'].', fault '.$fault.').'];
         }

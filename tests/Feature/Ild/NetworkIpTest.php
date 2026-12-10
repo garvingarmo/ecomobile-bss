@@ -18,6 +18,9 @@ class NetworkIpTest extends StaffTestCase
     /** NetworkIP's accounts: pin => registered numbers */
     private array $pins = [];
 
+    /** NetworkIP refuses every method with 7001 (a missing permission). */
+    private bool $deny = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -32,6 +35,9 @@ class NetworkIpTest extends StaffTestCase
             if (! str_contains($r->url(), 'nip.test')) {
                 return null;   // another service's stand-in answers
             }
+            if ($this->deny) {
+                return Http::response('faultCode=7001&faultString=Permission denied');
+            }
             $f = $r->data();
             $ok = fn (array $x = []) => Http::response(http_build_query(['faultCode' => 0, 'faultString' => 'OK'] + $x));
 
@@ -41,6 +47,7 @@ class NetworkIpTest extends StaffTestCase
                 'createAccount' => tap($ok(), function () use ($f) { $this->pins[$f['account']] = []; }),
                 'addRegisteredPhoneNumber' => tap($ok(), function () use ($f) { $this->pins[$f['pin']][] = $f['phoneNumber']; }),
                 'requestAccountReload' => $ok(['unlimitedEnabled' => 'true']),
+                'removeRegisteredPhoneNumber' => tap($ok(), function () use ($f) { $this->pins[$f['pin']] = array_values(array_diff($this->pins[$f['pin']] ?? [], [$f['phoneNumber']])); }),
                 'findAccountByRegisteredPhoneNumber' => ($acct = collect($this->pins)->search(fn ($n) => in_array($f['phoneNumber'], $n, true))) !== false
                     ? $ok(['account' => $acct, 'customer' => 'CUST', 'accountStatus' => 'A', 'ildBalance' => '1.5', 'unlimitedEnabled' => 'true', 'unlimitedExpire' => '2026-12-31'])
                     : Http::response('faultCode=7015&faultString=NO_DATA_FOUND'),
@@ -185,5 +192,44 @@ class NetworkIpTest extends StaffTestCase
         $this->post(route('staff.integrations.networkip-account'), ['account' => 'abc'])->assertSessionHasErrors('account');
         $this->staff('csr_manager');
         $this->post(route('staff.integrations.networkip-account'), ['account' => '20000001'])->assertForbidden();
+    }
+
+    /** 7001: the login may not use the lookup (missing permission pnrGetPinDetail) is said as such, not as "no account". */
+    public function test_a_missing_permission_is_said_plainly(): void
+    {
+        config(['services.networkip.enabled' => false]);   // the line is made without NetworkIP
+        $this->line('3055550172');
+        config(['services.networkip.enabled' => true]);
+        $this->deny = true;
+        $before = count(Http::recorded());
+        $this->staff('admin');
+        $this->post(route('staff.integrations.test', 'networkip'));
+        $t = \App\Integrations\IntegrationTester::last('networkip');
+        $this->assertSame('Not allowed', $t['title']);
+        $this->assertStringContainsString('pnrGetPinDetail', $t['detail']);
+        $this->assertCount(1, collect(Http::recorded())->slice($before)->filter(fn ($x) => in_array($x[0]->data()['method'] ?? '', ['findAccountByRegisteredPhoneNumber', 'findPinByRegisteredPhoneNumber'], true)));   // no second try
+    }
+
+    /** The lifecycle (owner, Dec 10 2026): enrollment on the account; number change removes the old number; deactivation removes it; reactivation adds it back. */
+    public function test_numbers_follow_the_line_through_its_life(): void
+    {
+        $line = $this->line('3055550180');
+        $acct = $line->fresh()->ildAccount;
+        $this->assertSame('3055550180', $acct->registered_msisdn);
+        $create = collect(Http::recorded())->map(fn ($x) => $x[0]->data())->firstWhere('method', 'createAccount');
+        $this->assertSame($line->fresh()->enrollment_id, $create['reference1']);
+        $add = collect(Http::recorded())->map(fn ($x) => $x[0]->data())->firstWhere('method', 'addRegisteredPhoneNumber');
+        $this->assertSame(md5('not-a-real-key3055550180'), $add['check']);   // check on the phone number
+
+        $line->update(['msisdn' => '3055550181']);
+        $this->assertSame('3055550181', $acct->fresh()->registered_msisdn);
+        $rm = collect(Http::recorded())->map(fn ($x) => $x[0]->data())->firstWhere('method', 'removeRegisteredPhoneNumber');
+        $this->assertSame('3055550180', $rm['phoneNumber']);
+
+        $line->update(['status' => 'deactivated']);
+        $this->assertSame([null, 'released'], [$acct->fresh()->registered_msisdn, $acct->fresh()->status]);
+        $line->update(['status' => 'active']);
+        $this->assertSame(['3055550181', 'active'], [$acct->fresh()->registered_msisdn, $acct->fresh()->status]);
+        $this->assertSame($acct->pin, $acct->fresh()->pin);   // the same account
     }
 }

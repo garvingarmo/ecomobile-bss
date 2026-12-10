@@ -26,3 +26,18 @@ page. Switched off until the owner turns "PINs for BSS lines" on.
 customer_info API does not return it. NetworkIP does: `findPinByRegisteredPhoneNumber` by the line's number (read-only),
 shown on Telgoo5 lookup > International calling (NetworkIP) once the keys are in (PIN creation can stay off). At
 switch-over the BSS takes each customer's existing account from NetworkIP this way instead of creating a new one.
+
+## Lifecycle (owner, Dec 10 2026; Nitrogen API reference)
+
+| Line event | NetworkIP call | Check built on |
+|---|---|---|
+| Activation | createAccount (reference1 = the line's EcoMobile enrollment ID), then addRegisteredPhoneNumber | account; phone number |
+| MDN change | removeRegisteredPhoneNumber (old), addRegisteredPhoneNumber (new) | phone number |
+| Deactivation | removeRegisteredPhoneNumber; the account stays tied to the enrollment | phone number |
+| Reactivation | addRegisteredPhoneNumber on the same account | phone number |
+| Activation / renewal | requestAccountReload for international calling bundled in the plan (once per period) | account |
+| Profile, Test | findAccountByRegisteredPhoneNumber, then findPinByRegisteredPhoneNumber; getAccountDetails by ID | phone number; account |
+
+Permissions the login needs (each method has its own): pnrGetPinDetail (lookups), apiBlackFriday (createAccount),
+pnrAddVirtualPin (add number), pnrDelVirtualPin (remove number), apiReqAcctReload (reloads). 7001 = not granted.
+Lines run by Telgoo5: Telgoo5 does all of this; the BSS only reads.

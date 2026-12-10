@@ -40,7 +40,7 @@ class IldService
         if (! $acct->pin) {
             $pin = $this->nip->findPin($mdn);
             if ($pin === null) {
-                $r = $this->nip->createAccount($mdn);
+                $r = $this->nip->createAccount($mdn, (string) $line->enrollment_id);
                 if (! $r['ok']) {
                     return $this->failed($acct, $line, 'PIN not created: '.$r['message'], $by);
                 }
@@ -52,17 +52,90 @@ class IldService
             $acct->update(['pin' => $pin]);
         }
         if ($acct->registered_msisdn !== $mdn) {
+            // a number change: the old number comes off the account first (removeRegisteredPhoneNumber)
+            if ($acct->registered_msisdn) {
+                $old = $this->nip->unregister((string) $acct->pin, (string) $acct->registered_msisdn);
+                if (! $old['ok'] && ! in_array($old['fault'], ['7015', '7019'], true)) {
+                    return $this->failed($acct, $line, 'Old number '.$acct->registered_msisdn.' not removed from the PIN: '.$old['message'], $by);
+                }
+                $steps[] = 'old number removed: '.$acct->registered_msisdn;
+            }
             $r = $this->nip->register((string) $acct->pin, $mdn);
-            if (! $r['ok'] && stripos($r['message'], 'already') === false) {
+            if (! $r['ok'] && $r['fault'] !== '2003') {   // 2003: already registered to it
                 return $this->failed($acct, $line, 'Number not linked to the PIN: '.$r['message'], $by);
             }
             $steps[] = ($acct->registered_msisdn ? 'number changed: ' : 'number linked: ').$mdn;
-            // the old number stays registered until NetworkIP's documentation gives the call to remove it
         }
         $acct->update(['registered_msisdn' => $mdn, 'status' => 'active', 'last_error' => null, 'attempts' => 0, 'next_try_at' => null]);
-        LineEvent::create(['line_id' => $line->id, 'event' => 'ild', 'summary' => 'International calling: '.implode('; ', $steps), 'by' => mb_substr($by, 0, 150)]);
+        if ($steps) {
+            LineEvent::create(['line_id' => $line->id, 'event' => 'ild', 'summary' => 'International calling: '.implode('; ', $steps), 'by' => mb_substr($by, 0, 150)]);
+        }
+        if ($b = $this->bundle($line, $acct, $by)) {
+            $steps[] = $b;
+        }
 
-        return implode('; ', $steps);
+        return implode('; ', $steps) ?: 'in step';
+    }
+
+    /**
+     * What a line change means at NetworkIP (owner, Dec 10 2026): in service -> account + number (ensure); deactivated ->
+     * the number comes off the account (removeRegisteredPhoneNumber), the account stays tied to the enrollment for a
+     * reactivation.
+     */
+    public function sync(Line $line, string $by = 'line change'): string
+    {
+        if ($line->status === 'deactivated') {
+            return $this->release($line, $by);
+        }
+
+        return $this->ensure($line, $by);
+    }
+
+    public function release(Line $line, string $by = 'line change'): string
+    {
+        $acct = IldAccount::where('line_id', $line->id)->first();
+        if (! $this->nip->enabled() || $line->byTelgoo5() || ! $acct?->pin || ! $acct->registered_msisdn) {
+            return 'not needed';
+        }
+        $r = $this->nip->unregister((string) $acct->pin, (string) $acct->registered_msisdn);
+        if (! $r['ok'] && ! in_array($r['fault'], ['7015', '7019'], true)) {
+            return $this->failed($acct, $line, 'Number '.$acct->registered_msisdn.' not removed from the PIN: '.$r['message'], $by);
+        }
+        LineEvent::create(['line_id' => $line->id, 'event' => 'ild', 'summary' => 'International calling: number '.$acct->registered_msisdn.' removed (line deactivated); the account stays',
+            'by' => mb_substr($by, 0, 150)]);
+        $acct->update(['registered_msisdn' => null, 'status' => 'released', 'last_error' => null, 'attempts' => 0, 'next_try_at' => null]);
+
+        return 'number removed';
+    }
+
+    /**
+     * International calling bundled in the line's plan (bundled top-ups, owner Dec 9 2026): requestAccountReload, free,
+     * once per plan period ("activation": once ever; "activation_renewal": each period, keyed by the paid-through date).
+     */
+    private function bundle(Line $line, IldAccount $acct, string $by): ?string
+    {
+        if (! $line->paid_through || ! in_array($line->status, ['active', 'hotlined'], true)) {
+            return null;
+        }
+        $done = [];
+        foreach ($line->plan?->linkedAddons ?? [] as $addon) {
+            if ($addon->addon_type !== 'ild' || ! in_array($addon->ild_kind, ['unlimited', 'paygo', 'promo'], true)) {
+                continue;
+            }
+            $period = $addon->pivot->given === 'activation' ? 'first' : $line->paid_through->toDateString();
+            $key = $addon->code.'@'.$period;
+            if (LineEvent::where('line_id', $line->id)->where('event', 'ild_bundle')->where('summary', 'like', '%['.$key.']%')->exists()) {
+                continue;
+            }
+            $amount = (app(\App\Plans\PlanPricing::class)->current($addon)['price'] ?? 0) / 100;
+            $r = $this->nip->reload((string) $acct->pin, $addon->ild_kind, $amount);
+            LineEvent::create(['line_id' => $line->id, 'event' => $r['ok'] ? 'ild_bundle' : 'step_failed',
+                'summary' => ($r['ok'] ? $addon->name.' given with the plan ['.$key.']' : 'Bundled '.$addon->name.' not given: '.mb_substr($r['message'], 0, 150)),
+                'by' => mb_substr($by, 0, 150)]);
+            $done[] = $r['ok'] ? $addon->name.' given' : $addon->name.' failed';
+        }
+
+        return $done ? implode(', ', $done) : null;
     }
 
     /** An international calling top-up (Unlimited, PayGo or Promo) on the line's PIN; $free: payment skipped (staff). */

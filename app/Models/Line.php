@@ -37,17 +37,21 @@ class Line extends Model
     {
         // a number set or changed, or a line started: its NetworkIP PIN is created / re-linked right after (App\Ild\IldService)
         static::saved(function (Line $line) {
-            if (($line->wasChanged('msisdn') || $line->wasChanged('status') || $line->wasRecentlyCreated) && config('services.networkip.enabled')) {
-                $id = $line->id;
-                dispatch(function () use ($id) {
-                    if ($l = Line::with('carrier')->find($id)) {
-                        app(\App\Ild\IldService::class)->ensure($l, 'line change');
-                    }
-                })->afterCommit();
-            }
-            // the line's own enrollment ID: EN + 7 digits from the row number (EN1000001, ...); last, as it saves again
+            // NetworkIP follows the line (owner, Dec 10 2026): activation / reactivation / number change / renewal -> account,
+            // number and bundled international calling; deactivation -> the number comes off the account
+            $ild = ($line->wasChanged('msisdn') || $line->wasChanged('status') || $line->wasChanged('paid_through') || $line->wasRecentlyCreated)
+                && config('services.networkip.enabled');
+            // the line's own enrollment ID first (EN + 7 digits from the row number): NetworkIP's account carries it
             if ($line->enrollment_id === null) {
                 $line->forceFill(['enrollment_id' => 'EN'.(1_000_000 + $line->id)])->saveQuietly();
+            }
+            if ($ild) {
+                $id = $line->id;
+                dispatch(function () use ($id) {
+                    if ($l = Line::with(['carrier', 'plan.linkedAddons'])->find($id)) {
+                        app(\App\Ild\IldService::class)->sync($l, 'line change');
+                    }
+                })->afterCommit();
             }
         });
     }

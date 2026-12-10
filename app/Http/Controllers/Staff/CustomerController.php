@@ -161,7 +161,8 @@ class CustomerController
             return null;
         }
         $r = \Illuminate\Support\Facades\Cache::remember('netip:'.$line->msisdn, 600, fn () => $nip->lookup((string) $line->msisdn));
-        $connected = $r['pin'] || (($r['data']['faultCode'] ?? '') !== '' && ! str_starts_with((string) $r['message'], 'HTTP'));
+        $denied = in_array(($r['data']['faultCode'] ?? ''), \App\Ild\NetworkIp::NOT_ALLOWED, true);
+        $connected = ! $denied && ($r['pin'] || (($r['data']['faultCode'] ?? '') !== '' && ! str_starts_with((string) $r['message'], 'HTTP')));
         if ($r['pin'] && ($line->t5_data['netip_account'] ?? null) !== $r['pin']) {
             $line->forceFill(['t5_data' => ['netip_account' => $r['pin']] + (array) $line->t5_data])->saveQuietly();
         }
@@ -174,7 +175,8 @@ class CustomerController
         return ['found' => (bool) $r['pin'], 'account' => $r['pin'], 'status' => $status,
             'message' => $r['pin'] ? 'Account '.$r['pin'].($status ? ' · '.(['A' => 'active', 'I' => 'inactive', 'T' => 'terminated', 'S' => 'suspended'][$status] ?? $status) : '')
                 .($unl ? ' · '.$unl : '').($bal ? ' · '.$bal : '')
-                : ($connected ? 'No NetworkIP account on this number (NetworkIP: '.$r['message'].')' : 'NetworkIP did not answer ('.$r['message'].')')];
+                : ($denied ? 'Not readable: NetworkIP does not allow this login to look it up ('.$r['message'].')'
+                    : ($connected ? 'No NetworkIP account on this number (NetworkIP: '.$r['message'].')' : 'NetworkIP did not answer ('.$r['message'].')'))];
     }
 
     /** Everything that happened on the account, newest first: line events, wallet movements, notes. */
