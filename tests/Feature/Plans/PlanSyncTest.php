@@ -81,6 +81,41 @@ class PlanSyncTest extends StaffTestCase
         $this->assertSame(2500, app(\App\Plans\PlanPricing::class)->current(Plan::where('code', 'ECO-5GB')->sole())['price']);
     }
 
+    /** All served states in one read (owner, Dec 10 2026); a price is taken only when Telgoo5 has it the same in every state. */
+    public function test_all_states_are_read_at_once_and_a_price_the_same_everywhere_is_taken(): void
+    {
+        config(['services.telgoo5' => array_merge(config('services.telgoo5'), ['enabled' => true, 'base_url' => 'https://t5.test:8080', 'vendor_id' => 'V',
+            'username' => 'u', 'password' => 'not-a-real-password', 'pin' => '0', 'agent_id' => 'a'])]);
+        ServiceZip::create(['zip' => '33101', 'state' => 'FL', 'active' => true]);
+        ServiceZip::create(['zip' => '92101', 'state' => 'CA', 'active' => true]);
+        $lists = 0;
+        Http::fake(function ($r) use (&$lists) {
+            if (str_ends_with($r->url(), '/authenticate')) {
+                return Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T']);
+            }
+            $lists++;
+            $st = ($r->data()['zip_code'] ?? '') === '33101' ? 'FL' : 'CA';
+
+            return Http::response(['msg_code' => 'RESTAPI000', 'token' => 'T2', 'data' => [
+                ['plan_id' => '2', 'plan_code' => '98', 'plan_state' => $st, 'plan_name' => 'GSM: 30 Day - Unlimited Talk Text - 5GB Data', 'total_plan_price' => '25.00'],
+                ['plan_id' => '3', 'plan_code' => '103', 'plan_state' => $st, 'plan_name' => 'GSM: 30 Day - Unlimited Talk Text - 1GB Data', 'total_plan_price' => $st === 'FL' ? '10.00' : '12.00'],
+            ]]);
+        });
+        $this->staff('admin');
+        $this->get(route('staff.plans.telgoo5'))->assertOk()->assertSee('All states (2)')->assertSee('States read: CA, FL')
+            ->assertSee('in 2 states')->assertSee('Telgoo5&#039;s price differs by state: CA $12.00, FL $10.00', false)->assertSee('varies');
+        $this->assertSame(2, $lists);
+
+        // taken from the lists just read (no second read); the plan whose price differs by state is not changed
+        $this->post(route('staff.plans.telgoo5.sync'), ['kind' => 'plan', 'state' => 'ALL', 'codes' => ['ECO-5GB', 'ECO-1GB'], 'existing_lines' => 'next_renewal',
+            'reason' => 'match Telgoo5'])->assertSessionHas('ok', 'Price taken from Telgoo5: ECO-5GB $20.00 → $25.00.');
+        $this->assertSame(2, $lists);
+        $this->assertSame(2500, app(\App\Plans\PlanPricing::class)->current(Plan::where('code', 'ECO-5GB')->sole())['price']);
+
+        $this->get(route('staff.plans.telgoo5', ['state' => 'ALL', 'fresh' => 1]))->assertOk();   // Read Telgoo5 again
+        $this->assertSame(4, $lists);
+    }
+
     public function test_top_ups_have_their_own_tab_and_sync_against_telgoo5s_top_up_list(): void
     {
         $this->artisan('plans:load', ['file' => base_path('database/data/topups.json'), '--apply' => true]);
