@@ -209,9 +209,9 @@ class IntegrationsTest extends StaffTestCase
         $this->post('/settings/integrations/google_maps/test', ['tone' => 'ok', 'detail' => 'Google answered with 5 address suggestions.']);
         $this->get('/settings/integrations/google_maps')->assertSee('Address search works');
 
-        // No test where there is nothing to test.
-        $this->get('/settings/integrations/bc')->assertDontSee('Test BlueConnects');
-        $this->post('/settings/integrations/bc/test')->assertNotFound();
+        // every integration has a Test (owner, Dec 10 2026): BlueConnects is reached through Telgoo5
+        $this->get('/settings/integrations/bc')->assertSee('Test BlueConnects');
+        $this->post('/settings/integrations/bc/test')->assertRedirect();
     }
 
     public function test_csr_cannot_run_a_test(): void

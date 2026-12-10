@@ -124,4 +124,37 @@ class NetworkIpTest extends StaffTestCase
         $this->staff('admin');
         $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('NetIP account ID')->assertSee('10000897');
     }
+
+    /** Settings > Integrations: NetworkIP's Test (read-only lookup), from the list; API clients and BlueConnects have one too. */
+    public function test_every_integration_has_a_test_and_networkip_reads_a_line(): void
+    {
+        foreach (array_keys(\App\Integrations\Integrations::all()) as $key) {
+            $this->assertTrue(\App\Integrations\IntegrationTester::testable($key), $key);
+        }
+        $this->line('3055550171');   // its PIN is created and linked as the line starts
+        $this->staff('admin');
+        $this->get(route('staff.integrations'))->assertOk()->assertSee('>Test</button>', false);
+        $this->post(route('staff.integrations.test', 'networkip'), ['back' => 'list'])->assertRedirect(route('staff.integrations'))->assertSessionHas('ok');
+        $this->assertSame('Connected', \App\Integrations\IntegrationTester::last('networkip')['title']);
+        $this->post(route('staff.integrations.test', 'api_clients'))->assertRedirect();
+        $this->assertSame('No clients', \App\Integrations\IntegrationTester::last('api_clients')['title']);
+        $this->post(route('staff.integrations.test', 'bc'))->assertRedirect();
+        $this->assertSame('No line to look up', \App\Integrations\IntegrationTester::last('bc')['title']);
+    }
+
+    /** A Telgoo5 line's international calling is read from NetworkIP on the profile (Telgoo5 manages the account). */
+    public function test_the_profile_shows_the_netip_account_of_a_telgoo5_line(): void
+    {
+        config(['services.networkip.enabled' => false]);
+        $this->pins['10000897'] = ['6196777775'];
+        $line = $this->line('6196777775');
+        $line->forceFill(['managed_by' => 'telgoo5'])->saveQuietly();
+        $this->staff('csr');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Account 10000897')->assertDontSee('Not set up');
+        $this->assertSame('10000897', $line->fresh()->t5_data['netip_account']);
+        $this->get(route('staff.customers.show', $line->customer))->assertSee('10000897');   // overview
+        $this->get(route('staff.lines', ['run' => 'telgoo5']))->assertOk()->assertSee('(619) 677-7775');
+        $this->get(route('staff.lines', ['run' => 'bss']))->assertOk()->assertDontSee('(619) 677-7775');
+    }
 }

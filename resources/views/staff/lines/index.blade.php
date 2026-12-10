@@ -10,6 +10,7 @@
 
     <x-section>
         <form method="get" action="{{ route('staff.lines') }}" class="filters">
+            <select name="run" aria-label="Run by"><option value="">Run by: all</option><option value="bss" @selected(($f['run'] ?? '') === 'bss')>Run by the BSS</option><option value="telgoo5" @selected(($f['run'] ?? '') === 'telgoo5')>Run by Telgoo5</option></select>
             <select name="status"><option value="">All statuses</option>@foreach (\App\Models\Line::STATUSES as $st)<option value="{{ $st }}" @selected(($f['status'] ?? '') === $st)>{{ ucfirst($st) }}</option>@endforeach</select>
             <label style="display:flex;align-items:center;gap:6px;font-weight:400;white-space:nowrap"><input type="checkbox" name="attention" value="1" @checked($f['attention'] ?? false)> Needs attention</label>
             <input type="search" name="q" value="{{ $f['q'] ?? '' }}" placeholder="Number or SIM">

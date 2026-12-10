@@ -23,7 +23,7 @@ final class IntegrationTester
 
     public static function testable(string $key): bool
     {
-        return in_array($key, ['pwg', '321', 'apex', 'telispire', 'telgoo5', 'usps', 'turnstile', 'google_maps'], true);
+        return Integrations::get($key) !== null;   // every integration has a test (owner, Dec 10 2026)
     }
 
     /** @return array{tone: string, title: string, detail: string} */
@@ -37,6 +37,9 @@ final class IntegrationTester
                 'telgoo5' => $this->telgoo5(),
                 'usps' => \App\Addresses\Usps::test(),
                 'turnstile' => $this->turnstile(),
+                'networkip' => $this->networkip(),
+                'bc' => $this->blueconnects(),
+                'api_clients' => $this->apiClients(),
                 default => ['tone' => 'neutral', 'title' => 'No test', 'detail' => 'This integration has no test.'],
             };
         } catch (Throwable $e) {
@@ -142,6 +145,63 @@ final class IntegrationTester
 
         return ['tone' => $t['ok'] ? 'ok' : 'bad', 'title' => $t['ok'] ? 'Log-in accepted' : 'Log-in failed',
             'detail' => $t['message'].($t['ok'] && ! config('services.telgoo5.enabled') ? ' The bridge is off: turn it on below when ready.' : '')];
+    }
+
+    /**
+     * NetworkIP: the PIN registered to a line's number (findPinByRegisteredPhoneNumber, read-only). The number: a line in
+     * service on a NetworkIP carrier, BSS-run first, else run by Telgoo5.
+     */
+    private function networkip(): array
+    {
+        $nip = app(\App\Ild\NetworkIp::class);
+        if (! $nip->configured()) {
+            return ['tone' => 'bad', 'title' => 'Keys missing', 'detail' => 'Set the username, check key and customer ID.'];
+        }
+        $line = Line::whereNotNull('msisdn')->whereIn('status', ['active', 'suspended', 'hotlined'])
+            ->whereIn('carrier_id', Carrier::whereIn('code', (array) config('services.networkip.carriers', ['pwg']))->pluck('id'))
+            ->orderByRaw("managed_by = 'telgoo5'")->orderByDesc('id')->first();
+        if ($line === null) {
+            return ['tone' => 'neutral', 'title' => 'No line to look up', 'detail' => 'No PWG line in service with a number yet.'];
+        }
+        $r = $nip->lookup((string) $line->msisdn);
+        $fault = (string) ($r['data']['faultCode'] ?? '');
+        if ($r['pin']) {
+            return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': account found ('.($r['data']['pinStatus'] ?? 'status not given').').'];
+        }
+        if ($fault !== '' && ! str_starts_with($r['message'], 'HTTP')) {
+            return ['tone' => 'ok', 'title' => 'Connected', 'detail' => 'NetworkIP answered for line …'.substr((string) $line->msisdn, -4).': no account on that number ('.$r['message'].').'];
+        }
+
+        return ['tone' => 'bad', 'title' => 'Refused', 'detail' => 'NetworkIP: '.$r['message'].(str_contains($r['message'], '403') ? '. This server\'s address (allow-list) or the keys.' : '.')];
+    }
+
+    /** BlueConnects (AT&T) has no direct connection yet: its lines are reached through Telgoo5, so the test asks Telgoo5 for one. */
+    private function blueconnects(): array
+    {
+        $line = Line::whereNotNull('msisdn')->whereIn('status', ['active', 'suspended'])->whereIn('carrier_id', Carrier::where('code', 'bc')->pluck('id'))->orderByDesc('id')->first();
+        if ($line === null) {
+            return ['tone' => 'neutral', 'title' => 'No line to look up', 'detail' => 'No AT&T (BlueConnects) line in service in the BSS yet.'];
+        }
+        if (! app(\App\Telgoo5\Bridge::class)->on()) {
+            return ['tone' => 'neutral', 'title' => 'Through Telgoo5', 'detail' => 'AT&T lines are reached through Telgoo5, and the Telgoo5 bridge is off.'];
+        }
+        $d = app(\App\Telgoo5\Bridge::class)->info(['mdn' => (string) $line->msisdn]);
+
+        return $d !== null ? ['tone' => 'ok', 'title' => 'Reached through Telgoo5', 'detail' => 'Telgoo5 answered for AT&T line …'.substr((string) $line->msisdn, -4).' (status '.($d['status'] ?? '?').'). No direct connection from the BSS yet.']
+            : ['tone' => 'bad', 'title' => 'Not found', 'detail' => 'Telgoo5 has no record for AT&T line …'.substr((string) $line->msisdn, -4).'.'];
+    }
+
+    /** API clients: which are switched on, and when each last called the BSS API. */
+    private function apiClients(): array
+    {
+        $clients = \App\Models\Channel::orderBy('name')->get();
+        if ($clients->isEmpty()) {
+            return ['tone' => 'bad', 'title' => 'No clients', 'detail' => 'No system can call the BSS API yet.'];
+        }
+        $on = $clients->where('active', true);
+        $detail = $clients->map(fn ($c) => $c->name.': '.($c->active ? 'on' : 'off').', last call '.($c->last_used_at ? \Illuminate\Support\Carbon::parse($c->last_used_at)->diffForHumans() : 'never'))->implode('; ');
+
+        return ['tone' => $on->isNotEmpty() ? 'ok' : 'bad', 'title' => $on->count().' of '.$clients->count().' switched on', 'detail' => $detail.'.'];
     }
 
     /** Turnstile: send a dummy answer with the secret; Cloudflare says whether the secret is valid. */

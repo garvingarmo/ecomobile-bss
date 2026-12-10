@@ -56,6 +56,10 @@ class IntegrationController
         IntegrationTester::remember($key, $result, $by);
         Log::info('Integration tested', ['integration' => $key, 'result' => $result['title'], 'by' => $request->user()->email]);
 
+        if ($request->input('back') === 'list') {
+            return redirect()->route('staff.integrations')->with($result['tone'] === 'bad' ? 'warn' : 'ok', Integrations::get($key)['name'].': '.$result['title'].'. '.$result['detail']);
+        }
+
         return redirect()->route('staff.integrations.show', $key);
     }
 

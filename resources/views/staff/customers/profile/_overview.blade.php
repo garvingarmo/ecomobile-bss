@@ -1,7 +1,7 @@
 {{-- Customer profile > Overview: customer information, account and IDs, notification settings, PINs, people, addresses --}}
 @php
     $pinned = $notes->where('pinned', true)->whereNull('voided_at');
-    $netip = $lines->map(fn ($l) => $l->ildAccount?->netip_account_id)->filter()->unique();
+    $netipIds = $lines->map(fn ($l) => $l->ildAccount?->netip_account_id ?? ($l->t5_data['netip_account'] ?? null))->filter()->unique();
 @endphp
 @if ($pinned->isNotEmpty())
     <div class="pf-stack">
@@ -28,7 +28,7 @@
         <x-facts :items="[
             'EcoMobile account number' => $c->accountLabel(),
             'EcoMobile enrollment ID' => $lines->pluck('enrollment_id')->filter()->implode(', ') ?: null,
-            'NetIP account ID' => $netip->implode(', ') ?: null,
+            'NetIP account ID' => $netipIds->implode(', ') ?: null,
             'Run by Telgoo5' => $c->managed_by === 'telgoo5' ? 'Yes' : 'No',
             'Telgoo5 account number' => $c->t5_account_number,
             'Telgoo5 enrollment ID' => $c->t5_enrollment_id,

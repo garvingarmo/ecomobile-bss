@@ -17,10 +17,11 @@ class LineController
     public function index(Request $request): View
     {
         $f = $request->validate(['status' => ['nullable', Rule::in(Line::STATUSES)], 'q' => ['nullable', 'string', 'max:30'],
-            'attention' => ['nullable', 'boolean']]);
+            'attention' => ['nullable', 'boolean'], 'run' => ['nullable', Rule::in(['bss', 'telgoo5'])]]);
         $lines = Line::with(['customer', 'plan', 'carrier', 'carrierPlan', 'billingCode'])
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($f['attention'] ?? null, fn ($q) => $q->whereNotNull('attention'))
+            ->when($f['run'] ?? null, fn ($q, $r) => $q->where('managed_by', $r))   // run by the BSS or by Telgoo5
             ->when($f['q'] ?? null, fn ($q, $s) => $q->where(fn ($w) => $w->where('msisdn', 'like', '%'.preg_replace('/\D/', '', $s).'%')
                 ->orWhere('iccid', 'like', '%'.preg_replace('/\D/', '', $s).'%')))
             ->orderByDesc('id')->paginate(50)->withQueryString();

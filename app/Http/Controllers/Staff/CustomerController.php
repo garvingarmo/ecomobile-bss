@@ -137,12 +137,39 @@ class CustomerController
             if ($tab === 'access') {
                 $data['access'] = self::access($customer);
             }
+            if ($tab === 'lines' && $data['line']) {
+                $data['netip'] = self::netip($data['line']);
+            }
         }
 
         return view('staff.customers.show', $data);
     }
 
     public const TABS = ['overview', 'lines', 'billing', 'notes', 'history', 'access'];
+
+    /**
+     * International calling of a line run by Telgoo5 (Telgoo5 manages its NetworkIP account): read from NetworkIP by the
+     * number (read-only, kept 10 minutes); the account ID found is kept with the line. Null when it does not apply.
+     *
+     * @return array{found: bool, account: ?string, status: ?string, message: string}|null
+     */
+    public static function netip(Line $line): ?array
+    {
+        $nip = app(\App\Ild\NetworkIp::class);
+        if (! $line->byTelgoo5() || strlen((string) $line->msisdn) !== 10 || ! $nip->configured()
+            || ! in_array($line->carrier?->code, (array) config('services.networkip.carriers', ['pwg']), true)) {
+            return null;
+        }
+        $r = \Illuminate\Support\Facades\Cache::remember('netip:'.$line->msisdn, 600, fn () => $nip->lookup((string) $line->msisdn));
+        $connected = $r['pin'] || (($r['data']['faultCode'] ?? '') !== '' && ! str_starts_with((string) $r['message'], 'HTTP'));
+        if ($r['pin'] && ($line->t5_data['netip_account'] ?? null) !== $r['pin']) {
+            $line->forceFill(['t5_data' => ['netip_account' => $r['pin']] + (array) $line->t5_data])->saveQuietly();
+        }
+
+        return ['found' => (bool) $r['pin'], 'account' => $r['pin'], 'status' => $r['data']['pinStatus'] ?? null,
+            'message' => $r['pin'] ? 'Account '.$r['pin'].(! empty($r['data']['pinStatus']) ? ' · '.$r['data']['pinStatus'] : '')
+                : ($connected ? 'No NetworkIP account on this number' : 'NetworkIP did not answer ('.$r['message'].')')];
+    }
 
     /** Everything that happened on the account, newest first: line events, wallet movements, notes. */
     public static function history(Customer $customer): \Illuminate\Support\Collection

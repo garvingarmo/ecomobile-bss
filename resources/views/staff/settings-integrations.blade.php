@@ -23,7 +23,12 @@
                     <td>{!! Fmt::badge($tone, $label) !!}</td>
                     <td>{{ $i['secrets'] ? $set.' of '.count($i['secrets']).' set' : '–' }}</td>
                     <td>@php($t = \App\Integrations\IntegrationTester::last($key))@if ($t){!! Fmt::badge($t['tone'], $t['title']) !!}<span class="sub">{{ \Illuminate\Support\Carbon::parse($t['at'])->diffForHumans() }}</span>@else – @endif</td>
-                    <td><a class="btn ghost sm" href="{{ route('staff.integrations.show', $key) }}">Open</a></td>
+                    <td><div class="inline-form" style="gap:6px;flex-wrap:nowrap">
+                        @unless (in_array($key, \App\Integrations\IntegrationTester::IN_BROWSER, true))
+                            <form method="post" action="{{ route('staff.integrations.test', $key) }}">@csrf<input type="hidden" name="back" value="list"><button class="btn sm" type="submit">Test</button></form>
+                        @endunless
+                        <a class="btn ghost sm" href="{{ route('staff.integrations.show', $key) }}">Open</a>
+                    </div></td>
                 </tr>
             @endforeach
             </tbody>

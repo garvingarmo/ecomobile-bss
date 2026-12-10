@@ -90,7 +90,7 @@
                     'Billing code' => $l->billingCode?->code,
                     'EcoMobile enrollment ID' => $l->enrollment_id,
                     'Telgoo5 enrollment ID' => $l->t5_enrollment_id,
-                    'NetIP account ID' => $ild?->netip_account_id ?? ($ild ? 'Not known yet' : 'No ILD account'),
+                    'NetIP account ID' => $ild?->netip_account_id ?? ($netip['account'] ?? ($l->t5_data['netip_account'] ?? ($ild ? 'Not known yet' : ($netip['message'] ?? 'No ILD account')))),
                     'Activated' => $l->activated_at ? Fmt::dateTime($l->activated_at) : null,
                 ]" />
             </div>
@@ -115,7 +115,7 @@
             <div class="feat-list">
                 <div class="feat"><span>Wi-Fi Calling</span><span class="muted">{{ $l->wifi_calling ? Fmt::label($l->wifi_calling) : 'Off' }}</span></div>
                 <div class="feat"><span>911 address</span><span class="muted">{{ $l->e911Text() ?? 'The physical address' }}</span></div>
-                <div class="feat"><span>International calling (NetworkIP)</span><span class="muted">{{ $ild ? Fmt::label($ild->status) : 'Not set up' }}</span></div>
+                <div class="feat"><span>International calling (NetworkIP)</span><span class="muted">{{ $ild ? Fmt::label($ild->status) : ($netip['message'] ?? 'Not set up') }}</span></div>
                 <div class="feat"><span>Hotline</span><span class="muted">{{ $l->hotlined ? 'On' : 'Off' }}</span></div>
             </div>
             <p class="hint" style="margin-top:10px">Feature changes, HLR query, voicemail reset and cancel network come in the next update.</p>
