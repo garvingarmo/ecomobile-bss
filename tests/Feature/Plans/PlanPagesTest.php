@@ -127,6 +127,31 @@ class PlanPagesTest extends PlanTestCase
         $this->post(route('staff.service-area.upload'), ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('x.csv', $csv)])->assertForbidden();
     }
 
+    /** PWG sends the footprint as Excel (ZIP, State_Abbrv, coverage columns): read from its first sheet. */
+    public function test_service_area_reads_pwgs_excel_footprint(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'fp').'.xlsx';
+        $z = new \ZipArchive;
+        $z->open($path, \ZipArchive::CREATE);
+        $z->addFromString('xl/workbook.xml', '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Activation Footprint" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        $z->addFromString('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+        $z->addFromString('xl/sharedStrings.xml', '<sst><si><t>ZIP</t></si><si><t>State_Abbrv</t></si><si><t>Pops</t></si><si><t>03102</t></si><si><t>NH</t></si></sst>');
+        $z->addFromString('xl/worksheets/sheet1.xml', '<worksheet><sheetData>'
+            .'<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>'
+            .'<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2" t="s"><v>4</v></c><c r="C2"><v>33914</v></c></row>'
+            .'<row r="3"><c r="A3"><v>1001</v></c><c r="B3" t="inlineStr"><is><t>MA</t></is></c></row>'
+            .'</sheetData></worksheet>');
+        $z->close();
+
+        $this->artisan('zips:import', ['file' => $path, '--apply' => true])->expectsOutputToContain('States: MA 1, NH 1')->assertSuccessful();
+        $this->assertSame(['01001', '03102'], ServiceZip::where('active', true)->orderBy('zip')->pluck('zip')->all());
+
+        $this->staff('admin');
+        $file = new \Illuminate\Http\UploadedFile($path, 'Activation_Footprint_November_2026.xlsx', null, null, true);
+        $this->post(route('staff.service-area.upload'), ['file' => $file])->assertRedirect()->assertSessionHasNoErrors();
+        @unlink($path);
+    }
+
     public function test_plan_settings_group_with_choices(): void
     {
         $this->staff('admin');

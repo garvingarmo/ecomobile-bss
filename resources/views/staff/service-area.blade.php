@@ -33,9 +33,9 @@
         </x-section>
     @endif
     @if ($admin && ! $upload)
-        <x-section title="Upload the footprint file" lead="A CSV (comma or tab separated) with a ZIP column and a state column; city, county and active are read when present. You see what changes before anything is saved.">
+        <x-section title="Upload the footprint file" lead="PWG's Excel file as it comes (.xlsx, first sheet), or a CSV: a ZIP column and a state column (ZIP, State_Abbrv); city, county and active are read when present. You see what changes before anything is saved.">
             <form method="post" action="{{ route('staff.service-area.upload') }}" enctype="multipart/form-data" class="inline-form" style="gap:10px;flex-wrap:wrap">@csrf
-                <input type="file" name="file" accept=".csv,.txt,.tsv,text/csv" required aria-label="Footprint file">
+                <input type="file" name="file" accept=".xlsx,.csv,.txt,.tsv" required aria-label="Footprint file">
                 <label class="checks"><input type="checkbox" name="off_missing" value="1"> Switch off listed ZIPs that are not in this file (a full new footprint)</label>
                 <button class="btn" type="submit">Upload and check</button>
             </form>

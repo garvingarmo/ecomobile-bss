@@ -37,7 +37,8 @@ class ServiceAreaController
     /** Upload the footprint file (owner, Dec 10 2026: through the BSS, not a file manager): kept until applied, then shown as a preview. */
     public function upload(Request $request): RedirectResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:20480', 'mimes:csv,txt,tsv']], ['file.mimes' => 'Upload a CSV file (comma or tab separated).']);
+        $request->validate(['file' => ['required', 'file', 'max:20480', 'extensions:csv,txt,tsv,xlsx']], ['file.extensions' => 'Upload the Excel (.xlsx) or CSV file.',
+            'file.uploaded' => 'The file did not reach the BSS: it is larger than the server allows ('.ini_get('upload_max_filesize').' per file). Raise upload_max_filesize and post_max_size for the BSS site.']);
         $token = bin2hex(random_bytes(16));
         @mkdir(dirname(self::path($token)), 0750, true);
         $request->file('file')->move(dirname(self::path($token)), basename(self::path($token)));

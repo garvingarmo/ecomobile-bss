@@ -6,7 +6,7 @@ use App\Models\ServiceZip;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A ZIP list (CSV, comma / tab / semicolon) for the service area: PWG's T-Mobile footprint (owner, Dec 10 2026). The
+ * A ZIP list (Excel .xlsx, or CSV comma / tab / semicolon) for the service area: PWG's T-Mobile footprint (owner, Dec 10 2026). The
  * header needs a ZIP and a state column (zip / zipcode / zip code / postal code, state / st); city, county and active
  * are optional. Used by the Service area page upload and by zips:import.
  */
@@ -14,12 +14,25 @@ final class ZipFile
 {
     private const ZIP = ['zip', 'zipcode', 'zip_code', 'postalcode', 'postal_code', 'zip5'];
 
-    private const STATE = ['state', 'st', 'state_code', 'statecode', 'stateabbr', 'state_abbr'];
+    private const STATE = ['state', 'st', 'state_code', 'statecode', 'stateabbr', 'state_abbr', 'stateabbrv', 'state_abbrv'];
 
     /** @return array{rows: array<string, array>, bad: int, has_active: bool, error: ?string, states: array<string, int>} */
     public static function read(string $path): array
     {
         $out = ['rows' => [], 'bad' => 0, 'has_active' => false, 'error' => null, 'states' => []];
+        if (\App\Support\Xlsx::is($path)) {   // an Excel file (PWG sends the footprint as .xlsx): its first sheet
+            $csv = tempnam(sys_get_temp_dir(), 'zipcsv');
+            try {
+                \App\Support\Xlsx::toCsv($path, $csv);
+                $read = self::read($csv);
+            } catch (\Throwable $e) {
+                $read = ['error' => 'The Excel file could not be read: '.$e->getMessage()] + $out;
+            } finally {
+                @unlink($csv);
+            }
+
+            return $read;
+        }
         $raw = @file_get_contents($path);
         if ($raw === false || trim($raw) === '') {
             return ['error' => 'The file is empty or could not be read.'] + $out;
