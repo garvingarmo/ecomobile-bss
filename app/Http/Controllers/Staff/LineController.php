@@ -224,10 +224,21 @@ class LineController
     }
 
     /** Active plans with a carrier plan (on this carrier when given). */
-    public static function plans(?int $carrierId = null)
+    /**
+     * Plans a new line can take: plans linked to a carrier plan (the BSS activates them directly) and, with $telgoo5,
+     * plans with a Telgoo5 code whose network has a carrier that creates its lines through Telgoo5 (owner, Dec 10 2026:
+     * the staff activation screen showed only the one plan with a carrier plan).
+     */
+    public static function plans(?int $carrierId = null, bool $telgoo5 = false)
     {
+        $t5 = app(\App\Telgoo5\Activation::class);
+        $routed = $telgoo5 ? \App\Models\Carrier::whereIn('status', ['live', 'sandbox'])->get()
+            ->filter(fn ($c) => ($carrierId === null || $c->id === $carrierId) && $t5->routes($c)) : collect();
+
         return Plan::where('status', 'active')->orderBy('display_order')->orderBy('name')->get()
-            ->filter(fn (Plan $p) => $p->activeMappings()->contains(fn ($m) => $carrierId === null || $m->carrier_id === $carrierId))->values();
+            ->filter(fn (Plan $p) => $p->activeMappings()->contains(fn ($m) => $carrierId === null || $m->carrier_id === $carrierId)
+                || ($p->kind === 'plan' && trim((string) $p->t5_plan_code) !== ''
+                    && $routed->contains(fn ($c) => array_intersect((array) $c->networks, (array) $p->networks) !== [])))->values();
     }
 
     private function by(Request $request): string

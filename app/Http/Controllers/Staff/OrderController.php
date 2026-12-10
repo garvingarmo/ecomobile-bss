@@ -217,7 +217,7 @@ class OrderController
 
     private static function options(): array
     {
-        return ['carriers' => Carrier::whereIn('status', ['live', 'sandbox'])->orderBy('name')->get(), 'plans' => LineController::plans(),
-            'prices' => LineController::plans()->mapWithKeys(fn ($p) => [$p->id => (int) (app(\App\Plans\PlanPricing::class)->current($p)['price'] ?? 0)])];
+        return ['carriers' => Carrier::whereIn('status', ['live', 'sandbox'])->orderBy('name')->get(), 'plans' => $plans = LineController::plans(null, true),
+            'prices' => $plans->mapWithKeys(fn ($p) => [$p->id => (int) (app(\App\Plans\PlanPricing::class)->current($p)['price'] ?? 0)])];
     }
 }

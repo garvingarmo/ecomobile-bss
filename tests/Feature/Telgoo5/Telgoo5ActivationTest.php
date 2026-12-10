@@ -206,6 +206,22 @@ class Telgoo5ActivationTest extends TestCase
         $this->assertSame(0, (int) $line->customer->wallet_cents);   // the money is in Telgoo5, not the BSS wallet
     }
 
+    /** The staff activation screen lists the plans Telgoo5 can activate (a Telgoo5 code), not only plans with a carrier plan. */
+    public function test_the_staff_activation_screen_lists_plans_with_a_telgoo5_code(): void
+    {
+        // two plans with no carrier plan linked: one with a Telgoo5 code, one without
+        $base = Plan::where('code', 'ECO-1GB')->sole();
+        tap($base->replicate())->forceFill(['code' => 'ECO-2GB', 'name' => '$15 Unlimited Talk & Text + 2GB', 't5_plan_code' => '104'])->save();
+        tap($base->replicate())->forceFill(['code' => 'ECO-5GB', 'name' => '$20 Unlimited Talk & Text + 5GB', 't5_plan_code' => null])->save();
+        $u = \App\Models\User::factory()->create(['role' => 'admin', 'email' => 'admin@example.test']);
+        $u->forceFill(['two_factor_secret' => (new \App\Staff\TwoFactor)->newSecret(), 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($u);
+        $this->get(route('staff.orders.new'))->assertOk()->assertSee('$15 Unlimited Talk &amp; Text + 2GB', false)->assertDontSee('$20 Unlimited Talk &amp; Text + 5GB<', false);
+
+        config(['services.telgoo5.activations' => false]);   // the BSS activates directly: only plans with a carrier plan
+        $this->get(route('staff.orders.new'))->assertOk()->assertDontSee('$15 Unlimited Talk &amp; Text + 2GB', false)->assertSee('$10 Unlimited Talk &amp; Text + 1GB', false);
+    }
+
     public function test_a_line_that_fails_its_telgoo5_check_creates_nothing(): void
     {
         $this->api('POST', '/api/v1/orders', $this->order('T-2', [['network' => 'tmo', 'plan' => 'ECO-1GB', 'iccid' => '8901260000000009999']]))
