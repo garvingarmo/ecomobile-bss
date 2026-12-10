@@ -35,7 +35,7 @@
         <div class="pf-lines" role="list">
             @foreach ($lines as $o)
                 <a role="listitem" href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}" @class(['pf-linepick', 'on' => $o->id === $l->id])>
-                    <b>{{ $o->numberLabel() }}</b>@if (! empty($o->holder()['name'])){{ $o->holder()['name'] }} · @endif{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
+                    <b>{{ $o->numberLabel() }}</b>@if (! empty($o->holder()['name']) && ($o->holder()['own'] || ! $o->byTelgoo5())){{ $o->holder()['name'] }} · @endif{{ Fmt::label($o->status) }} · {{ $o->byTelgoo5() && ! empty($o->t5_data['plan_name']) ? $o->t5_data['plan_name'] : $o->plan->name }}
                 </a>
             @endforeach
         </div>
@@ -75,7 +75,7 @@
 
             <div style="margin-top:16px">
                 <x-facts cols="2" :items="[
-                    'Line holder' => $holder['name'] ?? null,
+                    'Line holder' => isset($holder['name']) ? $holder['name'].(! $holder['own'] && $t5Line ? ' (the account holder: this line\'s own holder is not read from Telgoo5 yet)' : '') : null,
                     'Holder contact' => implode(' · ', array_filter([$holder['email'] ?? null, isset($holder['phone']) ? Fmt::phone($holder['phone']) : null])) ?: null,
                     'MDN' => $l->numberLabel(),
                     'SIM (ICCID)' => $l->iccid,
