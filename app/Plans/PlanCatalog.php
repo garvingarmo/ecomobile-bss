@@ -24,12 +24,17 @@ class PlanCatalog
     public function available(array $f): array
     {
         $state = isset($f['state']) ? strtoupper($f['state']) : null;
+        // The service area is PWG's T-Mobile footprint (owner, Dec 10 2026): it limits T-Mobile plans only.
+        $outsideTmo = false;
         if (! empty($f['zip'])) {
             $zip = ServiceZip::find($f['zip']);
             if ($zip === null || ! $zip->active) {
-                return ['error' => 'outside_service_area'];
+                if (($f['network'] ?? null) === 'tmo') {
+                    return ['error' => 'outside_service_area'];
+                }
+                $outsideTmo = true;
             }
-            $state = $zip->state;
+            $state = $zip?->state ?? $state;
         }
 
         $carrierId = ! empty($f['carrier']) ? Carrier::where('code', $f['carrier'])->value('id') : null;
@@ -38,7 +43,7 @@ class PlanCatalog
         }
 
         $plans = Plan::where('status', 'active')->where('kind', 'plan')->orderBy('display_order')->orderBy('name')->get()
-            ->filter(function (Plan $p) use ($f, $state, $carrierId) {
+            ->filter(function (Plan $p) use ($f, $state, $carrierId, $outsideTmo) {
                 if (! empty($f['channel']) && ! in_array($f['channel'], $p->channels ?? [], true)) {
                     return false;
                 }
@@ -47,6 +52,9 @@ class PlanCatalog
                 }
                 if (! empty($f['network']) && ! in_array($f['network'], $p->networks ?? [], true)) {
                     return false;
+                }
+                if ($outsideTmo && array_diff((array) $p->networks, ['tmo']) === []) {
+                    return false;   // a T-Mobile-only plan outside the T-Mobile footprint
                 }
                 if ($state !== null && ! $p->soldIn($state)) {
                     return false;

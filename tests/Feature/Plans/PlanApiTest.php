@@ -72,8 +72,12 @@ class PlanApiTest extends PlanTestCase
 
         $this->assertSame(1500, $this->api('zip=10001')->json('plans.0.price_cents.price'));
         $this->assertSame(1000, $this->api('zip=32225')->json('plans.0.price_cents.price'));
-        $this->api('zip=99999')->assertStatus(422)->assertJson(['error' => 'outside_service_area']);
-        $this->api('zip=12345')->assertStatus(422);
+        $this->api('zip=99999&network=tmo')->assertStatus(422)->assertJson(['error' => 'outside_service_area']);
+        // the service area is the T-Mobile footprint: outside it, T-Mobile-only plans are left out, other networks stay
+        $this->assertSame([], $this->api('zip=99999')->assertOk()->json('plans'));
+        $plan->update(['networks' => ['tmo', 'att'], 'states' => ['FL', 'NY', 'AK']]);
+        $this->assertSame($plan->code, $this->api('zip=99999&network=att')->assertOk()->json('plans.0.code'));
+        $this->api('zip=12345&network=tmo')->assertStatus(422);   // not listed at all
         $this->assertSame([], $this->api('state=TX')->json('plans'));
     }
 

@@ -2,7 +2,7 @@
 @section('title', 'Service area')
 @section('content')
     @php($admin = auth()->user()->hasRole('admin'))
-    <x-head title="Service area" lead="A ZIP must be listed and on before a line can be activated there. The list is loaded on the server with zips:import.">
+    <x-head title="Service area (T-Mobile)" lead="PWG's T-Mobile footprint: a T-Mobile plan is offered in a ZIP only when the ZIP is listed and on. Other networks are not limited by this list. Loaded on the server with zips:import.">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
         <x-slot:meta><span>ZIPs listed <b>{{ number_format($total) }}</b></span></x-slot:meta>
     </x-head>
