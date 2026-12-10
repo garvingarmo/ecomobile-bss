@@ -129,6 +129,44 @@
                 @endif
             </x-section>
 
+            @php
+                $openPort = \App\Models\PortIn::where('line_id', $l->id)->whereIn('status', \App\Models\PortIn::OPEN)->latest('id')->first();
+            @endphp
+            <x-section title="Port in a number" lead="Bring the customer's number from another carrier onto this line. The line keeps its current number until the port completes." class="full">
+                @if ($openPort)
+                    <p style="margin:0 0 8px"><b>Port-in of {{ preg_replace('/^(\d{3})(\d{3})(\d{4})$/', '($1) $2-$3', $openPort->msisdn) }}:</b> {{ Fmt::label($openPort->status) }}
+                        @if ($openPort->carrier_status)<span class="muted">· {{ $openPort->carrier_status }}</span>@endif
+                        <span class="muted">· sent {{ Fmt::dateTime($openPort->created_at) }}{{ $openPort->last_checked_at ? ', checked '.Fmt::dateTime($openPort->last_checked_at) : '' }}</span></p>
+                    <div class="pf-form">
+                        <form method="post" action="{{ route('staff.telgoo5.port-in.check', $openPort) }}">@csrf<button class="btn sm" type="submit">Check status</button></form>
+                        <form method="post" action="{{ route('staff.telgoo5.port-in.cancel', $openPort) }}" class="pf-form" data-confirm="Cancel this port-in? The number stays with the old carrier.">@csrf
+                            {!! $reasonField !!}<button class="btn ghost sm" type="submit">Cancel port-in</button></form>
+                    </div>
+                @elseif ($t5Line && $n && $inService)
+                    <form method="post" action="{{ route('staff.telgoo5.port-in') }}" autocomplete="off" data-confirm="Send this port-in to the carrier?">@csrf
+                        <input type="hidden" name="line" value="{{ $l->id }}">
+                        <div class="form-grid">
+                            <div class="field"><label>Number to bring in</label><input type="text" name="port_number" inputmode="numeric" maxlength="14" required value="{{ old('port_number') }}"></div>
+                            <div class="field"><label>Current carrier</label><input type="text" name="current_carrier" maxlength="40" required placeholder="e.g. Verizon, Cricket" value="{{ old('current_carrier') }}"></div>
+                            <div class="field"><label>Account number at that carrier</label><input type="text" name="account" maxlength="40" required autocomplete="off"></div>
+                            <div class="field"><label>Port-out PIN at that carrier</label><input type="password" name="pin" maxlength="20" required autocomplete="new-password"></div>
+                            <div class="field"><label>First name (on that account)</label><input type="text" name="first_name" maxlength="60" required value="{{ old('first_name', $c->first_name) }}"></div>
+                            <div class="field"><label>Last name</label><input type="text" name="last_name" maxlength="60" required value="{{ old('last_name', $c->last_name) }}"></div>
+                            <div class="field span2"><label>Street (on that account)</label><input type="text" name="address1" maxlength="100" required value="{{ old('address1', $c->address1) }}"></div>
+                            <div class="field"><label>Apt, suite</label><input type="text" name="address2" maxlength="100" value="{{ old('address2', $c->address2) }}"></div>
+                            <div class="field"><label>City</label><input type="text" name="city" maxlength="60" required value="{{ old('city', $c->city) }}"></div>
+                            <div class="field"><label>State</label><input type="text" name="state" maxlength="2" required value="{{ old('state', $c->state) }}"></div>
+                            <div class="field"><label>ZIP</label><input type="text" name="zip" inputmode="numeric" maxlength="5" required value="{{ old('zip', $c->zip) }}"></div>
+                            <div class="field wide"><label>Reason</label><input type="text" name="reason" minlength="3" maxlength="200" required placeholder="e.g. customer keeps their old number"></div>
+                        </div>
+                        @if ($errors->hasAny(['port_number', 'zip', 'account', 'pin', 'state']))<div class="err">{{ $errors->first() }}</div>@endif
+                        <div class="form-foot"><button class="btn" type="submit">Send port-in</button></div>
+                    </form>
+                @else
+                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                @endif
+            </x-section>
+
             <x-section title="MDN change" lead="A new phone number; the current one is lost.">
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Give {{ $l->number() }} a NEW phone number? The current number is lost." class="pf-form">@csrf

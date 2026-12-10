@@ -34,6 +34,9 @@ class Telgoo5BridgeTest extends StaffTestCase
     /** No answer to these actions. */
     private array $silent = [];
 
+    /** What query_portin says. */
+    private string $portStatus = 'Pending';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -81,7 +84,11 @@ class Telgoo5BridgeTest extends StaffTestCase
             return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
                 'LINE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE-ON', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
-        if (in_array($action, ['device_swap', 'change_plan', 'vm_reset', 'network_reset', 'change_account_status', 'sim_swap'], true)) {
+        if ($action === 'query_portin') {
+            return $ok(['DESCRIPTION' => 'QueryPortin: Portin Status - '.$this->portStatus]);
+        }
+        if (in_array($action, ['device_swap', 'change_plan', 'vm_reset', 'network_reset', 'change_account_status', 'sim_swap', 'validate_portin',
+            'create_portin_v2_when_create_customer_was_called_without_portin_tag'], true)) {
             return $ok(['STATUSCODE' => '00']);
         }
         if ($action === 'plan_list') {
@@ -421,6 +428,39 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->post(route('staff.profile.identity', $line->customer), ['dob' => '1990-01-01'])->assertForbidden();   // admin only
         $this->get(route('staff.integrations'))->assertForbidden();
         $this->assertTrue($mgr->hasRole('csr') && ! $csr->hasRole('csr_manager'));
+    }
+
+    /** Port in an existing number onto a Telgoo5 line: validated, sent on the line's enrollment, recorded, checked, cancelled. */
+    public function test_port_in_of_an_existing_number(): void
+    {
+        $line = $this->bssLine();
+        $this->staff('csr_manager');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Port in a number');
+        $form = ['line' => $line->id, 'port_number' => '(619) 555-0777', 'current_carrier' => 'Verizon', 'account' => 'VZ-1234', 'pin' => '9911',
+            'first_name' => 'Maria', 'last_name' => 'Lopez', 'address1' => '1 Main St', 'city' => 'Miami', 'state' => 'FL', 'zip' => '33101', 'reason' => 'keeps her number'];
+        $this->post(route('staff.telgoo5.port-in'), ['port_number' => '3055550101'] + $form)->assertSessionHasErrors('line');   // its own number
+        $this->post(route('staff.telgoo5.port-in'), $form)->assertSessionHas('ok');
+        $sent = $this->sent('create_portin_v2_when_create_customer_was_called_without_portin_tag')[0];
+        $this->assertSame(['A1001', '6195550777', 'VZ-1234', '9911', 'Verizon', '8901260000000001001'],
+            [$sent['enrollment_id'], $sent['port_number'], $sent['account_number'], $sent['password_pin'], $sent['current_carrier'], $sent['sim']]);
+        $this->assertSame('6195550777', $this->sent('validate_portin')[0]['mdn']);
+        $port = \App\Models\PortIn::sole();
+        $this->assertSame(['pending', '6195550777', 'VZ-1234'], [$port->status, $port->msisdn, $port->old_account]);
+        $this->post(route('staff.telgoo5.port-in'), $form)->assertSessionHasErrors('line');   // one open at a time
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertSee('Port-in of (619) 555-0777');
+
+        $this->post(route('staff.telgoo5.port-in.check', $port))->assertSessionHas('ok');
+        $this->assertSame('6195550777', $this->sent('query_portin')[0]['mdn']);
+        $this->portStatus = 'Completed';
+        $this->post(route('staff.telgoo5.port-in.check', $port));
+        $port->refresh();
+        $this->assertSame(['completed', null], [$port->status, $port->old_pin]);   // the old carrier's PIN is erased
+
+        $this->post(route('staff.telgoo5.port-in'), ['port_number' => '6195550778'] + $form)->assertSessionHas('ok');
+        $second = \App\Models\PortIn::latest('id')->first();
+        $this->post(route('staff.telgoo5.port-in.cancel', $second), ['reason' => 'customer changed mind'])->assertSessionHas('ok');
+        $this->assertSame(['cancelled', '6195550778'], [$second->fresh()->status, $this->sent('cancel_port')[0]['mdn']]);
     }
 
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void

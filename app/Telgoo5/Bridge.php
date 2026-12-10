@@ -516,6 +516,62 @@ class Bridge
         return ['ok' => true, 'message' => 'The line is cancelled at the carrier. Its number is kept on the line as its former number.'];
     }
 
+    /**
+     * Bring a number from another carrier onto a line already in service (an existing subscriber's port-in):
+     * validate_portin first (the number can move), then create_portin_v2_when_create_customer_was_called_without_portin_tag
+     * on the line's enrollment. The line keeps working on its current number until the port completes; then Telgoo5
+     * puts the ported number on it. $in: number, current_carrier, account, pin, first_name, last_name, address1,
+     * address2, city, state, zip (as on the old carrier's account).
+     */
+    public function portInExisting(string $lineNumber, array $in, string $by, ?Line $line = null): array
+    {
+        $d = $this->inService($lineNumber);
+        if (is_string($d)) {
+            return ['ok' => false, 'message' => $d];
+        }
+        $port = self::ten((string) ($in['number'] ?? ''));
+        if ($port === '' || $port === self::ten((string) $d['mdn'])) {
+            return ['ok' => false, 'message' => 'Enter the 10-digit number to bring in (not the line\'s current number).'];
+        }
+        $carrier = strtoupper((string) ($d['carrier'] ?? ''));
+        $v = $this->t5->call('/inventory', ['action' => 'validate_portin', 'mdn' => $port, 'carrier' => $carrier, 'zip_code' => (string) ($in['zip'] ?? ''),
+            'external_transaction_id' => self::txId('VP')], 60);
+        if (! $v->ok() && ! $v->noAnswer()) {
+            return ['ok' => false, 'message' => 'The number cannot move to this line: '.$v->message()];
+        }
+        $e = strtoupper((string) $d['enrollment_id']);
+        $r = $this->t5->call('/port', ['action' => 'create_portin_v2_when_create_customer_was_called_without_portin_tag', 'enrollment_id' => $e,
+            'first_name' => (string) $in['first_name'], 'last_name' => (string) $in['last_name'], 'account_number' => (string) $in['account'],
+            'password_pin' => (string) $in['pin'], 'zip_code' => (string) $in['zip'], 'state' => strtoupper((string) $in['state']), 'city' => (string) $in['city'],
+            'address_one' => (string) $in['address1'], 'address_two' => (string) ($in['address2'] ?? ''), 'port_number' => $port,
+            'imei' => str_contains($carrier, 'ATT') ? (string) (preg_replace('/\D/', '', (string) ($d['esn_number'] ?? '')) ?: '') : '',
+            'sim' => self::iccid($d) ?? '', 'current_carrier' => (string) ($in['current_carrier'] ?? ''), 'external_transaction_id' => self::txId('PI')], 90, true);
+        if (! $r->ok()) {
+            $this->event($line, 'step_failed', 'Port-in of '.$port.' through Telgoo5 not sent: '.mb_substr($r->message(), 0, 150), $by);
+
+            return ['ok' => false, 'message' => ($r->noAnswer() ? 'No clear answer from Telgoo5 (check the port status before sending again): ' : 'The port-in was not accepted: ').$r->message()];
+        }
+        $this->event($line, 'port_requested', 'Port-in of '.$port.' onto this line asked through Telgoo5 (from '.($in['current_carrier'] ?? 'another carrier').')', $by);
+
+        return ['ok' => true, 'number' => $port, 'message' => 'Port-in of '.$port.' sent. The line keeps its current number until the port completes (usually minutes to a few hours); check its status on the line.'];
+    }
+
+    /** query_portin for a number being brought onto a line (the port number, not the line's current one). */
+    public function portStatusOnto(string $lineNumber, string $portNumber): ?string
+    {
+        $d = $this->info(['mdn' => self::ten($lineNumber)]);
+        if ($d === null) {
+            return null;
+        }
+        $r = $this->t5->call('/port', array_merge($this->portBase($d, 'query_portin'), ['mdn' => self::ten($portNumber), 'port_number' => self::ten($portNumber)]), 50);
+        $text = trim((string) ($r->get('data.DESCRIPTION') ?? $r->get('errors.DESCRIPTION') ?? ''));
+        if (str_contains(strtolower($text), 'no port-in request found')) {
+            return null;
+        }
+
+        return $text !== '' ? preg_replace('/^QueryPortin:\s*(Portin Status\s*-\s*)?/i', '', $text) : ($r->ok() ? 'Success' : $r->message());
+    }
+
     /** customer_info for a line that is in service (Active, Suspend, Dispatched), or why not. @return array|string */
     private function inService(string $number): array|string
     {
@@ -592,13 +648,19 @@ class Bridge
         return $text !== '' ? preg_replace('/^QueryPortin:\s*(Portin Status\s*-\s*)?/i', '', $text) : ($r->ok() ? 'Success' : $r->message());
     }
 
+    /** Cancel a port-in onto a line (the port number, not the line's current one). */
+    public function portCancelOnto(string $lineNumber, string $portNumber): array
+    {
+        return $this->port($lineNumber, 'cancel_port', ['mdn' => self::ten($portNumber), 'port_number' => self::ten($portNumber)], 'Port-in cancelled. The number stays with the old carrier.');
+    }
+
     private function port(string $number, string $action, array $fields, string $done): array
     {
         $d = $this->info(['mdn' => self::ten($number)]);
         if ($d === null) {
             return ['ok' => false, 'code' => 'not_found', 'message' => 'No port-in for this number.'];
         }
-        $r = $this->t5->call('/port', $this->portBase($d, $action) + $fields, 50, true);
+        $r = $this->t5->call('/port', array_merge($this->portBase($d, $action), $fields), 50, true);
         if (! $r->ok()) {
             return ['ok' => false, 'code' => $r->noAnswer() ? 'unknown' : 'refused', 'message' => ($r->noAnswer() ? 'No clear answer: ' : 'Not accepted: ').$r->message()];
         }

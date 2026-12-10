@@ -94,6 +94,9 @@ Route::middleware(['auth', 'staff'])->group(function () {
     // CSR Manager (owner, Dec 9 2026): changes lines (top-ups, plans, features, swaps, cancel) and approves SIM swaps; admin too
     Route::middleware('staff.role:csr_manager')->group(function () {
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
+        Route::post('/telgoo5/port-in', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'portIn'])->middleware('throttle:10,1')->name('staff.telgoo5.port-in');
+        Route::post('/telgoo5/port-in/{port}/check', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'portInCheck'])->whereNumber('port')->middleware('throttle:20,1')->name('staff.telgoo5.port-in.check');
+        Route::post('/telgoo5/port-in/{port}/cancel', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'portInCancel'])->whereNumber('port')->middleware('throttle:10,1')->name('staff.telgoo5.port-in.cancel');
         Route::post('/telgoo5/plan', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'plan'])->middleware('throttle:20,1')->name('staff.telgoo5.plan');
         Route::get('/approvals', [\App\Http\Controllers\Staff\LineRequestController::class, 'index'])->name('staff.approvals');
         Route::post('/approvals/{lineRequest}/approve', [\App\Http\Controllers\Staff\LineRequestController::class, 'approve'])->whereNumber('lineRequest')->middleware('throttle:20,1')->name('staff.approvals.approve');

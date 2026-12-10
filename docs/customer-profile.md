@@ -80,10 +80,10 @@ Customer profile > Lines > Line actions. For a line run by Telgoo5 (almost all t
 | MDN change | mdn_change | admin |
 | SIM / eSIM swap | sim_swap, **after a second admin approves** (Approvals) | anyone asks; another admin approves |
 | Cancel line | change_account_status Inactive, Electronically, issue_id from Integrations | admin + code |
+| Port in a number (existing line) | validate_portin, then create_portin_v2_when_create_customer_was_called_without_portin_tag on the line's enrollment; query_portin / cancel_port with the ported number | CSR Manager |
 
 A family member's plan is renewed from the main line. Suspend / restore of Telgoo5 lines stays in Telgoo5 (a restore sets
-the account Active, which the BSS never does by itself). Still to come: port in an existing number, add / remove a line
-on a family account; the same functions for lines the BSS runs come with each carrier's connection.
+the account Active, which the BSS never does by itself). Still to come: add / remove a line on a family account; the same functions for lines the BSS runs come with each carrier's connection.
 
 ## Roles (owner, Dec 9 2026)
 

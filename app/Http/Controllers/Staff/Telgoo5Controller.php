@@ -177,6 +177,87 @@ class Telgoo5Controller
         return $r['ok'] ? $this->backTo($d['number'])->with('ok', $r['message']) : back()->withErrors(['line' => $r['message']]);
     }
 
+    /** Port a number from another carrier onto a line run by Telgoo5 (an existing subscriber); recorded as the line's port-in. */
+    public function portIn(Request $request, Bridge $bridge): RedirectResponse
+    {
+        $request->merge(['port_number' => preg_replace('/\D/', '', (string) $request->input('port_number')), 'zip' => preg_replace('/\D/', '', (string) $request->input('zip'))]);
+        $d = $request->validate(['line' => ['required', 'integer', 'exists:lines,id'], 'port_number' => ['required', 'regex:/^\d{10}$/'],
+            'current_carrier' => ['required', 'string', 'max:40'], 'account' => ['required', 'string', 'max:40'], 'pin' => ['required', 'string', 'max:20'],
+            'first_name' => ['required', 'string', 'max:60'], 'last_name' => ['required', 'string', 'max:60'], 'address1' => ['required', 'string', 'max:100'],
+            'address2' => ['nullable', 'string', 'max:100'], 'city' => ['required', 'string', 'max:60'], 'state' => ['required', 'string', 'size:2'],
+            'zip' => ['required', 'regex:/^\d{5}$/'], 'reason' => ['required', 'string', 'min:3', 'max:200']],
+            ['port_number.regex' => 'Enter the 10-digit number to bring in.', 'zip.regex' => 'Enter the 5-digit ZIP on the old account.']);
+        $line = \App\Models\Line::findOrFail($d['line']);
+        if (! $line->byTelgoo5() || ! $line->msisdn) {
+            return back()->withErrors(['line' => 'Port-in onto a line the BSS runs comes with the carrier connection.']);
+        }
+        if (\App\Models\PortIn::where('line_id', $line->id)->whereIn('status', \App\Models\PortIn::OPEN)->exists()) {
+            return back()->withErrors(['line' => 'A port-in is already open on this line: check or cancel it first.']);
+        }
+        $by = $request->user()->name.' <'.$request->user()->email.'>';
+        try {
+            $r = $bridge->portInExisting((string) $line->msisdn, ['number' => $d['port_number']] + $d, $by.' ('.$d['reason'].')', $line);
+        } catch (Unavailable $e) {
+            return back()->withErrors(['line' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()]);
+        }
+        if (! $r['ok']) {
+            return back()->withErrors(['line' => $r['message']]);
+        }
+        \App\Models\PortIn::create(['line_id' => $line->id, 'carrier_id' => $line->carrier_id, 'msisdn' => $d['port_number'], 'status' => 'pending',
+            'carrier_status' => 'Sent through Telgoo5', 'old_account' => $d['account'], 'old_pin' => $d['pin'], 'first_name' => $d['first_name'], 'last_name' => $d['last_name'],
+            'billing' => ['street1' => $d['address1'], 'street2' => $d['address2'] ?? null, 'city' => $d['city'], 'state' => strtoupper($d['state']), 'zip' => $d['zip'],
+                'from' => $d['current_carrier']], 'authorized_by' => mb_substr($by, 0, 120), 'pay_on_completion' => false, 'created_by' => mb_substr($by, 0, 150)]);
+
+        return $this->backTo((string) $line->msisdn)->with('ok', $r['message']);
+    }
+
+    /** The port-in's status now (query_portin); finished ports close here. */
+    public function portInCheck(Request $request, \App\Models\PortIn $port, Bridge $bridge): RedirectResponse
+    {
+        $line = $port->line;
+        $back = redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]);
+        try {
+            $text = $line->msisdn ? $bridge->portStatusOnto((string) $line->msisdn, (string) $port->msisdn) : null;
+        } catch (Unavailable $e) {
+            return $back->withErrors(['line' => 'Telgoo5 did not answer: '.$e->getMessage()]);
+        }
+        $t = strtolower((string) $text);
+        $status = match (true) {
+            $text === null => $line->msisdn === $port->msisdn ? 'completed' : $port->status,
+            str_contains($t, 'complete') || str_contains($t, 'activated') => 'completed',
+            str_contains($t, 'cancel') => 'cancelled',
+            str_contains($t, 'resolution') || str_contains($t, 'reject') || str_contains($t, 'conflict') => 'resolution_required',
+            str_contains($t, 'confirm') => 'confirmed',
+            str_contains($t, 'delay') => 'delayed',
+            default => 'pending',
+        };
+        $port->update(['status' => $status, 'carrier_status' => mb_substr($text ?? 'No port found at the carrier', 0, 191), 'checks' => $port->checks + 1, 'last_checked_at' => now()]
+            + ($status === 'completed' ? ['completed_at' => now(), 'old_account' => null, 'old_pin' => null] : [])
+            + ($status === 'cancelled' ? ['cancelled_at' => now(), 'old_account' => null, 'old_pin' => null] : []));
+
+        return $back->with('ok', 'Port-in of '.$port->msisdn.': '.($text ?? 'no port found at the carrier').'.');
+    }
+
+    public function portInCancel(Request $request, \App\Models\PortIn $port, Bridge $bridge): RedirectResponse
+    {
+        $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $line = $port->line;
+        $back = redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]);
+        try {
+            $r = $bridge->portCancelOnto((string) $line->msisdn, (string) $port->msisdn);
+        } catch (Unavailable $e) {
+            return $back->withErrors(['line' => 'Telgoo5 did not answer: '.$e->getMessage()]);
+        }
+        if (! $r['ok']) {
+            return $back->withErrors(['line' => $r['message']]);
+        }
+        $port->update(['status' => 'cancelled', 'cancelled_at' => now(), 'old_account' => null, 'old_pin' => null, 'carrier_status' => 'Cancelled by staff']);
+        $line->events()->create(['event' => 'port_cancelled', 'summary' => 'Port-in of '.$port->msisdn.' cancelled ('.$request->input('reason').')',
+            'by' => $request->user()->name.' <'.$request->user()->email.'>']);
+
+        return $back->with('ok', $r['message']);
+    }
+
     /** After an action: the customer's profile on that line (every Telgoo5 customer has its BSS copy), else the Telgoo5 view. */
     private function backTo(string $number): RedirectResponse
     {
