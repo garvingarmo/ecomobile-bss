@@ -268,7 +268,7 @@ class CustomerController
     /** @return array{carriers: mixed, plans: mixed} */
     private static function lineOptions(): array
     {
-        return ['carriers' => Carrier::whereIn('status', ['live', 'sandbox'])->orderBy('name')->get(), 'plans' => LineController::plans()];
+        return ['carriers' => Carrier::whereIn('status', ['live', 'sandbox'])->orderBy('name')->get(), 'plans' => LineController::csrPlans('carrier')];
     }
 
     /** The line fields of the activation form, checked. */

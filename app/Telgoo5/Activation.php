@@ -53,6 +53,15 @@ class Activation
         return $this->on() && $c->handled_by === 'telgoo5' && self::code($c) !== null;
     }
 
+    /**
+     * Is this line created through Telgoo5? The plan decides (owner, Dec 10 2026: "Activate through" on the plan),
+     * when Telgoo5 activations are on and the carrier has a Telgoo5 code.
+     */
+    public function routesPlan(Carrier $c, \App\Models\Plan $p): bool
+    {
+        return $p->activatesVia() === 'telgoo5' && $this->on() && self::code($c) !== null;
+    }
+
     public static function code(Carrier $c): ?string
     {
         return config("services.telgoo5.carriers.{$c->code}.code");

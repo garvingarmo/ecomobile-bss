@@ -61,7 +61,7 @@ class Telgoo5ActivationTest extends TestCase
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
         $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
         Carrier::where('code', 'pwg')->update(['handled_by' => 'telgoo5', 'status' => 'live']);
-        Plan::where('code', 'ECO-1GB')->update(['t5_plan_code' => 'ECO1GB']);
+        Plan::where('code', 'ECO-1GB')->update(['t5_plan_code' => 'ECO1GB', 'activate_via' => 'telgoo5', 'channels' => ['portal', 'csr']]);
         config(['services.telgoo5' => array_merge(config('services.telgoo5'), ['enabled' => true, 'activations' => true, 'base_url' => 'https://t5.test:8080',
             'vendor_id' => 'V1', 'username' => 'api-user', 'password' => 'not-a-real-password', 'pin' => '0000', 'agent_id' => 'ecoapi', 'token_id' => '77'])]);
         // an existing Telgoo5 account (Add a Line)
@@ -206,20 +206,29 @@ class Telgoo5ActivationTest extends TestCase
         $this->assertSame(0, (int) $line->customer->wallet_cents);   // the money is in Telgoo5, not the BSS wallet
     }
 
-    /** The staff activation screen lists the plans Telgoo5 can activate (a Telgoo5 code), not only plans with a carrier plan. */
-    public function test_the_staff_activation_screen_lists_plans_with_a_telgoo5_code(): void
+    /**
+     * The BSS activation screens list the plans with the CSR channel ticked; each plan says whether it is activated
+     * through Telgoo5 or directly with the carrier (owner, Dec 10 2026).
+     */
+    public function test_the_staff_activation_screen_lists_csr_plans_and_the_plan_picks_the_route(): void
     {
-        // two plans with no carrier plan linked: one with a Telgoo5 code, one without
         $base = Plan::where('code', 'ECO-1GB')->sole();
-        tap($base->replicate())->forceFill(['code' => 'ECO-2GB', 'name' => '$15 Unlimited Talk & Text + 2GB', 't5_plan_code' => '104'])->save();
-        tap($base->replicate())->forceFill(['code' => 'ECO-5GB', 'name' => '$20 Unlimited Talk & Text + 5GB', 't5_plan_code' => null])->save();
+        tap($base->replicate())->forceFill(['code' => 'ECO-2GB', 'name' => '$15 Unlimited Talk & Text + 2GB', 't5_plan_code' => '104', 'channels' => ['portal', 'csr']])->save();
+        tap($base->replicate())->forceFill(['code' => 'ECO-5GB', 'name' => '$20 Unlimited Talk & Text + 5GB', 't5_plan_code' => '98', 'channels' => ['portal']])->save();
         $u = \App\Models\User::factory()->create(['role' => 'admin', 'email' => 'admin@example.test']);
         $u->forceFill(['two_factor_secret' => (new \App\Staff\TwoFactor)->newSecret(), 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($u);
-        $this->get(route('staff.orders.new'))->assertOk()->assertSee('$15 Unlimited Talk &amp; Text + 2GB', false)->assertDontSee('$20 Unlimited Talk &amp; Text + 5GB<', false);
+        $this->get(route('staff.orders.new'))->assertOk()->assertSee('$15 Unlimited Talk &amp; Text + 2GB', false)->assertSee('$10 Unlimited Talk &amp; Text + 1GB', false)
+            ->assertDontSee('$20 Unlimited Talk &amp; Text + 5GB', false);   // CSR not ticked
+        // the direct form on a customer's page lists only CSR plans activated directly with the carrier
+        Plan::where('code', 'ECO-2GB')->update(['activate_via' => 'carrier']);
+        $c = Customer::create(['first_name' => 'A', 'last_name' => 'B', 'pin' => '1234', 'created_by' => 'test']);
+        $this->get(route('staff.customers.activate', $c))->assertOk()->assertSee('$15 Unlimited Talk &amp; Text + 2GB', false)->assertDontSee('$10 Unlimited Talk &amp; Text + 1GB', false);
 
-        config(['services.telgoo5.activations' => false]);   // the BSS activates directly: only plans with a carrier plan
-        $this->get(route('staff.orders.new'))->assertOk()->assertDontSee('$15 Unlimited Talk &amp; Text + 2GB', false)->assertSee('$10 Unlimited Talk &amp; Text + 1GB', false);
+        $a = app(\App\Telgoo5\Activation::class);
+        $pwg = \App\Models\Carrier::where('code', 'pwg')->sole();
+        $this->assertTrue($a->routesPlan($pwg, Plan::where('code', 'ECO-1GB')->sole()));
+        $this->assertFalse($a->routesPlan($pwg, Plan::where('code', 'ECO-2GB')->sole()));   // the plan says: directly with the carrier
     }
 
     public function test_a_line_that_fails_its_telgoo5_check_creates_nothing(): void

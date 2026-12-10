@@ -50,14 +50,16 @@ class PlanSyncTest extends StaffTestCase
         $this->api('/api/v1/plans/sync', ['If-None-Match' => $etag])->assertOk()->assertJsonPath('plans.3.name', '$20 Unlimited Talk & Text + 5GB Data');
     }
 
-    public function test_plans_sold_through_telgoo5_are_offered_while_their_carrier_creates_lines_there(): void
+    /** The plan says how its lines are activated (owner, Dec 10 2026): through Telgoo5 (its code) or directly (a carrier plan). */
+    public function test_plans_activated_through_telgoo5_or_directly_as_the_plan_says(): void
     {
-        $codes = collect($this->api('/api/v1/plans?channel=portal&network=tmo')->assertOk()->json('plans'))->pluck('code');
-        $this->assertTrue($codes->contains('ECO-5GB'));
-        \App\Models\Carrier::where('code', 'pwg')->update(['handled_by' => 'bss']);
         $pwg = \App\Models\Carrier::where('code', 'pwg')->value('code');
         $codes = collect($this->api('/api/v1/plans?channel=portal&network=tmo&carrier='.$pwg)->assertOk()->json('plans'))->pluck('code');
-        $this->assertSame(['ECO-1GB'], $codes->all());   // a SIM of a carrier the BSS runs directly: only plans with that carrier's plan
+        $this->assertTrue($codes->contains('ECO-5GB'));   // through Telgoo5: its Telgoo5 code is enough
+        Plan::where('code', 'ECO-5GB')->update(['activate_via' => 'carrier']);
+        $codes = collect($this->api('/api/v1/plans?channel=portal&network=tmo&carrier='.$pwg)->assertOk()->json('plans'))->pluck('code');
+        $this->assertFalse($codes->contains('ECO-5GB'));   // directly with the carrier: no carrier plan linked, not offered
+        $this->assertTrue($codes->contains('ECO-1GB'));
     }
 
     public function test_staff_see_bss_plans_against_telgoo5s_plan_list(): void

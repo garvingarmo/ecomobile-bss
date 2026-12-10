@@ -60,14 +60,17 @@ class PlanCatalog
                 }
 
                 $mappings = $p->activeMappings();
-                if ($mappings->isEmpty()) {
-                    // sold through Telgoo5 (it knows the carrier plan): offered when its network's carrier creates lines there
+                if ($p->activatesVia() === 'telgoo5') {
+                    // activated through Telgoo5 (the plan says so; Telgoo5 knows the carrier plan)
                     if (trim((string) $p->t5_plan_code) === '') {
                         return false;
                     }
                     $carrier = $carrierId !== null ? Carrier::find($carrierId) : null;
 
-                    return ($carrier === null || $carrier->handled_by === 'telgoo5') && $this->pricing->current($p, $state) !== null;
+                    return ($carrier === null || \App\Telgoo5\Activation::code($carrier) !== null) && $this->pricing->current($p, $state) !== null;
+                }
+                if ($mappings->isEmpty()) {
+                    return false;   // directly with the carrier: needs a carrier plan
                 }
                 if ($carrierId !== null && ! $mappings->contains('carrier_id', $carrierId)) {
                     return false;   // physical SIM: only its carrier's plans

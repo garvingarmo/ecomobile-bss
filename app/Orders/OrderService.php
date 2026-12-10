@@ -161,7 +161,12 @@ final class OrderService
         }
         $paid = $request->boolean('paid', true);
         $t5 = app(\App\Telgoo5\Activation::class);
-        $routed = array_values(array_unique(array_map(fn ($l) => $t5->routes($l['carrier']), $lines)));
+        foreach ($lines as $i => $l) {
+            if ($l['plan']->activatesVia() === 'telgoo5' && ! $t5->routesPlan($l['carrier'], $l['plan'])) {
+                throw ValidationException::withMessages(["lines.{$i}.plan" => 'This plan can\'t be activated on this network right now.']);
+            }
+        }
+        $routed = array_values(array_unique(array_map(fn ($l) => $t5->routesPlan($l['carrier'], $l['plan']), $lines)));
         if (count($routed) > 1) {
             throw ValidationException::withMessages(['lines' => 'Lines of these networks can\'t be sent in one order right now. Please send them as separate orders.']);
         }
@@ -300,7 +305,7 @@ final class OrderService
     private function activateAll(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by): Order
     {
         $t5 = app(\App\Telgoo5\Activation::class);
-        if ($lines !== [] && $t5->routes($lines[0]['carrier'])) {
+        if ($lines !== [] && $t5->routesPlan($lines[0]['carrier'], $lines[0]['plan'])) {
             return $t5->activate($order, $lines, $customerData, $addTo, $zip, $paid, $by);   // created through Telgoo5 (docs/telgoo5-bridge.md)
         }
         $customer = $addTo ?? Customer::create(array_merge((array) $customerData, ['pin' => $customerData['pin'] ?? CustomerForm::generatePin(),

@@ -50,6 +50,7 @@
         <x-facts cols="2" :items="[
             'Networks' => $names($plan->networks, \App\Models\Plan::NETWORKS),
             'Telgoo5 plan code' => $plan->t5_plan_code ?: 'None: cannot be activated or renewed through Telgoo5',
+            'Activate through' => $plan->kind === 'plan' ? (\App\Models\Plan::ACTIVATE_VIA[$plan->activatesVia()] ?? null) : null,
             'States' => $plan->states === null ? 'All states' : implode(', ', $plan->states),
             'Sold in' => $names($plan->channels, \App\Models\Plan::CHANNELS) ?: 'nowhere yet',
             'SIM' => $plan->byod_only ? 'Bring your own device only' : collect(['eSIM' => $plan->esim_allowed, 'Physical SIM' => $plan->physical_allowed])->filter()->keys()->implode(', '),

@@ -108,3 +108,12 @@ log-in counts as its own). Every request the BSS sends (pages, the API, commands
 `App\Telgoo5\Client::pace($path, $action)`: it waits until fewer than `services.telgoo5.per_minute` (Settings >
 Integrations > Telgoo5, default 45, never above 50) of the same endpoint + action were sent in the last 60 seconds. `telgoo5:refresh`
 keeps its own slower pace (`--per-minute=30` by default) so staff pages and the dealer portal keep room.
+
+## Which route a new line takes (owner, Dec 10 2026)
+
+- **The plan decides**: Plans > Edit details > *Activate through*: **Through Telgoo5** (needs the Telgoo5 plan code) or
+  **Directly with the carrier** (needs a carrier plan linked). Existing plans started as Telgoo5 when they had a Telgoo5
+  code. Through Telgoo5 also needs New activations through Telgoo5 on and the carrier's Telgoo5 code.
+- **Which screens offer a plan** is the plan's *Sold in* channels: **CSR** = the BSS activation screens (New activation,
+  Add a line; the direct form on a customer's page lists the CSR plans activated directly with the carrier), Dealer portal,
+  My Account, and so on.

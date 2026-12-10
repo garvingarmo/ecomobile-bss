@@ -24,10 +24,13 @@ class Plan extends Model
     public const ACCOUNT_TYPES = ['single' => 'Single line', 'family' => 'Family (shared balance)', 'multi_line' => 'Multi-line (own balances)'];
     public const GROUPS = ['regular' => 'Regular', 'visitor' => 'Visitor', 'talk_text' => 'Talk & text', 'verification' => 'Verification'];
     public const STATUSES = ['draft', 'active', 'hidden', 'retired'];
-    public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'Staff (CSR)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
+    /** How a plan's new lines are activated (owner, Dec 10 2026): chosen on the plan. */
+    public const ACTIVATE_VIA = ['telgoo5' => 'Through Telgoo5', 'carrier' => 'Directly with the carrier'];
+
+    public const CHANNELS = ['portal' => 'Dealer portal', 'myaccount' => 'My Account', 'activate' => 'Self-activation', 'csr' => 'CSR (BSS activation screens)', 'api' => 'Partner API', 'app' => 'Mobile app', 'ivr' => 'Phone (IVR)'];
     public const NETWORKS = ['tmo' => 'T-Mobile', 'att' => 'AT&T', 'vzw' => 'Verizon'];
 
-    protected $fillable = ['code', 'kind', 'addon_validity', 'addon_type', 'ild_kind', 'portal_plan_id', 't5_plan_code', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
+    protected $fillable = ['code', 'kind', 'addon_validity', 'addon_type', 'ild_kind', 'portal_plan_id', 't5_plan_code', 'activate_via', 'internal_name', 'name', 'badge', 'description', 'plan_type', 'service_type', 'account_type',
         'group', 'status', 'display_order', 'max_lines', 'networks', 'unlimited_talk', 'unlimited_text', 'unlimited_data',
         'talk_minutes', 'texts', 'data_mb', 'high_speed_mb', 'after_high_speed', 'hotspot_mb', 'international', 'roaming',
         'cycle_type', 'cycle_days', 'states', 'channels', 'in_activation_wizard', 'allow_new', 'allow_port_in', 'esim_allowed', 'physical_allowed',
@@ -128,5 +131,11 @@ class Plan extends Model
     public function taxDisplay(): string
     {
         return $this->tax_mode ?? \App\Support\Settings::get($this->service_type === 'postpaid' ? 'plans.postpaid.tax_display' : 'plans.tax_display');
+    }
+
+    /** 'telgoo5' or 'carrier': the plan's setting, else Telgoo5 when it has a Telgoo5 code. */
+    public function activatesVia(): string
+    {
+        return $this->activate_via ?: (trim((string) $this->t5_plan_code) !== '' ? 'telgoo5' : 'carrier');
     }
 }
