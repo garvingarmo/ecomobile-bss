@@ -2,10 +2,45 @@
 @section('title', 'Service area')
 @section('content')
     @php($admin = auth()->user()->hasRole('admin'))
-    <x-head title="Service area (T-Mobile)" lead="PWG's T-Mobile footprint: a T-Mobile plan is offered in a ZIP only when the ZIP is listed and on. Other networks are not limited by this list. Loaded on the server with zips:import.">
+    <x-head title="Service area (T-Mobile)" lead="PWG's T-Mobile footprint: a T-Mobile plan is offered in a ZIP only when the ZIP is listed and on. Other networks are not limited by this list. Load it by uploading the footprint file below.">
         <x-slot:tabs>@include('staff.plans._tabs')</x-slot:tabs>
         <x-slot:meta><span>ZIPs listed <b>{{ number_format($total) }}</b></span></x-slot:meta>
     </x-head>
+
+    @error('file')<div class="msg bad">{{ $message }}</div>@enderror
+    @if ($admin && $upload)
+        <x-section title="Check before saving" :lead="'From '.$upload['name'].'. Nothing is saved until you press Save.'">
+            @if ($upload['error'])
+                <p class="err">{{ $upload['error'] }}</p>
+            @else
+                @php($p = $upload['preview'])
+                <x-facts cols="2" :items="[
+                    'ZIPs in the file' => number_format($p['in_file']),
+                    'New (switched on)' => number_format($p['new']),
+                    'Already listed (updated' . ($upload['has_active'] ? ', on / off from the file)' : ', on / off kept)') => number_format($p['existing']),
+                    'Rows that are not a ZIP and state' => number_format($p['bad']),
+                    'Listed but not in the file' => $upload['off_missing'] ? number_format($p['switched_off']).' switched off' : 'Left as they are',
+                    'States' => count($upload['states']).': '.collect($upload['states'])->map(fn ($n, $s) => $s.' '.number_format($n))->implode(', '),
+                ]" />
+                <form method="post" action="{{ route('staff.service-area.apply') }}" class="form-foot" style="margin-top:14px">@csrf
+                    <input type="hidden" name="upload" value="{{ $upload['token'] }}">
+                    <input type="hidden" name="off_missing" value="{{ $upload['off_missing'] ? 1 : 0 }}">
+                    <x-reason placeholder="e.g. PWG footprint of December 2026" />
+                    <button class="btn" type="submit" data-confirm="Save this service area?">Save</button>
+                    <a class="btn ghost" href="{{ route('staff.service-area') }}">Cancel</a>
+                </form>
+            @endif
+        </x-section>
+    @endif
+    @if ($admin && ! $upload)
+        <x-section title="Upload the footprint file" lead="A CSV (comma or tab separated) with a ZIP column and a state column; city, county and active are read when present. You see what changes before anything is saved.">
+            <form method="post" action="{{ route('staff.service-area.upload') }}" enctype="multipart/form-data" class="inline-form" style="gap:10px;flex-wrap:wrap">@csrf
+                <input type="file" name="file" accept=".csv,.txt,.tsv,text/csv" required aria-label="Footprint file">
+                <label class="checks"><input type="checkbox" name="off_missing" value="1"> Switch off listed ZIPs that are not in this file (a full new footprint)</label>
+                <button class="btn" type="submit">Upload and check</button>
+            </form>
+        </x-section>
+    @endif
 
     <x-section>
         <form method="get" action="{{ route('staff.service-area') }}" class="filters">

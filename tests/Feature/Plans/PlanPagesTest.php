@@ -103,6 +103,30 @@ class PlanPagesTest extends PlanTestCase
         $this->assertFalse(ServiceZip::find('32225')->active);
     }
 
+    /** The footprint file is uploaded on the page (owner, Dec 10 2026: not through a file manager), checked, then saved. */
+    public function test_service_area_upload_previews_then_saves(): void
+    {
+        ServiceZip::create(['zip' => '99501', 'state' => 'AK', 'active' => true]);
+        $this->staff('admin');
+        $csv = "Zip Code\tCity\tState\n32225\tJacksonville\tFL\n1001\tAgawam\tMA\n98101-1234\tSeattle\tWA\nnope\tX\tFL\n";
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('pwg-footprint.csv', $csv);
+
+        $r = $this->post(route('staff.service-area.upload'), ['file' => $file, 'off_missing' => 1])->assertRedirect();
+        $this->assertSame(1, ServiceZip::count());   // nothing saved yet
+        $this->get($r->headers->get('Location'))->assertOk()->assertSee('Check before saving')->assertSee('pwg-footprint.csv')
+            ->assertSee('1 switched off')->assertSee('3: FL 1, MA 1, WA 1');
+        parse_str((string) parse_url($r->headers->get('Location'), PHP_URL_QUERY), $q);
+
+        $this->post(route('staff.service-area.apply'), ['upload' => $q['upload'], 'off_missing' => 1, 'reason' => 'PWG footprint'])
+            ->assertSessionHas('ok', 'Service area saved: 3 new ZIPs, 0 updated, 1 not in the file switched off (1 rows were not a ZIP and state).');
+        $this->assertSame(['01001', '32225', '98101'], ServiceZip::where('active', true)->orderBy('zip')->pluck('zip')->all());
+        $this->assertFalse(ServiceZip::find('99501')->active);
+        $this->post(route('staff.service-area.apply'), ['upload' => $q['upload'], 'reason' => 'again'])->assertSessionHasErrors('file');   // used once
+
+        $this->staff('csr');
+        $this->post(route('staff.service-area.upload'), ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('x.csv', $csv)])->assertForbidden();
+    }
+
     public function test_plan_settings_group_with_choices(): void
     {
         $this->staff('admin');

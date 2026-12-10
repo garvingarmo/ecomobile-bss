@@ -200,6 +200,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/tax-rules', [TaxRuleController::class, 'save'])->name('staff.tax-rules.create');
         Route::post('/tax-rules/{rule}', [TaxRuleController::class, 'save'])->whereNumber('rule')->name('staff.tax-rules.update');
         Route::post('/tax-rules/{rule}/toggle', [TaxRuleController::class, 'toggle'])->whereNumber('rule')->name('staff.tax-rules.toggle');
+        Route::post('/service-area/upload', [ServiceAreaController::class, 'upload'])->middleware('throttle:10,1')->name('staff.service-area.upload');
+        Route::post('/service-area/apply', [ServiceAreaController::class, 'apply'])->middleware('throttle:10,1')->name('staff.service-area.apply');
         Route::post('/service-area/{zip}/toggle', [ServiceAreaController::class, 'toggle'])->where('zip', '\d{5}')->name('staff.service-area.toggle');
 
         // Back-office settings (admin): one page per group.

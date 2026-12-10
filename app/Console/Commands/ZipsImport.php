@@ -2,66 +2,36 @@
 
 namespace App\Console\Commands;
 
-use App\Models\ServiceZip;
+use App\Plans\ZipFile;
 use Illuminate\Console\Command;
-use SplFileObject;
 
 /**
- * Loads the ZIP service area from a CSV (header row with zip, state; city, county and active are optional).
- * Dry run unless --apply. Existing ZIPs are updated (city / county / state); their on / off is kept unless the file has
- * an "active" column.
+ * Loads the service area (PWG's T-Mobile footprint) from a CSV: a ZIP and a state column; city, county and active are
+ * optional. Dry run unless --apply. Listed ZIPs are updated; their on / off is kept unless the file has "active".
+ * The Service area page does the same by upload (App\Plans\ZipFile).
  */
 class ZipsImport extends Command
 {
-    protected $signature = 'zips:import {file} {--apply : write; without it nothing is changed}';
+    protected $signature = 'zips:import {file} {--apply : write; without it nothing is changed} {--off-missing : switch off listed ZIPs that are not in the file}';
 
     protected $description = 'Load the ZIP service area from a CSV file (dry run unless --apply)';
 
     public function handle(): int
     {
-        $file = new SplFileObject($this->argument('file'));
-        $file->setFlags(SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY | SplFileObject::READ_AHEAD | SplFileObject::DROP_NEW_LINE);
-        $header = null;
-        $rows = [];
-        $bad = 0;
-        foreach ($file as $cells) {
-            if (! is_array($cells) || $cells === [null]) {
-                continue;
-            }
-            if ($header === null) {
-                $header = array_map(fn ($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $cells);
-                if (! in_array('zip', $header, true) || ! in_array('state', $header, true)) {
-                    $this->error('The header needs "zip" and "state" columns. Found: '.implode(', ', $header));
+        $f = ZipFile::read((string) $this->argument('file'));
+        if ($f['error']) {
+            $this->error($f['error']);
 
-                    return self::FAILURE;
-                }
-
-                continue;
-            }
-            $r = array_combine($header, array_pad(array_slice($cells, 0, count($header)), count($header), ''));
-            $digits = preg_replace('/\D/', '', (string) $r['zip']);
-            $zip = strlen($digits) >= 3 ? str_pad($digits, 5, '0', STR_PAD_LEFT) : '';   // Excel drops leading zeros: 1001 → 01001
-            $state = strtoupper(trim((string) $r['state']));
-            if (! preg_match('/^\d{5}$/', $zip) || ! preg_match('/^[A-Z]{2}$/', $state)) {
-                $bad++;
-
-                continue;
-            }
-            $rows[$zip] = ['zip' => $zip, 'state' => $state, 'city' => trim((string) ($r['city'] ?? '')) ?: null,
-                'county' => trim((string) ($r['county'] ?? '')) ?: null]
-                + (array_key_exists('active', $r) ? ['active' => in_array(strtolower(trim((string) $r['active'])), ['1', 'y', 'yes', 'true', 'on'], true)] : []);
+            return self::FAILURE;
         }
-
-        $existing = ServiceZip::whereIn('zip', array_keys($rows))->count();
-        $this->line($this->option('apply') ? 'APPLY' : 'DRY RUN (nothing changed; add --apply)');
-        $this->table(['', 'ZIPs'], [['In file (valid)', count($rows)], ['New', count($rows) - $existing], ['Already listed (updated)', $existing], ['Not a ZIP / state', $bad]]);
-
-        if ($this->option('apply')) {
-            foreach (array_chunk($rows, 1000, true) as $chunk) {
-                foreach ($chunk as $row) {
-                    ServiceZip::updateOrCreate(['zip' => $row['zip']], $row);
-                }
-            }
+        $off = (bool) $this->option('off-missing');
+        $apply = (bool) $this->option('apply');
+        $p = $apply ? ZipFile::save($f, $off) : ZipFile::preview($f, $off);
+        $this->line($apply ? 'APPLY' : 'DRY RUN (nothing changed; add --apply)');
+        $this->table(['', 'ZIPs'], [['In file (valid)', $p['in_file']], ['New', $p['new']], ['Already listed (updated)', $p['existing']],
+            ['Not a ZIP / state', $p['bad']], ['Switched off (not in the file)', $p['switched_off']]]);
+        $this->line('States: '.collect($f['states'])->map(fn ($n, $s) => "{$s} {$n}")->implode(', '));
+        if ($apply) {
             $this->info('Done.');
         }
 
