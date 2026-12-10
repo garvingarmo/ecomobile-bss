@@ -463,6 +463,31 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertSame(['cancelled', '6195550778'], [$second->fresh()->status, $this->sent('cancel_port')[0]['mdn']]);
     }
 
+    /** Lines on a family account: move an existing line here, take one off to its own account or onto another. */
+    public function test_lines_move_between_accounts(): void
+    {
+        $main = $this->bssLine();
+        $other = $this->bssLine(['msisdn' => '3055550102', 'iccid' => '8901260000000001002', 't5_enrollment_id' => 'A1002']);
+        $c = $main->customer;
+        $this->staff('csr_manager');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$c, 'tab' => 'lines']))->assertOk()->assertSee('Lines on this account')->assertSee('Move here');
+
+        $this->post(route('staff.account-lines.in', $c), ['number' => '(305) 555-0102', 'reason' => 'family'])->assertSessionHas('ok');
+        $this->assertSame($c->id, $other->fresh()->customer_id);
+        $this->assertSame('closed', $other->customer->fresh()->status);   // its old account is empty now
+
+        $this->post(route('staff.account-lines.out', [$c, $other]), ['to' => 'new', 'reason' => 'leaving the family'])->assertSessionHas('ok');
+        $new = $other->fresh()->customer;
+        $this->assertNotSame($c->id, $new->id);
+        $this->assertSame(['active', 'telgoo5', 'Maria'], [$new->status, $new->managed_by, $new->first_name]);
+        $this->assertMatchesRegularExpression('/^\d{7}$/', $new->account_number);
+
+        $this->post(route('staff.account-lines.out', [$c, $main]), ['to' => 'new', 'reason' => 'x x x'])->assertSessionHasErrors('family');   // the only line
+        $this->staff('csr');
+        $this->post(route('staff.account-lines.in', $c), ['number' => '3055550102', 'reason' => 'family'])->assertForbidden();
+    }
+
     public function test_the_bss_never_renews_suspends_or_changes_a_telgoo5_line_by_itself(): void
     {
         $line = $this->bssLine(['paid_through' => now()->subDay()]);

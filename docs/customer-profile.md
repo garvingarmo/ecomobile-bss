@@ -83,7 +83,10 @@ Customer profile > Lines > Line actions. For a line run by Telgoo5 (almost all t
 | Port in a number (existing line) | validate_portin, then create_portin_v2_when_create_customer_was_called_without_portin_tag on the line's enrollment; query_portin / cancel_port with the ported number | CSR Manager |
 
 A family member's plan is renewed from the main line. Suspend / restore of Telgoo5 lines stays in Telgoo5 (a restore sets
-the account Active, which the BSS never does by itself). Still to come: add / remove a line on a family account; the same functions for lines the BSS runs come with each carrier's connection.
+the account Active, which the BSS never does by itself). Lines on an account (CSR Manager, Lines tab > Lines on this account): move an existing line here (by its number), take
+the selected line off to its own new account (holder details copied to edit) or onto another account; an emptied account
+is closed. A new line is an activation (Add a line, admin). Telgoo5 has no API to join or split a family: for its lines
+the family plan is also changed in Telgoo5's screens. the same functions for lines the BSS runs come with each carrier's connection.
 
 ## Roles (owner, Dec 9 2026)
 

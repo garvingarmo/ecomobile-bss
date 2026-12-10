@@ -137,6 +137,8 @@
 
         @include('staff.customers.profile._actions')
 
+        @include('staff.customers.profile._family')
+
         @if ($l->t5_diff && ! $t5Line)
             <x-section title="Compared with Telgoo5" class="full">
                 @if ($t5Down)<p class="err">Telgoo5 did not answer, so the line could not be compared: {{ $t5Down }}</p>@endif
