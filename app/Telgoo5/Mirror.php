@@ -39,9 +39,32 @@ class Mirror
 
                 return $line;
             }
+            $before = $line?->customer;
             $customer = $this->customer($d, $line, $groupByAccount);
             $line = $this->line($d, $customer, $line, $by, $live);
             $this->settle($customer);
+            // the main line lists its members (child_info): copies already in the BSS join this account
+            foreach ((array) ($d['child_info'] ?? []) as $child) {
+                $cm = Bridge::ten((string) (((array) $child)['mdn'] ?? ''));
+                $member = $cm !== '' && $cm !== Bridge::ten((string) ($d['mdn'] ?? '')) ? Line::where('msisdn', $cm)->where('managed_by', 'telgoo5')->first() : null;
+                if ($member && $member->customer_id !== $customer->id) {
+                    $was = $member->customer;
+                    $member->update(['customer_id' => $customer->id]);
+                    LineEvent::create(['line_id' => $member->id, 'event' => 'account_changed', 'summary' => 'Joined the family account '.$customer->fresh()->account_number
+                        .' (Telgoo5: main line '.Bridge::ten((string) $d['mdn']).')', 'by' => $by]);
+                    if ($was && ! $was->lines()->exists()) {
+                        $was->update(['status' => 'closed']);
+                    }
+                }
+            }
+            // a family member joined its main line's account: the account it leaves is closed once empty
+            if ($before && $before->id !== $customer->id) {
+                LineEvent::create(['line_id' => $line->id, 'event' => 'account_changed', 'summary' => 'Joined the family account '.$customer->fresh()->account_number
+                    .' (Telgoo5: main line '.Bridge::ten((string) ($d['parent_info']['telephone_number'] ?? '')).')', 'by' => $by]);
+                if (! $before->lines()->exists()) {
+                    $before->update(['status' => 'closed']);
+                }
+            }
 
             return $line;
         });
@@ -52,8 +75,11 @@ class Mirror
     {
         $u = fn (string $k) => trim((string) ($d[$k] ?? ''));
         $parent = Bridge::ten((string) ($d['parent_info']['telephone_number'] ?? ''));
-        $c = $line?->customer
-            ?? ($parent !== '' && $parent !== Bridge::ten($u('mdn')) ? Line::where('msisdn', $parent)->first()?->customer : null)
+        // a family member (Telgoo5 parent_info) belongs on its main line's account, also when it was copied on its own first
+        $parentCustomer = $parent !== '' && $parent !== Bridge::ten($u('mdn')) ? Line::where('msisdn', $parent)->first()?->customer : null;
+        $c = ($parentCustomer && $line?->managed_by === 'telgoo5' ? $parentCustomer : null)
+            ?? $line?->customer
+            ?? $parentCustomer
             ?? ($groupByAccount && $u('account_no') !== '' ? Customer::where('t5_account_number', $u('account_no'))->first() : null)
             ?? ($u('customer_id') !== '' ? Customer::where('t5_customer_id', $u('customer_id'))->first() : null)
             ?? Customer::where('t5_enrollment_id', strtoupper($u('enrollment_id')))->first();

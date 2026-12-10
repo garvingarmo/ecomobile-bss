@@ -96,4 +96,32 @@ class Telgoo5MirrorTest extends TestCase
         $l = app(Mirror::class)->sync($this->row(['enrollment_id' => 'IMA7251', 'customer_id' => '9900', 'mdn' => '6195550990', 'esn_number' => '8901260000000007251', 'child_info' => []]));
         $this->assertSame([null, '8901260000000007251'], [$l->imei, $l->t5_data['esn_as_given']]);
     }
+
+    /** Telgoo5 keeps an old disconnection date after a reconnection: the Active status wins (2066604952). */
+    public function test_an_active_line_with_an_old_disconnection_date_stays_in_service(): void
+    {
+        $l = app(Mirror::class)->sync($this->row(['enrollment_id' => 'A30469', 'customer_id' => '23133', 'mdn' => '2066604952', 'status' => 'Active',
+            'is_disconnected' => 'Y', 'disconnection_date' => '2025-08-26', 'child_info' => []]));
+        $this->assertSame(['active', '2066604952', 'active'], [$l->status, $l->msisdn, $l->customer->status]);
+        $this->assertSame('deactivated', \App\Telgoo5\Bridge::status(['status' => 'Inactive', 'disconnection_date' => '2025-08-26']));
+    }
+
+    /** Family lines copied on their own accounts come together when the main line (child_info) or a member (parent_info) is refreshed. */
+    public function test_family_members_copied_alone_join_the_main_line_account(): void
+    {
+        $m = app(Mirror::class);
+        $kid1 = $m->sync($this->row(['enrollment_id' => 'APT28075', 'customer_id' => '21173', 'mdn' => '2068186390', 'first_name' => 'SHARON', 'child_info' => []]));
+        $kid2 = $m->sync($this->row(['enrollment_id' => 'A28891', 'customer_id' => '21845', 'mdn' => '2063519984', 'first_name' => 'RYAN', 'child_info' => []]));
+        $main = $m->sync($this->row(['enrollment_id' => 'A30469', 'customer_id' => '23133', 'mdn' => '2066604952', 'first_name' => 'MARK',
+            'child_info' => ['APT28075' => ['mdn' => '2068186390'], 'A28891' => ['mdn' => '2063519984']]]));
+        $this->assertSame([$main->customer_id, $main->customer_id], [$kid1->fresh()->customer_id, $kid2->fresh()->customer_id]);
+        $this->assertSame(['closed', 'closed', 'Mark'], [$kid1->customer->fresh()->status, $kid2->customer->fresh()->status, $main->customer->fresh()->first_name]);
+
+        // and the other way: a member refreshed after the main line, with parent_info
+        $kid3 = $m->sync($this->row(['enrollment_id' => 'A40000', 'customer_id' => '24000', 'mdn' => '2065550000', 'first_name' => 'ZOE', 'child_info' => []]));
+        $m->sync($this->row(['enrollment_id' => 'A40000', 'customer_id' => '24000', 'mdn' => '2065550000', 'first_name' => 'ZOE', 'child_info' => [],
+            'parent_info' => ['telephone_number' => '2066604952']]));
+        $this->assertSame($main->customer_id, $kid3->fresh()->customer_id);
+        $this->assertSame('Mark', $main->customer->fresh()->first_name);   // a member never renames the account
+    }
 }

@@ -30,7 +30,9 @@ class Telgoo5Refresh extends Command
         }
         $apply = (bool) $this->option('apply');
         $q = Line::where('managed_by', 'telgoo5')
-            ->when(! $this->option('all'), fn ($w) => $w->whereNotIn('status', ['deactivated', 'failed']))
+            // lines in service, and lines shown deactivated that Telgoo5 last listed in service (an old disconnection date read as an end)
+            ->when(! $this->option('all'), fn ($w) => $w->where(fn ($x) => $x->whereNotIn('status', ['deactivated', 'failed'])
+                ->orWhereIn('t5_data->account_status', ['Active', 'ACTIVE', 'active', 'Suspend', 'SUSPEND', 'Suspended', 'Dispatched', 'DISPATCHED'])))
             ->where(fn ($w) => $w->whereNull('t5_checked_at')->orWhere('t5_checked_at', '<', now()->subMinutes((int) $this->option('older'))))
             ->where(fn ($w) => $w->whereNotNull('t5_enrollment_id')->orWhereNotNull('msisdn'))
             ->orderBy('id');

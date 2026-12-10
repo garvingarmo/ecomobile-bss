@@ -131,11 +131,13 @@ class Bridge
         $disc = strtoupper(trim((string) ($d['is_disconnected'] ?? ''))) === 'Y' || ! in_array(trim((string) ($d['disconnection_date'] ?? '')), ['', '0000-00-00', '0000-00-00 00:00:00'], true);
         $s = strtolower(trim((string) ($d['status'] ?? '')));
 
+        // the account's status wins: Telgoo5 keeps an old disconnection date (and is_disconnected) after a reconnection
+        // (owner, Dec 10 2026: 2066604952 Active in Telgoo5, shown deactivated); the date only decides when the status is not in service
         return match (true) {
-            $disc => 'deactivated',
             $s === 'active' => 'active',
             in_array($s, ['suspend', 'suspended'], true) => 'suspended',
             $s === 'dispatched' => 'pending_payment',
+            $disc => 'deactivated',
             in_array($s, ['inactive', 'cancelled', 'canceled', 'disconnected', 'deactivated'], true) => 'deactivated',
             (bool) preg_match('/pend|port|process|approv/', $s) => 'activating',
             default => 'unknown',
