@@ -33,13 +33,13 @@ class NetworkIp
     }
 
     /** @return array{ok: bool, fault: string, message: string, data: array<string, string>} */
-    public function call(string $method, string $checkOn, array $fields, bool $stateChanging = false): array
+    public function call(string $method, string $checkOn, array $fields, bool $stateChanging = false, int $timeout = 40): array
     {
         $c = (array) config('services.networkip');
         $payload = ['username' => (string) $c['username'], 'check' => md5((string) $c['check_key'].$checkOn), 'method' => $method] + $fields;
         $start = microtime(true);
         try {
-            $res = Http::asForm()->timeout(40)->post(rtrim((string) $c['base_url'], '/').'/', $payload);
+            $res = Http::asForm()->timeout($timeout)->post(rtrim((string) $c['base_url'], '/').'/', $payload);
             $body = (string) $res->body();
             $status = $res->status();
         } catch (Throwable $e) {
@@ -107,14 +107,14 @@ class NetworkIp
      *
      * @return array{ok: bool, pin: ?string, message: string, data: array, as?: string}
      */
-    public function lookup(string $phone): array
+    public function lookup(string $phone, int $timeout = 40): array
     {
         $c = (array) config('services.networkip');
         $first = null;
         foreach (array_unique([$phone, strlen($phone) === 10 ? '1'.$phone : $phone]) as $form) {
             foreach (['findAccountByRegisteredPhoneNumber', 'findPinByRegisteredPhoneNumber'] as $method) {
                 $fields = ['phoneNumber' => $form] + ($method === 'findAccountByRegisteredPhoneNumber' ? ['customer' => (string) ($c['customer'] ?? ''), 'dnisSet' => self::DNIS_SET] : []);
-                $r = $this->call($method, $form, $fields);
+                $r = $this->call($method, $form, $fields, false, $timeout);
                 $id = (string) ($r['data']['account'] ?? ($r['data']['pin'] ?? ''));
                 $found = ['ok' => $r['ok'], 'pin' => $id !== '' ? $id : null, 'message' => $r['message'], 'data' => $r['data'], 'as' => $form];
                 // found, or no answer / not accepted (an HTTP error, a bad username / key): stop; "not found" tries the next way

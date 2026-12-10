@@ -48,7 +48,8 @@ class Client
         return array_values(array_filter($labels, fn ($l, $k) => trim((string) ($c[$k] ?? '')) === '', ARRAY_FILTER_USE_BOTH));
     }
 
-    public function call(string $path, array $payload, ?int $timeout = null, bool $stateChanging = false): Result
+    /** $wait: how long to wait for the calls ahead of this one (a page waits a few seconds; a job up to two minutes). */
+    public function call(string $path, array $payload, ?int $timeout = null, bool $stateChanging = false, int $wait = 120): Result
     {
         if ($this->missing()) {
             return Result::failure('Telgoo5 keys are not set (Settings > Integrations > Telgoo5).');
@@ -56,7 +57,7 @@ class Client
         $payload += ['agent_id' => (string) config('services.telgoo5.agent_id'), 'token_id' => self::tokenId(), 'source' => 'API'];
         try {
             // one at a time: a caller waits for the previous call's answer (it holds the next token)
-            return Cache::lock(self::QUEUE_LOCK, 180)->block(120, fn () => $this->send($path, $payload, $timeout ?? (int) config('services.telgoo5.timeout', 50), $stateChanging));
+            return Cache::lock(self::QUEUE_LOCK, 180)->block($wait, fn () => $this->send($path, $payload, $timeout ?? (int) config('services.telgoo5.timeout', 50), $stateChanging));
         } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
             return Result::failure('Telgoo5 is busy with other requests. Please try again in a minute.');
         }

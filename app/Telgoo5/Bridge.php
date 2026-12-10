@@ -49,11 +49,11 @@ class Bridge
      *
      * @throws Unavailable when Telgoo5 did not answer
      */
-    public function info(array $by): ?array
+    public function info(array $by, ?int $timeout = null, int $wait = 120): ?array
     {
         $r = $this->t5->call('/customer', array_merge(['action' => 'customer_info', 'order_by_type' => 'DESC', 'enrollment_id' => '', 'mdn' => '',
             'sim' => '', 'email' => '', 'zip_code' => '', 'dob' => '', 'ssn_last_four' => '', 'get_child_detail' => 'Y', 'get_parent_detail' => 'Y',
-            'external_transaction_id' => self::txId('CI')], $by), 40);
+            'external_transaction_id' => self::txId('CI')], $by), $timeout ?? 40, false, $wait);
         if (! $r->ok() && $r->noAnswer()) {
             throw new Unavailable($r->message());
         }

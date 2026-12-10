@@ -104,9 +104,14 @@ class CustomerController
         $t5Down = null;
         if ($bridge->on()) {
             $stale = $customer->lines->filter(fn ($l) => $l->byTelgoo5() && ($l->t5_enrollment_id || $l->msisdn) && (! $l->t5_checked_at || $l->t5_checked_at->lt(now()->subMinutes(2))))->take(5);
+            $until = microtime(true) + 15;   // a page never waits long on Telgoo5: what is not refreshed now is next time
             foreach ($stale as $l) {
+                if (microtime(true) > $until) {
+                    $t5Down = 'Telgoo5 is slow right now: some lines show what the BSS last had; they refresh next time.';
+                    break;
+                }
                 try {
-                    $d = $bridge->info($l->t5_enrollment_id ? ['enrollment_id' => $l->t5_enrollment_id] : ['mdn' => (string) $l->msisdn]);
+                    $d = $bridge->info($l->t5_enrollment_id ? ['enrollment_id' => $l->t5_enrollment_id] : ['mdn' => (string) $l->msisdn], 12, 5);
                     if ($d !== null) {
                         app(\App\Telgoo5\Mirror::class)->sync($d);
                     }
@@ -160,7 +165,7 @@ class CustomerController
             || ! in_array($line->carrier?->code, (array) config('services.networkip.carriers', ['pwg']), true)) {
             return null;
         }
-        $r = \Illuminate\Support\Facades\Cache::remember('netip:'.$line->msisdn, 600, fn () => $nip->lookup((string) $line->msisdn));
+        $r = \Illuminate\Support\Facades\Cache::remember('netip:'.$line->msisdn, 600, fn () => $nip->lookup((string) $line->msisdn, 8));   // a page waits at most a few seconds
         $denied = in_array(($r['data']['faultCode'] ?? ''), \App\Ild\NetworkIp::NOT_ALLOWED, true);
         $connected = ! $denied && ($r['pin'] || (($r['data']['faultCode'] ?? '') !== '' && ! str_starts_with((string) $r['message'], 'HTTP')));
         if ($r['pin'] && ($line->t5_data['netip_account'] ?? null) !== $r['pin']) {
