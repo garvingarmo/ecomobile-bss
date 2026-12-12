@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff.role' => \App\Http\Middleware\StaffRole::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('staff.login'));
+        $middleware->validateCsrfTokens(except: ['payments/payflow/return']);   // Payflow's return (confirmed with Payflow)
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

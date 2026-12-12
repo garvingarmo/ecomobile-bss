@@ -16,8 +16,13 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
 ## Steps
 
 1. ✅ Integrations: keys, mode, Test (`app/Payments/Stripe.php`, `app/Payments/Payflow.php`).
-2. ⬜ Customer cards in the BSS (`customer_cards`: gateway, token, brand, last 4, expiry, billing ZIP, main card, Telgoo5
-   card ID) and card entry through the gateway's secure field (Stripe Elements; Payflow Secure Token).
+2. ✅ Customer cards (`customer_cards`: gateway, token (encrypted), brand, last 4, expiry, billing ZIP, main card, Telgoo5
+   card ID). Payflow card entry (`App\Payments\PayflowCards`): the BSS gets a secure token (TRXTYPE A, $0,
+   CREATESECURETOKEN), the card form posts straight to Payflow Link (Transparent Redirect, SILENTTRAN), Payflow verifies
+   the card and sends the browser back to `/payments/payflow/return` (no session there: the cross-site post carries no
+   staff cookie); the BSS confirms the PNREF with an inquiry (TRXTYPE I) before keeping it. Billing tab: Cards on file,
+   Add a card (verified caller), Make main, Remove (CSR Manager). PayPal Manager must allow secure tokens
+   (Service Settings > Hosted Checkout Pages > Set Up: Enable Secure Token = Yes). Stripe card entry: with step 4.
 3. ⬜ Telgoo5 accounts: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
    with the Payflow tokens (same gateway account as Telgoo5), the BSS card list kept in step with Telgoo5's.
 4. ⬜ Direct accounts: charges, autopay, refunds straight to the gateway; payment log and receipts.

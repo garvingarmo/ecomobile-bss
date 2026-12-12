@@ -23,6 +23,15 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('staff.login');
+// Payflow sends the browser back here after the card form (a cross-site post: no staff session, no CSRF token).
+// The answer is trusted only after the BSS asks Payflow about it (App\Payments\PayflowCards::finish).
+// No session here: the browser does not send the staff cookie on a cross-site post, and a new session would replace it
+// (signing the staff member out). The next page (staff.cards.done) is on the staff session again.
+Route::match(['get', 'post'], '/payments/payflow/return', [\App\Http\Controllers\Staff\CardController::class, 'payflowReturn'])
+    ->withoutMiddleware([\Illuminate\Session\Middleware\StartSession::class, \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+        \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class])
+    ->middleware('throttle:20,1')->name('payments.payflow.return');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('staff.login.post');
 Route::get('/login/code', [AuthController::class, 'showTwoFactor'])->name('staff.2fa');
 Route::post('/login/code', [AuthController::class, 'twoFactor'])->middleware('throttle:20,1')->name('staff.2fa.post');
@@ -86,6 +95,9 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/notes', [\App\Http\Controllers\Staff\ProfileController::class, 'addNote'])->whereNumber('customer')->middleware('throttle:30,1')->name('staff.profile.notes.add');
         Route::post('/customers/{customer}/notes/{note}/void', [\App\Http\Controllers\Staff\ProfileController::class, 'voidNote'])->whereNumber(['customer', 'note'])->name('staff.profile.notes.void');
         Route::post('/customers/{customer}/notifications', [\App\Http\Controllers\Staff\ProfileController::class, 'notifications'])->whereNumber('customer')->name('staff.profile.notifications');
+        Route::get('/customers/{customer}/cards/new', [\App\Http\Controllers\Staff\CardController::class, 'create'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.cards.new');
+        Route::get('/cards/done/{id}', [\App\Http\Controllers\Staff\CardController::class, 'done'])->where('id', '[a-z0-9]+')->name('staff.cards.done');
+        Route::post('/customers/{customer}/cards/{card}/primary', [\App\Http\Controllers\Staff\CardController::class, 'primary'])->whereNumber(['customer', 'card'])->name('staff.cards.primary');
         Route::post('/customers/{customer}/resync', [\App\Http\Controllers\Staff\ProfileController::class, 'resync'])->whereNumber('customer')->middleware('throttle:6,1')->name('staff.profile.resync');
         Route::post('/customers/{customer}/lines/{line}/live', [\App\Http\Controllers\Staff\ProfileController::class, 'live'])->whereNumber(['customer', 'line'])->middleware('throttle:20,1')->name('staff.profile.live');
         Route::post('/lines/{line}/swap-request', [\App\Http\Controllers\Staff\LineRequestController::class, 'store'])->whereNumber('line')->middleware('throttle:10,1')->name('staff.lines.swap-request');
@@ -94,6 +106,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
     // CSR Manager (owner, Dec 9 2026): changes lines (top-ups, plans, features, swaps, cancel) and approves SIM swaps; admin too
     Route::middleware('staff.role:csr_manager')->group(function () {
+        Route::post('/customers/{customer}/cards/{card}/remove', [\App\Http\Controllers\Staff\CardController::class, 'remove'])->whereNumber(['customer', 'card'])->name('staff.cards.remove');
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
         Route::post('/customers/{customer}/lines/move-in', [\App\Http\Controllers\Staff\AccountLinesController::class, 'moveIn'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.account-lines.in');
         Route::post('/customers/{customer}/lines/{line}/move-out', [\App\Http\Controllers\Staff\AccountLinesController::class, 'moveOut'])->whereNumber(['customer', 'line'])->middleware('throttle:20,1')->name('staff.account-lines.out');

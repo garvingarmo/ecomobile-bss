@@ -47,6 +47,32 @@
         @endif
     </x-section>
     @php
+        $bssCards = \App\Models\CustomerCard::where('customer_id', $c->id)->where('status', 'active')->orderByDesc('is_primary')->orderByDesc('id')->get();
+        $canRemove = auth()->user()->hasRole('csr_manager');
+    @endphp
+    <x-section title="Cards on file" lead="Kept by the card processor; the BSS keeps only brand, last 4, expiry and a reference to charge them." flush class="full">
+        <x-slot:actions>@if (app(\App\Payments\Payflow::class)->configured())<a class="btn sm" href="{{ route('staff.cards.new', $c) }}">Add a card</a>@endif</x-slot:actions>
+        @error('card')<p class="err" style="margin:12px 18px 0">{{ $message }}</p>@enderror
+        @if ($bssCards->isEmpty())
+            <p class="empty">No card on file in the BSS.@if (! app(\App\Payments\Payflow::class)->configured()) Adding cards needs Payflow Pro (Settings > Integrations).@endif</p>
+        @else
+            <div class="table-scroll"><table>
+                <thead><tr><th>Card</th><th>Expires</th><th>Name / billing ZIP</th><th>Processor</th><th>Added</th><th></th></tr></thead>
+                <tbody>@foreach ($bssCards as $card)
+                    <tr><td><b>{{ $card->label() }}</b>@if ($card->is_primary) <span class="pf-chip light">Main</span>@endif</td>
+                        <td>{{ $card->expires() ?? '–' }}@if ($card->expired()) <x-status value="expired" />@endif</td>
+                        <td>{{ $card->name ?? '–' }}<span class="sub">{{ $card->billing_zip }}</span></td>
+                        <td>{{ \App\Models\CustomerCard::GATEWAYS[$card->gateway] ?? $card->gateway }}@if ($card->checks)<span class="sub">{{ $card->checks }}</span>@endif</td>
+                        <td>{{ Fmt::date($card->created_at) }}<span class="sub">{{ \Illuminate\Support\Str::before($card->added_by, ' <') }}</span></td>
+                        <td style="white-space:nowrap">
+                            @if (! $card->is_primary)<form method="post" action="{{ route('staff.cards.primary', [$c, $card]) }}" class="inline-form">@csrf<button class="btn ghost sm">Make main</button></form>@endif
+                            @if ($canRemove)<form method="post" action="{{ route('staff.cards.remove', [$c, $card]) }}" class="inline-form" data-confirm="Remove {{ $card->label() }}?">@csrf<input class="sm" type="text" name="reason" placeholder="Reason" required minlength="3" style="max-width:120px"><button class="btn ghost sm">Remove</button></form>@endif
+                        </td></tr>
+                @endforeach</tbody>
+            </table></div>
+        @endif
+    </x-section>
+    @php
         $t5Lines = $lines->filter(fn ($l) => $l->byTelgoo5());
         $cardLine = $t5Lines->first(fn ($l) => isset($l->t5_data['cards']));
     @endphp

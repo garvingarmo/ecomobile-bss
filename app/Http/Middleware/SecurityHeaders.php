@@ -43,7 +43,9 @@ class SecurityHeaders
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         if (str_contains((string) $h->get('Content-Type'), 'text/html')) {
-            $h->set('Content-Security-Policy', self::CSP);
+            // a page whose form posts to a payment gateway (the card form) names it; nothing else may
+            $extra = (string) $request->attributes->get('csp.form-action', '');
+            $h->set('Content-Security-Policy', preg_match('#^https://[a-z0-9.-]+$#', $extra) ? str_replace("form-action 'self'", "form-action 'self' ".$extra, self::CSP) : self::CSP);
         }
 
         return $response;
