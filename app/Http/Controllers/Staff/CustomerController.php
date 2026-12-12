@@ -124,6 +124,34 @@ class CustomerController
                     $t5Down = 'the refresh of '.$l->numberLabel().' failed ('.mb_substr($e->getMessage(), 0, 160).'); shown as last loaded';
                 }
             }
+            // Telgoo5's autopay on its lines in service (read only; at most every 10 minutes per line)
+            if ($t5Down === null) {
+                foreach ($customer->fresh()->lines->filter(fn ($l) => $l->byTelgoo5() && $l->t5_enrollment_id && in_array($l->status, ['active', 'suspended'], true)
+                    && (empty($l->t5_data['autopay']['checked']) || \Illuminate\Support\Carbon::parse($l->t5_data['autopay']['checked'])->lt(now()->subMinutes(10))))->take(5) as $l) {
+                    if (microtime(true) > $until) {
+                        break;
+                    }
+                    try {
+                        $a = $bridge->autopay($l->t5_enrollment_id);
+                        $l->forceFill(['t5_data' => ['autopay' => $a] + (array) $l->t5_data])->saveQuietly();
+                        $stale->push($l);
+                    } catch (\App\Telgoo5\Unavailable) {
+                        break;
+                    }
+                }
+            }
+            // the cards Telgoo5 keeps, on the Billing tab (masked; at most every 10 minutes)
+            if ($tab === 'billing' && $t5Down === null && $verified) {
+                $main = $customer->fresh()->lines->first(fn ($l) => $l->byTelgoo5() && $l->t5_enrollment_id && in_array($l->status, ['active', 'suspended'], true));
+                if ($main && (empty($main->t5_data['cards_checked']) || \Illuminate\Support\Carbon::parse($main->t5_data['cards_checked'])->lt(now()->subMinutes(10)))
+                    && microtime(true) < $until) {
+                    try {
+                        $main->forceFill(['t5_data' => ['cards' => $bridge->cards($main->t5_enrollment_id), 'cards_checked' => now()->toIso8601String()] + (array) $main->t5_data])->saveQuietly();
+                        $stale->push($main);
+                    } catch (\App\Telgoo5\Unavailable) {
+                    }
+                }
+            }
             if ($stale->isNotEmpty()) {
                 $customer->refresh()->load(['lines.plan', 'lines.carrierPlan', 'lines.carrier', 'lines.billingCode', 'lines.ildAccount', 'lines.portIn', 'contacts', 'addresses']);
             }

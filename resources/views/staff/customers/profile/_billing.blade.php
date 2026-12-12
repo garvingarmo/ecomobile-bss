@@ -46,8 +46,41 @@
             </table></div>
         @endif
     </x-section>
-    <x-section title="Autopay">
-        <p style="margin:0">{{ $c->autopay ? 'On' : 'Off' }}.</p>
-        <p class="hint" style="margin-top:6px">Invoices, saved cards, autopay setup and Redeem PIN come with the billing update.</p>
-    </x-section>
+    @php
+        $t5Lines = $lines->filter(fn ($l) => $l->byTelgoo5());
+        $cardLine = $t5Lines->first(fn ($l) => isset($l->t5_data['cards']));
+    @endphp
+    @if ($t5Lines->isNotEmpty())
+        <x-section title="Autopay (Telgoo5)" lead="As Telgoo5 has it (read only): Telgoo5 charges the card. Checked when the profile opens, at most every 10 minutes." flush>
+            <div class="table-scroll"><table>
+                <thead><tr><th>Line</th><th>Autopay</th><th>Card</th><th>Next charge</th><th style="text-align:right">Amount</th><th>Checked</th></tr></thead>
+                <tbody>@foreach ($t5Lines as $l)
+                    @php($a = $l->t5_data['autopay'] ?? null)
+                    <tr><td>{{ $l->numberLabel() }}</td>
+                        <td>@if ($a === null)<span class="muted">Not read yet</span>@elseif ($a['on'])<x-status value="on" />@if (! empty($a['plan']))<span class="sub">{{ $a['plan'] }}</span>@endif @else<x-status value="off" />@endif</td>
+                        <td>{{ $a && $a['on'] ? trim(($a['payment'] === 'CREDIT_CARD' ? 'Card' : ($a['payment'] ?? '')).' '.(! empty($a['card']) ? '•'.$a['card'] : '')) : '–' }}</td>
+                        <td>{{ $a && ! empty($a['next']) ? Fmt::dateTime(\Illuminate\Support\Carbon::parse($a['next'])) : '–' }}</td>
+                        <td style="text-align:right">{{ $a && $a['amount_cents'] !== null ? Fmt::money($a['amount_cents']) : '–' }}</td>
+                        <td>{{ $a ? \Illuminate\Support\Carbon::parse($a['checked'])->diffForHumans() : '–' }}</td></tr>
+                @endforeach</tbody>
+            </table></div>
+        </x-section>
+        <x-section title="Cards on file (Telgoo5)" lead="Masked, as Telgoo5 keeps them. Card numbers never reach the BSS." flush>
+            @if (! $cardLine)
+                <p class="empty">Not read yet: Telgoo5 did not answer, or no line in service.</p>
+            @elseif ($cardLine->t5_data['cards'] === [])
+                <p class="empty">No card on file in Telgoo5.</p>
+            @else
+                <div class="table-scroll"><table>
+                    <thead><tr><th>Card</th><th>Type</th><th>Expires</th></tr></thead>
+                    <tbody>@foreach ($cardLine->t5_data['cards'] as $card)<tr><td class="code">•{{ $card['last4'] ?? '????' }}</td><td>{{ $card['type'] ?? '–' }}</td><td>{{ $card['expires'] ?? '–' }}</td></tr>@endforeach</tbody>
+                </table></div>
+            @endif
+        </x-section>
+    @else
+        <x-section title="Autopay">
+            <p style="margin:0">{{ $c->autopay ? 'On' : 'Off' }}.</p>
+            <p class="hint" style="margin-top:6px">Invoices, saved cards, autopay setup and Redeem PIN come with the billing update.</p>
+        </x-section>
+    @endif
 </div>

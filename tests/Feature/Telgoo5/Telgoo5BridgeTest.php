@@ -84,6 +84,13 @@ class Telgoo5BridgeTest extends StaffTestCase
             return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
                 'LINE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE-ON', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
+        if ($action === 'check_autopay') {
+            return $ok(['plan' => ['autopay_status' => 'Y', 'autopay_type' => 'plan', 'card_id' => 415, 'card_last_four_digit' => 1175,
+                'next_autopay_date' => '2026-12-25 01:26:34', 'payment_type' => 'CREDIT_CARD', 'plan_amount' => 5, 'plan_name' => '$5 Casual Points Plan', 'total_pay_amount' => 5]]);
+        }
+        if ($action === 'saved_card_list') {
+            return $ok([['card_id' => 415, 'card_number' => 'XXXXXXXXXXXX1175', 'card_type' => 'VISA', 'expiry_month' => '7', 'expiry_year' => '2028']]);
+        }
         if ($action === 'query_portin') {
             return $ok(['DESCRIPTION' => 'QueryPortin: Portin Status - '.$this->portStatus]);
         }
@@ -351,6 +358,31 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->artisan('telgoo5:refresh', ['--apply' => true])->expectsOutputToContain('Pace: at most 30 customer_info requests a minute')->assertSuccessful();
         $this->assertCount(1, $this->telgoo5Waits);   // before the second line
         $this->assertEqualsWithDelta(2.0, $this->telgoo5Waits[0], 0.5);
+    }
+
+    /** Telgoo5's autopay and cards on the profile (owner, Dec 12 2026: the BSS showed Off while Telgoo5 had it on). */
+    public function test_the_profile_shows_telgoo5s_autopay_and_cards(): void
+    {
+        $line = $this->bssLine();
+        $this->staff('admin');
+        $this->travel(3)->minutes();
+        $this->get(route('staff.customers.show', $line->customer))->assertOk()->assertSee('Autopay (Telgoo5)')->assertSee('On');
+        $a = $line->fresh()->t5_data['autopay'];
+        $this->assertSame([true, '1175', 500, '2026-12-25 01:26:34'], [$a['on'], $a['card'], $a['amount_cents'], $a['next']]);
+
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'billing']))->assertOk()->assertSee('card •1175', false)
+            ->assertSee('Cards on file (Telgoo5)')->assertSee('VISA')->assertSee('07/28')->assertDontSee('XXXXXXXXXXXX1175');
+        $this->assertSame([['last4' => '1175', 'type' => 'VISA', 'expires' => '07/28', 'id' => '415']], $line->fresh()->t5_data['cards']);
+        $sent = count($this->sent('check_autopay'));
+        $this->get(route('staff.customers.show', $line->customer))->assertOk();
+        $this->assertCount($sent, $this->sent('check_autopay'));   // read again only after 10 minutes
+
+        // every line in service at once: telgoo5:refresh --autopay
+        $line->forceFill(['t5_data' => array_diff_key((array) $line->fresh()->t5_data, ['autopay' => 1])])->saveQuietly();
+        $this->travel(1)->minutes();
+        $this->artisan('telgoo5:refresh', ['--apply' => true, '--autopay' => true, '--older' => 0])->expectsOutputToContain('Autopay on: 1.')->assertSuccessful();
+        $this->assertTrue($line->fresh()->t5_data['autopay']['on']);
     }
 
     /** Step 2 line functions through Telgoo5: device swap, renew / change plan from the wallet, resets, cancel. */

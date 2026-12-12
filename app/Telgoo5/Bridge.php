@@ -62,6 +62,74 @@ class Bridge
         return $row && ! empty($row['enrollment_id']) ? json_decode(json_encode($row), true) : null;
     }
 
+    /**
+     * Telgoo5's autopay on a line (check_autopay; owner, Dec 12 2026: the BSS showed Off while Telgoo5 had it on).
+     * Read only. on false with a note when Telgoo5 has none ("No Record Found").
+     *
+     * @return array{on: bool, card: ?string, next: ?string, amount_cents: ?int, payment: ?string, plan: ?string, note: ?string, checked: string}
+     */
+    public function autopay(string $enrollment, int $timeout = 12, int $wait = 5): array
+    {
+        $r = $this->t5->call('/autopay', ['action' => 'check_autopay', 'enrollment_id' => $enrollment, 'external_transaction_id' => self::txId('AC')], $timeout, false, $wait);
+        if (! $r->ok() && $r->noAnswer()) {
+            throw new Unavailable($r->message());
+        }
+        $out = ['on' => false, 'card' => null, 'next' => null, 'amount_cents' => null, 'payment' => null, 'plan' => null, 'note' => null, 'checked' => now()->toIso8601String()];
+        if (! $r->ok()) {
+            return ['note' => mb_substr($r->message(), 0, 120)] + $out;
+        }
+        // data.plan (plan autopay); other kinds, when present, come under their own key
+        foreach ((array) json_decode(json_encode($r->get('data') ?? []), true) as $kind => $a) {
+            if (! is_array($a)) {
+                continue;
+            }
+            if (strtoupper((string) ($a['autopay_status'] ?? '')) === 'Y') {
+                $amount = $a['total_pay_amount'] ?? $a['plan_amount'] ?? null;
+
+                return ['on' => true, 'card' => ($l4 = preg_replace('/\D/', '', (string) ($a['card_last_four_digit'] ?? ''))) !== '' ? substr(str_pad($l4, 4, '0', STR_PAD_LEFT), -4) : null,
+                    'next' => ($n = trim((string) ($a['next_autopay_date'] ?? ''))) !== '' ? $n : null,
+                    'amount_cents' => is_numeric($amount) ? (int) round((float) $amount * 100) : null,
+                    'payment' => ($p = trim((string) ($a['payment_type'] ?? ''))) !== '' ? $p : null,
+                    'plan' => ($p = trim((string) ($a['plan_name'] ?? ''))) !== '' ? $p.($kind !== 'plan' ? ' ('.$kind.')' : '') : null] + $out;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The cards Telgoo5 keeps for a line (saved_card_list), masked: last 4, type, expiry. Never a full number.
+     *
+     * @return list<array{last4: ?string, type: ?string, expires: ?string, id: ?string}>
+     */
+    public function cards(string $enrollment): array
+    {
+        $r = $this->t5->call('/cards', ['action' => 'saved_card_list', 'enrollment_id' => $enrollment, 'external_transaction_id' => self::txId('CL')], 12, false, 5);
+        if (! $r->ok() && $r->noAnswer()) {
+            throw new Unavailable($r->message());
+        }
+        if (! $r->ok()) {
+            return [];
+        }
+        $data = (array) json_decode(json_encode($r->get('data') ?? []), true);
+        $list = isset($data['card_list']) ? (array) $data['card_list'] : (array_is_list($data) ? $data : array_values(array_filter($data, 'is_array')));
+        $cards = [];
+        foreach ($list as $c) {
+            if (! is_array($c)) {
+                continue;
+            }
+            $num = (string) ($c['card_last_four_digit'] ?? $c['last_four'] ?? $c['card_number'] ?? $c['masked_card_number'] ?? '');
+            $digits = preg_replace('/\D/', '', $num);
+            $month = (string) ($c['expiry_month'] ?? $c['exp_month'] ?? $c['card_expiry_month'] ?? '');
+            $year = (string) ($c['expiry_year'] ?? $c['exp_year'] ?? $c['card_expiry_year'] ?? '');
+            $cards[] = ['last4' => $digits !== '' ? substr($digits, -4) : null, 'type' => trim((string) ($c['card_type'] ?? $c['type'] ?? '')) ?: null,
+                'expires' => $month !== '' && $year !== '' ? str_pad($month, 2, '0', STR_PAD_LEFT).'/'.substr($year, -2) : (trim((string) ($c['expiry_date'] ?? $c['card_expiry'] ?? '')) ?: null),
+                'id' => isset($c['card_id']) ? (string) $c['card_id'] : null];
+        }
+
+        return $cards;
+    }
+
     /** The carrier's live status and balances (line_inquiry). @return array{status: string, renews: ?string, data_kb: ?float}|null */
     public function live(string $enrollment): ?array
     {

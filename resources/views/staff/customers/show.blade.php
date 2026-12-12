@@ -42,7 +42,13 @@
             <div class="pf-stat"><div class="l">{{ $c->managed_by === 'telgoo5' ? 'Wallet (Telgoo5)' : 'Wallet' }}</div><div class="n">{{ $v ? Fmt::money((int) ($c->managed_by === 'telgoo5' ? ($t5Wallet ?? 0) : $c->wallet_cents)) : '•••' }}</div></div>
             <div class="pf-stat"><div class="l">Lines</div><div class="n">{{ $liveLines->count() }} <small>of {{ $lines->count() }} in service</small></div></div>
             <div class="pf-stat"><div class="l">Next plan expiry</div><div class="n">{{ $nextExpiry ? Fmt::date($nextExpiry) : '–' }}</div></div>
-            <div class="pf-stat"><div class="l">Autopay</div><div class="n">{{ $c->autopay ? 'On' : 'Off' }}</div></div>
+            @php
+                // lines run by Telgoo5: Telgoo5's autopay (check_autopay), not the BSS setting (owner, Dec 12 2026)
+                $t5Auto = $lines->filter(fn ($l) => $l->byTelgoo5() && isset($l->t5_data['autopay']));
+                $t5On = $t5Auto->first(fn ($l) => ! empty($l->t5_data['autopay']['on']));
+                $t5Run = $lines->contains(fn ($l) => $l->byTelgoo5());
+            @endphp
+            <div class="pf-stat"><div class="l">{{ $t5Run ? 'Autopay (Telgoo5)' : 'Autopay' }}</div><div class="n">@if ($t5Run){{ $t5On ? 'On' : ($t5Auto->isNotEmpty() ? 'Off' : 'Not read yet') }}@if ($t5On && $v && ! empty($t5On->t5_data['autopay']['card'])) <small>card •{{ $t5On->t5_data['autopay']['card'] }}</small>@endif @else{{ $c->autopay ? 'On' : 'Off' }}@endif</div></div>
         </div>
     </section>
 

@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
  */
 class Telgoo5Refresh extends Command
 {
-    protected $signature = 'telgoo5:refresh {--apply : save what Telgoo5 answers} {--limit=0 : at most this many lines (0 = all)}'
+    protected $signature = 'telgoo5:refresh {--apply : save what Telgoo5 answers} {--autopay : also read Telgoo5\'s autopay of each line in service (check_autopay)} {--limit=0 : at most this many lines (0 = all)}'
         .' {--all : also past (deactivated) lines} {--older=60 : only lines not refreshed in the last N minutes}'
         .' {--per-minute=30 : this command\'s own pace of customer_info calls, under the limit (Telgoo5 alarms above 50 a minute per action)}';
 
@@ -44,7 +44,7 @@ class Telgoo5Refresh extends Command
         $gap = 60 / max(1, min((int) config('services.telgoo5.per_minute', 45), (int) $this->option('per-minute')));
         $this->line('Pace: at most '.round(60 / $gap).' customer_info requests a minute (about '.round($total * $gap / 60).' minutes for '.$total.' lines).');
         $last = 0.0;
-        $n = $ok = $missing = $failed = 0;
+        $n = $ok = $missing = $failed = $autopayOn = 0;
         $fields = null;
         foreach ($q->lazyById(200) as $line) {
             if (($limit && $n >= $limit) || (! $apply && $n >= 1)) {
@@ -78,8 +78,17 @@ class Telgoo5Refresh extends Command
                 break;
             }
             try {
-                $mirror->sync($d, 'telgoo5:refresh');
+                $synced = $mirror->sync($d, 'telgoo5:refresh');
                 $ok++;
+                if ($this->option('autopay') && $synced->t5_enrollment_id && in_array($synced->status, ['active', 'suspended'], true)) {
+                    try {
+                        $a = $bridge->autopay($synced->t5_enrollment_id, 40, 120);
+                        $synced->forceFill(['t5_data' => ['autopay' => $a] + (array) $synced->fresh()->t5_data])->saveQuietly();
+                        $autopayOn += (int) $a['on'];
+                    } catch (Unavailable $e) {
+                        $this->warn('  autopay not read (enrollment '.$synced->t5_enrollment_id.'): '.mb_substr($e->getMessage(), 0, 120));
+                    }
+                }
             } catch (\Throwable $e) {
                 $failed++;
                 if ($failed <= 10) {
@@ -90,7 +99,7 @@ class Telgoo5Refresh extends Command
                 $this->line("  … {$n} of {$total} (".date('H:i:s').')');
             }
         }
-        $this->info($apply ? "Refreshed {$ok}; not found in Telgoo5 {$missing}; failed {$failed}." : 'Dry run done: nothing saved.');
+        $this->info($apply ? "Refreshed {$ok}; not found in Telgoo5 {$missing}; failed {$failed}.".($this->option('autopay') ? " Autopay on: {$autopayOn}." : '') : 'Dry run done: nothing saved.');
 
         return self::SUCCESS;
     }
