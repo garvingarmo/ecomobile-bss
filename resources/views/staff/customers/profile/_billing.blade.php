@@ -49,17 +49,18 @@
     @php
         $bssCards = \App\Models\CustomerCard::where('customer_id', $c->id)->where('status', 'active')->orderByDesc('is_primary')->orderByDesc('id')->get();
         $canRemove = auth()->user()->hasRole('csr_manager');
+        $viaT5 = \App\Payments\Telgoo5Cards::applies($c);
     @endphp
-    <x-section title="Cards on file" lead="Kept by the card processor; the BSS keeps only brand, last 4, expiry and a reference to charge them." flush class="full">
-        <x-slot:actions>@if (app(\App\Payments\Payflow::class)->configured())<a class="btn sm" href="{{ route('staff.cards.new', $c) }}">Add a card</a>@endif</x-slot:actions>
+    <x-section title="Cards on file" :lead="$viaT5 ? 'This account is run by Telgoo5: its cards are Telgoo5\'s saved cards (read when this tab opens), added, made main and removed through Telgoo5.' : 'Kept by the card processor; the BSS keeps only brand, last 4, expiry and a reference to charge them.'" flush class="full">
+        <x-slot:actions>@if ($viaT5 || app(\App\Payments\Payflow::class)->configured())<a class="btn sm" href="{{ route('staff.cards.new', $c) }}">Add a card</a>@endif</x-slot:actions>
         @error('card')<p class="err" style="margin:12px 18px 0">{{ $message }}</p>@enderror
         @if ($bssCards->isEmpty())
-            <p class="empty">No card on file in the BSS.@if (! app(\App\Payments\Payflow::class)->configured()) Adding cards needs Payflow Pro (Settings > Integrations).@endif</p>
+            <p class="empty">No card on file.@if (! $viaT5 && ! app(\App\Payments\Payflow::class)->configured()) Adding cards needs Payflow Pro (Settings > Integrations).@endif</p>
         @else
             <div class="table-scroll"><table>
                 <thead><tr><th>Card</th><th>Expires</th><th>Name / billing ZIP</th><th>Processor</th><th>Added</th><th></th></tr></thead>
                 <tbody>@foreach ($bssCards as $card)
-                    <tr><td><b>{{ $card->label() }}</b>@if ($card->is_primary) <span class="pf-chip light">Main</span>@endif</td>
+                    <tr><td><b>{{ $card->label() }}</b>@if ($card->is_primary) <span class="pf-chip light">Main</span>@endif @if ($card->gateway === 'telgoo5' && \App\Payments\Telgoo5Cards::autopayUses($c, $card)) <span class="pf-chip light">Autopay</span>@endif</td>
                         <td>{{ $card->expires() ?? '–' }}@if ($card->expired()) <x-status value="expired" />@endif</td>
                         <td>{{ $card->name ?? '–' }}<span class="sub">{{ $card->billing_zip }}</span></td>
                         <td>{{ \App\Models\CustomerCard::GATEWAYS[$card->gateway] ?? $card->gateway }}@if ($card->checks)<span class="sub">{{ $card->checks }}</span>@endif</td>
@@ -91,18 +92,7 @@
                 @endforeach</tbody>
             </table></div>
         </x-section>
-        <x-section title="Cards on file (Telgoo5)" lead="Masked, as Telgoo5 keeps them. Card numbers never reach the BSS." flush>
-            @if (! $cardLine)
-                <p class="empty">Not read yet: Telgoo5 did not answer, or no line in service.</p>
-            @elseif ($cardLine->t5_data['cards'] === [])
-                <p class="empty">No card on file in Telgoo5.</p>
-            @else
-                <div class="table-scroll"><table>
-                    <thead><tr><th>Card</th><th>Type</th><th>Expires</th></tr></thead>
-                    <tbody>@foreach ($cardLine->t5_data['cards'] as $card)<tr><td class="code">•{{ $card['last4'] ?? '????' }}</td><td>{{ $card['type'] ?? '–' }}</td><td>{{ $card['expires'] ?? '–' }}</td></tr>@endforeach</tbody>
-                </table></div>
-            @endif
-        </x-section>
+
     @else
         <x-section title="Autopay">
             <p style="margin:0">{{ $c->autopay ? 'On' : 'Off' }}.</p>

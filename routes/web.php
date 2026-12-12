@@ -96,6 +96,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/notes/{note}/void', [\App\Http\Controllers\Staff\ProfileController::class, 'voidNote'])->whereNumber(['customer', 'note'])->name('staff.profile.notes.void');
         Route::post('/customers/{customer}/notifications', [\App\Http\Controllers\Staff\ProfileController::class, 'notifications'])->whereNumber('customer')->name('staff.profile.notifications');
         Route::get('/customers/{customer}/cards/new', [\App\Http\Controllers\Staff\CardController::class, 'create'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.cards.new');
+        Route::post('/customers/{customer}/cards/telgoo5', [\App\Http\Controllers\Staff\CardController::class, 'storeT5'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.cards.t5.store');
         Route::get('/cards/done/{id}', [\App\Http\Controllers\Staff\CardController::class, 'done'])->where('id', '[a-z0-9]+')->name('staff.cards.done');
         Route::post('/customers/{customer}/cards/{card}/primary', [\App\Http\Controllers\Staff\CardController::class, 'primary'])->whereNumber(['customer', 'card'])->name('staff.cards.primary');
         Route::post('/customers/{customer}/resync', [\App\Http\Controllers\Staff\ProfileController::class, 'resync'])->whereNumber('customer')->middleware('throttle:6,1')->name('staff.profile.resync');

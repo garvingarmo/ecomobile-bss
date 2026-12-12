@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** A card on file, as a gateway token (docs/payments.md). Never a card number or CVV. */
 class CustomerCard extends Model
 {
-    public const GATEWAYS = ['payflow' => 'Payflow Pro', 'stripe' => 'Stripe'];
+    public const GATEWAYS = ['payflow' => 'Payflow Pro', 'stripe' => 'Stripe', 'telgoo5' => 'Telgoo5'];
 
     protected $fillable = ['customer_id', 'gateway', 'token', 'customer_token', 'brand', 'last4', 'exp_month', 'exp_year', 'name', 'billing_zip',
         'is_primary', 't5_card_id', 'status', 'checks', 'added_by', 'verified_at', 'removed_at', 'removed_by'];

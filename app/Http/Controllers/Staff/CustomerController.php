@@ -140,14 +140,12 @@ class CustomerController
                     }
                 }
             }
-            // the cards Telgoo5 keeps, on the Billing tab (masked; at most every 10 minutes)
-            if ($tab === 'billing' && $t5Down === null && $verified) {
-                $main = $customer->fresh()->lines->first(fn ($l) => $l->byTelgoo5() && $l->t5_enrollment_id && in_array($l->status, ['active', 'suspended'], true));
-                if ($main && (empty($main->t5_data['cards_checked']) || \Illuminate\Support\Carbon::parse($main->t5_data['cards_checked'])->lt(now()->subMinutes(10)))
-                    && microtime(true) < $until) {
+            // the cards Telgoo5 keeps, on the Billing tab (masked; read again at most every minute: cards change outside the BSS)
+            if ($tab === 'billing' && $t5Down === null && $verified && microtime(true) < $until) {
+                $holder = \App\Payments\Telgoo5Cards::holderLine($customer);
+                if ($holder && (empty($holder->t5_data['cards_checked']) || \Illuminate\Support\Carbon::parse($holder->t5_data['cards_checked'])->lt(now()->subMinute()))) {
                     try {
-                        $main->forceFill(['t5_data' => ['cards' => $bridge->cards($main->t5_enrollment_id), 'cards_checked' => now()->toIso8601String()] + (array) $main->t5_data])->saveQuietly();
-                        $stale->push($main);
+                        app(\App\Payments\Telgoo5Cards::class)->sync($customer);
                     } catch (\App\Telgoo5\Unavailable) {
                     }
                 }

@@ -175,14 +175,14 @@ class ProfileController
                     $add('Payment', $l, false, 'Telgoo5 did not answer the autopay check: '.$e->getMessage());
                 }
             }
-            if ($main = $live->first()) {
-                try {
-                    $cards = $bridge->cards($main->t5_enrollment_id);
-                    $main->forceFill(['t5_data' => ['cards' => $cards, 'cards_checked' => now()->toIso8601String()] + (array) $main->fresh()->t5_data])->saveQuietly();
-                    $add('Payment', null, true, count($cards).' card'.(count($cards) === 1 ? '' : 's').' on file in Telgoo5'.($cards ? ': '.collect($cards)->map(fn ($c) => '•'.($c['last4'] ?? '????'))->implode(', ') : '').'.');
-                } catch (\App\Telgoo5\Unavailable $e) {
-                    $add('Payment', null, false, 'Telgoo5 did not answer the card list: '.$e->getMessage());
+            try {
+                $n = app(\App\Payments\Telgoo5Cards::class)->sync($customer, $by);
+                $cards = \App\Models\CustomerCard::where('customer_id', $customer->id)->where('gateway', 'telgoo5')->where('status', 'active')->get();
+                if (\App\Payments\Telgoo5Cards::holderLine($customer)) {
+                    $add('Payment', null, true, $n.' card'.($n === 1 ? '' : 's').' on file in Telgoo5'.($n ? ': '.$cards->map(fn ($c) => '•'.($c->last4 ?? '????'))->implode(', ') : '').'.');
                 }
+            } catch (\App\Telgoo5\Unavailable $e) {
+                $add('Payment', null, false, 'Telgoo5 did not answer the card list: '.$e->getMessage());
             }
         }
 

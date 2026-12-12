@@ -98,7 +98,8 @@ class Bridge
             if (in_array($flag, ['Y', 'YES', '1', 'TRUE', 'ACTIVE', 'ON'], true)) {
                 $amount = $a['total_pay_amount'] ?? $a['plan_amount'] ?? $a['amount'] ?? null;
 
-                return ['on' => true, 'card' => ($l4 = preg_replace('/\D/', '', (string) ($a['card_last_four_digit'] ?? $a['last_four'] ?? ''))) !== '' ? substr(str_pad($l4, 4, '0', STR_PAD_LEFT), -4) : null,
+                return ['on' => true, 'card_id' => isset($a['card_id']) ? (string) $a['card_id'] : null,
+                    'card' => ($l4 = preg_replace('/\D/', '', (string) ($a['card_last_four_digit'] ?? $a['last_four'] ?? ''))) !== '' ? substr(str_pad($l4, 4, '0', STR_PAD_LEFT), -4) : null,
                     'next' => ($n = trim((string) ($a['next_autopay_date'] ?? $a['next_date'] ?? ''))) !== '' ? $n : null,
                     'amount_cents' => is_numeric($amount) ? (int) round((float) $amount * 100) : null,
                     'payment' => ($p = trim((string) ($a['payment_type'] ?? ''))) !== '' ? $p : null,
@@ -114,9 +115,10 @@ class Bridge
     }
 
     /**
-     * The cards Telgoo5 keeps for a line (saved_card_list), masked: last 4, type, expiry. Never a full number.
+     * The cards Telgoo5 keeps for an account (saved_card_list), masked: Telgoo5's card ID, last 4, type, expiry, main
+     * card, expired, and Telgoo5's gateway tokens when it gives them. Never a full number.
      *
-     * @return list<array{last4: ?string, type: ?string, expires: ?string, id: ?string}>
+     * @return list<array{id: ?string, last4: ?string, type: ?string, expires: ?string, exp_month: ?int, exp_year: ?int, primary: bool, expired: bool, customer_token: ?string, payment_token: ?string}>
      */
     public function cards(string $enrollment): array
     {
@@ -125,7 +127,7 @@ class Bridge
             throw new Unavailable($r->message());
         }
         if (! $r->ok()) {
-            return [];
+            return [];   // "No Record Found": no card on file
         }
         $data = (array) json_decode(json_encode($r->get('data') ?? []), true);
         $list = isset($data['card_list']) ? (array) $data['card_list'] : (array_is_list($data) ? $data : array_values(array_filter($data, 'is_array')));
@@ -136,14 +138,82 @@ class Bridge
             }
             $num = (string) ($c['card_last_four_digit'] ?? $c['last_four'] ?? $c['card_number'] ?? $c['masked_card_number'] ?? '');
             $digits = preg_replace('/\D/', '', $num);
-            $month = (string) ($c['expiry_month'] ?? $c['exp_month'] ?? $c['card_expiry_month'] ?? '');
-            $year = (string) ($c['expiry_year'] ?? $c['exp_year'] ?? $c['card_expiry_year'] ?? '');
-            $cards[] = ['last4' => $digits !== '' ? substr($digits, -4) : null, 'type' => trim((string) ($c['card_type'] ?? $c['type'] ?? '')) ?: null,
-                'expires' => $month !== '' && $year !== '' ? str_pad($month, 2, '0', STR_PAD_LEFT).'/'.substr($year, -2) : (trim((string) ($c['expiry_date'] ?? $c['card_expiry'] ?? '')) ?: null),
-                'id' => isset($c['card_id']) ? (string) $c['card_id'] : null];
+            $month = (string) ($c['expiry_month'] ?? $c['exp_month'] ?? $c['expiration_month'] ?? $c['card_expiry_month'] ?? '');
+            $year = (string) ($c['expiry_year'] ?? $c['exp_year'] ?? $c['expiration_year'] ?? $c['card_expiry_year'] ?? '');
+            if (($month === '' || $year === '') && preg_match('#^(\d{1,2})\s*/\s*(\d{2,4})$#', trim((string) ($c['expiry_date'] ?? $c['card_expiry'] ?? $c['expiration_date'] ?? '')), $m)) {
+                [$month, $year] = [$m[1], $m[2]];
+            }
+            $yy = $year !== '' ? (strlen($year) === 2 ? 2000 + (int) $year : (int) $year) : null;
+            $cards[] = ['id' => isset($c['id']) ? (string) $c['id'] : (isset($c['card_id']) ? (string) $c['card_id'] : null),
+                'last4' => $digits !== '' ? substr($digits, -4) : null, 'type' => trim((string) ($c['card_type'] ?? $c['type'] ?? '')) ?: null,
+                'expires' => $month !== '' && $yy ? str_pad($month, 2, '0', STR_PAD_LEFT).'/'.substr((string) $yy, -2) : null,
+                'exp_month' => $month !== '' ? (int) $month : null, 'exp_year' => $yy,
+                'primary' => strtoupper((string) ($c['is_primary'] ?? '')) === 'Y', 'expired' => strtoupper((string) ($c['is_expired'] ?? '')) === 'Y',
+                'customer_token' => ($t = trim((string) ($c['customer_token'] ?? ''))) !== '' ? $t : null,
+                'payment_token' => ($t = trim((string) ($c['payment_token'] ?? ''))) !== '' ? $t : null];
         }
 
         return $cards;
+    }
+
+    public const CARD_TYPES = ['visa' => 'VISA', 'mastercard' => 'MASTERCARD', 'discover' => 'DISCOVER', 'amex' => 'AMEX'];
+
+    /** The card's brand from its number (Visa 4, Mastercard 51-55 / 2221-2720, Amex 34 / 37, Discover 6011 / 65 / 644-649). */
+    public static function cardType(string $number): ?string
+    {
+        $n = preg_replace('/\D/', '', $number);
+
+        return match (true) {
+            (bool) preg_match('/^4\d{12}(\d{3}){0,2}$/', $n) => 'visa',
+            (bool) preg_match('/^(5[1-5]\d{14}|2(2[2-9][1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720)\d{12})$/', $n) => 'mastercard',
+            (bool) preg_match('/^3[47]\d{13}$/', $n) => 'amex',
+            (bool) preg_match('/^(6011\d{12}|65\d{14}|64[4-9]\d{13})$/', $n) => 'discover',
+            default => null,
+        };
+    }
+
+    /** Luhn check of a card number (typing mistakes are caught before anything is sent). */
+    public static function luhn(string $number): bool
+    {
+        $n = preg_replace('/\D/', '', $number);
+        $sum = 0;
+        foreach (str_split(strrev($n)) as $i => $d) {
+            $d = (int) $d * ($i % 2 ? 2 : 1);
+            $sum += $d > 9 ? $d - 9 : $d;
+        }
+
+        return $n !== '' && $sum % 10 === 0;
+    }
+
+    /**
+     * Saves a card on the Telgoo5 account (add_card; owner, Dec 12 2026: cards of Telgoo5 accounts go through Telgoo5).
+     * The card number and CVV pass through to Telgoo5 only: the call log masks them and nothing else keeps them.
+     *
+     * @param  array{number: string, cvv: string, month: string, year: string, name: string, address1: string, address2: ?string, city: string, state: string, zip: string, primary: bool}  $card
+     */
+    public function addCard(string $enrollment, array $card, string $reference): Result
+    {
+        $type = self::cardType($card['number']);
+
+        return $this->t5->call('/cards', ['action' => 'add_card', 'enrollment_id' => $enrollment, 'card_type' => self::CARD_TYPES[$type] ?? '',
+            'card_number' => preg_replace('/\D/', '', $card['number']), 'cvv' => $card['cvv'], 'expiration_month' => str_pad($card['month'], 2, '0', STR_PAD_LEFT),
+            'expiration_year' => strlen($card['year']) === 2 ? '20'.$card['year'] : $card['year'], 'name_on_card' => $card['name'],
+            'billing_address1' => $card['address1'], 'billing_address2' => (string) ($card['address2'] ?? ''), 'billing_city' => $card['city'],
+            'billing_state' => strtoupper($card['state']), 'billing_zip' => $card['zip'], 'is_primary' => $card['primary'] ? 'Y' : 'N',
+            'external_transaction_id' => self::txId('AD', $reference)], 60, true);
+    }
+
+    /** Makes a saved card the main card (update_card with only its card ID: the documented way, no card data). */
+    public function makeCardPrimary(string $enrollment, string $cardId): Result
+    {
+        return $this->t5->call('/cards', ['action' => 'update_card', 'enrollment_id' => $enrollment, 'card_id' => $cardId, 'card_type' => '', 'card_number' => '',
+            'cvv' => '', 'expiration_month' => '', 'expiration_year' => '', 'name_on_card' => '', 'billing_state' => '', 'billing_city' => '', 'billing_zip' => '',
+            'billing_address1' => '', 'billing_address2' => '', 'is_primary' => 'Y', 'external_transaction_id' => self::txId('UC')], 40, true);
+    }
+
+    public function removeCard(string $enrollment, string $cardId): Result
+    {
+        return $this->t5->call('/cards', ['action' => 'remove_card', 'enrollment_id' => $enrollment, 'card_id' => $cardId, 'external_transaction_id' => self::txId('RC')], 40, true);
     }
 
     /** The carrier's live status and balances (line_inquiry). @return array{status: string, renews: ?string, data_kb: ?float}|null */

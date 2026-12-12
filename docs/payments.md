@@ -23,6 +23,10 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
    staff cookie); the BSS confirms the PNREF with an inquiry (TRXTYPE I) before keeping it. Billing tab: Cards on file,
    Add a card (verified caller), Make main, Remove (CSR Manager). PayPal Manager must allow secure tokens
    (Service Settings > Hosted Checkout Pages > Set Up: Enable Secure Token = Yes). Stripe card entry: with step 4.
-3. ⬜ Telgoo5 accounts: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
+3. 🟨 Telgoo5 accounts (owner, Dec 12 2026: a card of an account run by Telgoo5 goes through Telgoo5's functions, not
+   Payflow directly). Done: the card list mirrors Telgoo5's saved_card_list (`App\Payments\Telgoo5Cards`, gateway
+   "telgoo5", on the account holder's line); Add a card = a BSS form → add_card (the number and CVV pass through only:
+   masked in the call log, never flashed back to the form, never stored); Make main = update_card with the card ID only;
+   Remove = remove_card, refused for the card Telgoo5's autopay charges. Still to do: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
    with the Payflow tokens (same gateway account as Telgoo5), the BSS card list kept in step with Telgoo5's.
 4. ⬜ Direct accounts: charges, autopay, refunds straight to the gateway; payment log and receipts.

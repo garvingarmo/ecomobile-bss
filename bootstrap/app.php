@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['payments/payflow/return']);   // Payflow's return (confirmed with Payflow)
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // a card typed for Telgoo5's add_card is never kept in the session to refill a form
+        $exceptions->dontFlash(['card_number', 'cvv', 'expiration_month', 'expiration_year', 'ACCT', 'CVV2', 'EXPDATE', 'password', 'password_confirmation', 'current_password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

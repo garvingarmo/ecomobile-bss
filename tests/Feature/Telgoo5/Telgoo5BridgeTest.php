@@ -58,6 +58,9 @@ class Telgoo5BridgeTest extends StaffTestCase
         Http::fake(fn (HttpRequest $r) => $this->answer($r));
     }
 
+    /** Telgoo5's saved cards of the account (saved_card_list). */
+    private array $savedCards = [['card_id' => 415, 'card_number' => 'XXXXXXXXXXXX1175', 'card_type' => 'VISA', 'expiry_month' => '7', 'expiry_year' => '2028', 'is_primary' => 'Y']];
+
     private function answer(HttpRequest $r)
     {
         $path = parse_url($r->url(), PHP_URL_PATH);
@@ -89,7 +92,25 @@ class Telgoo5BridgeTest extends StaffTestCase
                 'next_autopay_date' => '2026-12-25 01:26:34', 'payment_type' => 'CREDIT_CARD', 'plan_amount' => 5, 'plan_name' => '$5 Casual Points Plan', 'total_pay_amount' => 5]]);
         }
         if ($action === 'saved_card_list') {
-            return $ok([['card_id' => 415, 'card_number' => 'XXXXXXXXXXXX1175', 'card_type' => 'VISA', 'expiry_month' => '7', 'expiry_year' => '2028']]);
+            return $ok($this->savedCards);
+        }
+        if ($action === 'add_card') {
+            $this->savedCards[] = ['id' => 500 + count($this->savedCards), 'card_number' => 'XXXXXXXXXXXX'.substr($p['card_number'], -4), 'card_type' => $p['card_type'],
+                'expiry_month' => $p['expiration_month'], 'expiry_year' => $p['expiration_year'], 'is_primary' => $p['is_primary']];
+
+            return $ok(['trans_id' => 500 + count($this->savedCards) - 1]);
+        }
+        if ($action === 'update_card') {
+            foreach ($this->savedCards as &$c) {
+                $c['is_primary'] = (string) ($c['id'] ?? $c['card_id']) === (string) $p['card_id'] ? 'Y' : 'N';
+            }
+
+            return $ok([]);
+        }
+        if ($action === 'remove_card') {
+            $this->savedCards = array_values(array_filter($this->savedCards, fn ($c) => (string) ($c['id'] ?? $c['card_id']) !== (string) $p['card_id']));
+
+            return $ok([]);
         }
         if ($action === 'query_portin') {
             return $ok(['DESCRIPTION' => 'QueryPortin: Portin Status - '.$this->portStatus]);
@@ -372,8 +393,9 @@ class Telgoo5BridgeTest extends StaffTestCase
 
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'billing']))->assertOk()->assertSee('card •1175', false)
-            ->assertSee('Cards on file (Telgoo5)')->assertSee('VISA')->assertSee('07/28')->assertDontSee('XXXXXXXXXXXX1175');
-        $this->assertSame([['last4' => '1175', 'type' => 'VISA', 'expires' => '07/28', 'id' => '415']], $line->fresh()->t5_data['cards']);
+            ->assertSee('Cards on file')->assertSee('Visa •1175')->assertSee('07/28')->assertSee('Autopay')->assertDontSee('XXXXXXXXXXXX1175');
+        $card = \App\Models\CustomerCard::sole();
+        $this->assertSame(['telgoo5', '415', '1175', 7, 2028, '415'], [$card->gateway, $card->t5_card_id, $card->last4, $card->exp_month, $card->exp_year, $card->token]);
         $sent = count($this->sent('check_autopay'));
         $this->get(route('staff.customers.show', $line->customer))->assertOk();
         $this->assertCount($sent, $this->sent('check_autopay'));   // read again only after 10 minutes
@@ -383,6 +405,47 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->travel(1)->minutes();
         $this->artisan('telgoo5:refresh', ['--apply' => true, '--autopay' => true, '--older' => 0])->expectsOutputToContain('Autopay on: 1.')->assertSuccessful();
         $this->assertTrue($line->fresh()->t5_data['autopay']['on']);
+    }
+
+    /** Cards of a Telgoo5 account go through Telgoo5 (owner, Dec 12 2026): add_card, update_card (main), remove_card. */
+    public function test_cards_of_a_telgoo5_account_go_through_telgoo5(): void
+    {
+        $line = $this->bssLine();
+        $this->staff('csr_manager');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->travel(3)->minutes();
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'billing']))->assertOk()->assertSee('Visa •1175');   // enrollment set, cards read
+        $this->get(route('staff.cards.new', $line->customer))->assertOk()->assertSee('Save card in Telgoo5')->assertSee('name="card_number"', false)
+            ->assertDontSee('payflowlink');
+
+        $card = ['card_number' => '4111 1111 1111 1111', 'cvv' => '123', 'expiration_month' => '12', 'expiration_year' => (string) (now()->year + 2), 'name_on_card' => 'Maria Lopez',
+            'billing_address1' => '9 Bay Rd', 'billing_city' => 'Miami', 'billing_state' => 'FL', 'billing_zip' => '33101'];
+        // a mistyped number is caught before anything is sent, and the card is not put back in the form
+        $this->post(route('staff.cards.t5.store', $line->customer), ['card_number' => '4111111111111112'] + $card)->assertSessionHasErrors('card');
+        $this->assertSame([], $this->sent('add_card'));
+        $this->assertNull(session()->getOldInput('card_number'));
+        $this->assertNull(session()->getOldInput('cvv'));
+
+        $this->post(route('staff.cards.t5.store', $line->customer), $card)->assertSessionHas('ok', 'Card saved in Telgoo5: Visa •1111.');
+        $sent = $this->sent('add_card')[0];
+        $this->assertSame(['VISA', '4111111111111111', '12', 'A1001'], [$sent['card_type'], $sent['card_number'], $sent['expiration_month'], $sent['enrollment_id']]);
+        $log = \App\Models\SupplierCall::where('operation', 'add_card')->sole();
+        $this->assertStringNotContainsString('4111111111111111', json_encode($log->request));
+        $this->assertStringNotContainsString('"123"', json_encode($log->request));
+        $this->assertSame(2, \App\Models\CustomerCard::where('status', 'active')->count());
+        $this->assertStringNotContainsString('4111111111111111', \App\Models\CustomerNote::latest('id')->first()->body);
+
+        $new = \App\Models\CustomerCard::where('last4', '1111')->sole();
+        $this->post(route('staff.cards.primary', [$line->customer, $new]))->assertSessionHas('ok');
+        $this->assertSame((string) $new->t5_card_id, $this->sent('update_card')[0]['card_id']);
+        $this->assertTrue($new->fresh()->is_primary);
+
+        // the card autopay charges is not removed
+        $old = \App\Models\CustomerCard::where('last4', '1175')->sole();
+        $this->post(route('staff.cards.remove', [$line->customer, $old]), ['reason' => 'old card'])->assertSessionHasErrors('card');
+        $this->assertSame([], $this->sent('remove_card'));
+        $this->post(route('staff.cards.remove', [$line->customer, $new]), ['reason' => 'customer asked'])->assertSessionHas('ok');
+        $this->assertSame('removed', $new->fresh()->status);
     }
 
     /** Resync (owner, Dec 12 2026): customer info, payment and NetworkIP read again now, each step listed and noted. */

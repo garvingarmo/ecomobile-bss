@@ -32,7 +32,7 @@ class Client
     public static $sleep = null;
 
     /** Keys masked in the call log on top of CallLog's own list (Telgoo5's field names). */
-    private const MASK = '/password|pin$|^pin|ssn|dob|qr_code|activation_code|first_name|last_name|name_on_card|email|address|account_number|card_number|cvv/i';
+    private const MASK = '/password|pin$|^pin|ssn|dob|qr_code|activation_code|first_name|last_name|name_on_card|email|address|account_number|card_number|cvv|expiration|expiry/i';
 
     public function enabled(): bool
     {
