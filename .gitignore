@@ -31,3 +31,7 @@ Thumbs.db
 /public/.user.ini
 /public/php.ini
 /public/cgi-bin
+
+# cPanel / PHP files on the server
+error_log
+/.env.bak-*
