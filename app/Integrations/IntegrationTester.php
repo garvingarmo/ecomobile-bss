@@ -38,6 +38,8 @@ final class IntegrationTester
                 'usps' => \App\Addresses\Usps::test(),
                 'turnstile' => $this->turnstile(),
                 'networkip' => $this->networkip(),
+                'stripe' => app(\App\Payments\Stripe::class)->test(),
+                'payflow' => app(\App\Payments\Payflow::class)->test(),
                 'bc' => $this->blueconnects(),
                 'api_clients' => $this->apiClients(),
                 default => ['tone' => 'neutral', 'title' => 'No test', 'detail' => 'This integration has no test.'],

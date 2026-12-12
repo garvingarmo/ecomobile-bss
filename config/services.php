@@ -61,6 +61,25 @@ return [
     // takes customers over. Keys in Settings > Integrations > NetworkIP. Not called until its API is built (docs pending).
     // Fields as the dealer portal's old NetworkIP connection had them (removed Nov 24 2026; dealerportal branch
     // archive/before-cleanup-2026-11, ILDController): SOAP at /mobileopild, requests signed with an md5 check value.
+    // Payment gateways (owner, Dec 12 2026): cards are kept as gateway tokens, never as numbers. Stripe for accounts the
+    // BSS runs; Payflow Pro (EcoMobile's own account, the one Telgoo5 charges through). Keys in Settings > Integrations.
+    'stripe' => [
+        'secret_key' => env('STRIPE_SECRET_KEY'),
+        'publishable_key' => env('STRIPE_PUBLISHABLE_KEY'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        'enabled' => (bool) env('STRIPE_ENABLED', false),
+        'timeout' => (int) env('STRIPE_TIMEOUT', 30),
+    ],
+    'payflow' => [
+        'mode' => env('PAYFLOW_MODE', 'test'),   // test: pilot-payflowpro.paypal.com; live: payflowpro.paypal.com
+        'partner' => env('PAYFLOW_PARTNER', 'PayPal'),
+        'vendor' => env('PAYFLOW_VENDOR'),
+        'user' => env('PAYFLOW_USER'),
+        'password' => env('PAYFLOW_PASSWORD'),
+        'enabled' => (bool) env('PAYFLOW_ENABLED', false),
+        'timeout' => (int) env('PAYFLOW_TIMEOUT', 45),
+    ],
+
     'networkip' => [
         'base_url' => env('NETWORKIP_BASE_URL', 'https://api.networkip.net/mobileopild'),
         'username' => env('NETWORKIP_USERNAME'),

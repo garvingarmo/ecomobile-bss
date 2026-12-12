@@ -1,0 +1,23 @@
+# Payments: Stripe and Payflow Pro (owner, Dec 12 2026)
+
+**Cards are kept as gateway tokens, never as numbers.** The card number and CVV are typed into the gateway's own
+secure field and go from the browser to the gateway; the BSS keeps the token, brand, last 4, expiry and billing ZIP.
+The CVV is never stored anywhere (PCI DSS). With the token the BSS charges, runs autopay and refunds.
+
+| Gateway | Used for | Token the BSS keeps |
+|---|---|---|
+| **Payflow Pro** (EcoMobile's own PayPal account) | Telgoo5 charges customers' cards through it today; the BSS can charge the same cards (reference transactions) | PNREF of the card's last approved transaction (ORIGID next time) |
+| **Stripe** | Accounts the BSS runs (direct) | Customer `cus_…` + payment method `pm_…` |
+
+Keys: Settings > Integrations > Stripe / Payflow Pro (entered there, encrypted, never shown again; never in chat).
+Each has a read-only Test: Stripe reads the balance (says live or test mode); Payflow sends a $0 authorization without
+a card, which checks the login only (RESULT 1 or 26 = login refused; any other answer = accepted). Nothing is charged.
+
+## Steps
+
+1. ✅ Integrations: keys, mode, Test (`app/Payments/Stripe.php`, `app/Payments/Payflow.php`).
+2. ⬜ Customer cards in the BSS (`customer_cards`: gateway, token, brand, last 4, expiry, billing ZIP, main card, Telgoo5
+   card ID) and card entry through the gateway's secure field (Stripe Elements; Payflow Secure Token).
+3. ⬜ Telgoo5 accounts: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
+   with the Payflow tokens (same gateway account as Telgoo5), the BSS card list kept in step with Telgoo5's.
+4. ⬜ Direct accounts: charges, autopay, refunds straight to the gateway; payment log and receipts.
