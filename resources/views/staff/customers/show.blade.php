@@ -31,12 +31,16 @@
                     <span>Customer since <b>{{ Fmt::date($c->created_at) }}</b></span>
                 </div>
             </div>
-            @if ($admin)
-                <div class="pf-actions">
+            <div class="pf-actions">
+                <form method="post" action="{{ route('staff.profile.resync', $c) }}" data-confirm="Read this account again from Telgoo5 (customer info, autopay and cards) and NetworkIP? It can take a minute.">@csrf
+                    <input type="hidden" name="tab" value="{{ $tab }}">
+                    <button class="btn ghost" type="submit" title="Customer info, payment and NetworkIP, read again now">Resync</button>
+                </form>
+                @if ($admin)
                     <a class="btn ghost" href="{{ route('staff.customers.edit', $c) }}">Edit</a>
                     <a class="btn" href="{{ route('staff.customers.activate', $c) }}">Activate a line</a>
-                </div>
-            @endif
+                @endif
+            </div>
         </div>
         <div class="pf-stats">
             <div class="pf-stat"><div class="l">{{ $c->managed_by === 'telgoo5' ? 'Wallet (Telgoo5)' : 'Wallet' }}</div><div class="n">{{ $v ? Fmt::money((int) ($c->managed_by === 'telgoo5' ? ($t5Wallet ?? 0) : $c->wallet_cents)) : '•••' }}</div></div>
@@ -51,6 +55,16 @@
             <div class="pf-stat"><div class="l">{{ $t5Run ? 'Autopay (Telgoo5)' : 'Autopay' }}</div><div class="n">@if ($t5Run){{ $t5On ? 'On' : ($t5Auto->isNotEmpty() ? 'Off' : 'Not read yet') }}@if ($t5On && $v && ! empty($t5On->t5_data['autopay']['card'])) <small>card •{{ $t5On->t5_data['autopay']['card'] }}</small>@endif @else{{ $c->autopay ? 'On' : 'Off' }}@endif</div></div>
         </div>
     </section>
+
+    @if (session('resync'))
+        <x-section title="Resync" lead="Read again just now from where each part is kept. Also saved as a note." class="pf-resync">
+            <ul class="tl">
+                @foreach (session('resync') as $o)
+                    <li><div class="tl-top"><b>{{ $o['step'] }}@if ($o['line']) · {{ $o['line'] }}@endif</b><span>{!! Fmt::badge($o['ok'] ? 'ok' : 'bad', $o['ok'] ? 'done' : 'not done') !!}</span></div><div class="tl-text">{{ $o['text'] }}</div></li>
+                @endforeach
+            </ul>
+        </x-section>
+    @endif
 
     @if ($t5Down)<div class="msg warn">Telgoo5: {{ $t5Down }}</div>@endif
     @if ($errors->any() && ! $errors->hasAny(['pin', 'reason', 'id_type']))<div class="msg bad">{{ $errors->first() }}</div>@endif

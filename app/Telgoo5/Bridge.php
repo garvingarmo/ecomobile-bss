@@ -78,21 +78,37 @@ class Bridge
         if (! $r->ok()) {
             return ['note' => mb_substr($r->message(), 0, 120)] + $out;
         }
-        // data.plan (plan autopay); other kinds, when present, come under their own key
-        foreach ((array) json_decode(json_encode($r->get('data') ?? []), true) as $kind => $a) {
-            if (! is_array($a)) {
-                continue;
+        // documented as data.plan {...}; also read data itself, a list, or any other key, whatever the shape
+        $data = json_decode(json_encode($r->get('data') ?? []), true);
+        $candidates = [];
+        $walk = function ($v, string $kind, int $depth) use (&$walk, &$candidates) {
+            if (! is_array($v) || $depth > 3) {
+                return;
             }
-            if (strtoupper((string) ($a['autopay_status'] ?? '')) === 'Y') {
-                $amount = $a['total_pay_amount'] ?? $a['plan_amount'] ?? null;
+            if (array_key_exists('autopay_status', $v) || array_key_exists('is_autopay', $v) || array_key_exists('autopay', $v) && ! is_array($v['autopay'])) {
+                $candidates[] = [$kind, $v];
+            }
+            foreach ($v as $k => $sub) {
+                $walk($sub, is_string($k) ? $k : $kind, $depth + 1);
+            }
+        };
+        $walk(is_array($data) ? $data : [], 'plan', 0);
+        foreach ($candidates as [$kind, $a]) {
+            $flag = strtoupper(trim((string) ($a['autopay_status'] ?? $a['is_autopay'] ?? $a['autopay'] ?? '')));
+            if (in_array($flag, ['Y', 'YES', '1', 'TRUE', 'ACTIVE', 'ON'], true)) {
+                $amount = $a['total_pay_amount'] ?? $a['plan_amount'] ?? $a['amount'] ?? null;
 
-                return ['on' => true, 'card' => ($l4 = preg_replace('/\D/', '', (string) ($a['card_last_four_digit'] ?? ''))) !== '' ? substr(str_pad($l4, 4, '0', STR_PAD_LEFT), -4) : null,
-                    'next' => ($n = trim((string) ($a['next_autopay_date'] ?? ''))) !== '' ? $n : null,
+                return ['on' => true, 'card' => ($l4 = preg_replace('/\D/', '', (string) ($a['card_last_four_digit'] ?? $a['last_four'] ?? ''))) !== '' ? substr(str_pad($l4, 4, '0', STR_PAD_LEFT), -4) : null,
+                    'next' => ($n = trim((string) ($a['next_autopay_date'] ?? $a['next_date'] ?? ''))) !== '' ? $n : null,
                     'amount_cents' => is_numeric($amount) ? (int) round((float) $amount * 100) : null,
                     'payment' => ($p = trim((string) ($a['payment_type'] ?? ''))) !== '' ? $p : null,
-                    'plan' => ($p = trim((string) ($a['plan_name'] ?? ''))) !== '' ? $p.($kind !== 'plan' ? ' ('.$kind.')' : '') : null] + $out;
+                    'plan' => ($p = trim((string) ($a['plan_name'] ?? ''))) !== '' ? $p.($kind !== 'plan' && ! is_numeric($kind) ? ' ('.$kind.')' : '') : null] + $out;
             }
         }
+        // off: say what Telgoo5 answered (field names and the autopay flags only), so a wrong reading shows
+        $out['note'] = $candidates
+            ? 'Telgoo5: autopay_status '.implode(', ', array_map(fn ($c) => (string) ($c[1]['autopay_status'] ?? $c[1]['is_autopay'] ?? $c[1]['autopay'] ?? '?'), $candidates))
+            : 'Telgoo5 answered without an autopay status ('.mb_substr($r->message(), 0, 40).'; fields: '.mb_substr(implode(', ', is_array($data) ? array_keys($data) : []), 0, 80).')';
 
         return $out;
     }

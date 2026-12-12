@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\CustomerNote;
 use App\Models\Line;
 use App\Models\SensitiveAccess;
+use App\Support\Fmt;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -123,6 +124,93 @@ class ProfileController
         }
 
         return redirect()->route('staff.customers.show', [$customer, 'tab' => 'lines', 'line' => $line->id])->with('ok', 'Line '.$line->number().' saved.');
+    }
+
+    /**
+     * Force a resync of the whole account from wherever each part is kept (owner, Dec 12 2026): customer and line
+     * details from Telgoo5 (lines it runs), payment (Telgoo5's autopay and cards), and NetworkIP (international
+     * calling). Each step's outcome is listed on the profile.
+     */
+    public function resync(Request $request, Customer $customer, \App\Telgoo5\Bridge $bridge, \App\Telgoo5\Mirror $mirror, \App\Ild\IldService $ild): RedirectResponse
+    {
+        @set_time_limit(180);
+        $by = $request->user()->name.' <'.$request->user()->email.'> (resync)';
+        $out = [];
+        $add = function (string $step, ?Line $l, bool $ok, string $text) use (&$out): void {
+            $out[] = ['step' => $step, 'line' => $l?->numberLabel(), 'ok' => $ok, 'text' => mb_substr($text, 0, 220)];
+        };
+        $lines = $customer->lines()->orderBy('id')->get();
+        $t5Lines = $lines->filter(fn (Line $l) => $l->byTelgoo5() && ($l->t5_enrollment_id || $l->msisdn))->take(10);
+
+        // 1. customer and line details (Telgoo5 wins for the lines it runs)
+        if ($t5Lines->isNotEmpty() && ! $bridge->on()) {
+            $add('Customer info', null, false, 'The Telgoo5 bridge is off (Settings > Integrations > Telgoo5).');
+        }
+        if ($bridge->on()) {
+            foreach ($t5Lines as $l) {
+                try {
+                    $d = $bridge->info($l->t5_enrollment_id ? ['enrollment_id' => $l->t5_enrollment_id] : ['mdn' => (string) $l->msisdn], 30, 30);
+                    if ($d === null) {
+                        $add('Customer info', $l, false, 'Not found in Telgoo5.');
+
+                        continue;
+                    }
+                    $synced = $mirror->sync($d, $by);
+                    $add('Customer info', $l, true, 'Read from Telgoo5: '.Fmt::label($synced->status).($synced->paid_through ? ', plan until '.Fmt::date($synced->paid_through) : '').'.');
+                } catch (\App\Telgoo5\Unavailable $e) {
+                    $add('Customer info', $l, false, 'Telgoo5 did not answer: '.$e->getMessage());
+                } catch (\Throwable $e) {
+                    report($e);
+                    $add('Customer info', $l, false, 'Could not be saved: '.$e->getMessage());
+                }
+            }
+            // 2. payment: Telgoo5's autopay on each line in service, and its cards on file
+            $live = $customer->lines()->get()->filter(fn (Line $l) => $l->byTelgoo5() && $l->t5_enrollment_id && in_array($l->status, ['active', 'suspended'], true))->take(10);
+            foreach ($live as $l) {
+                try {
+                    $a = $bridge->autopay($l->t5_enrollment_id, 30, 30);
+                    $l->forceFill(['t5_data' => ['autopay' => $a] + (array) $l->fresh()->t5_data])->saveQuietly();
+                    $add('Payment', $l, true, $a['on'] ? 'Autopay on'.($a['card'] ? ', card •'.$a['card'] : '').($a['next'] ? ', next '.$a['next'] : '').'.' : 'Autopay off'.($a['note'] ? ' ('.$a['note'].')' : '').'.');
+                } catch (\App\Telgoo5\Unavailable $e) {
+                    $add('Payment', $l, false, 'Telgoo5 did not answer the autopay check: '.$e->getMessage());
+                }
+            }
+            if ($main = $live->first()) {
+                try {
+                    $cards = $bridge->cards($main->t5_enrollment_id);
+                    $main->forceFill(['t5_data' => ['cards' => $cards, 'cards_checked' => now()->toIso8601String()] + (array) $main->fresh()->t5_data])->saveQuietly();
+                    $add('Payment', null, true, count($cards).' card'.(count($cards) === 1 ? '' : 's').' on file in Telgoo5'.($cards ? ': '.collect($cards)->map(fn ($c) => '•'.($c['last4'] ?? '????'))->implode(', ') : '').'.');
+                } catch (\App\Telgoo5\Unavailable $e) {
+                    $add('Payment', null, false, 'Telgoo5 did not answer the card list: '.$e->getMessage());
+                }
+            }
+        }
+
+        // 3. NetworkIP: lines run by Telgoo5 are looked up again; lines the BSS runs are put right (account, number)
+        foreach ($customer->lines()->get() as $l) {
+            if ($l->byTelgoo5()) {
+                if ($l->msisdn) {
+                    \Illuminate\Support\Facades\Cache::forget('netip:'.$l->msisdn);
+                }
+                $n = CustomerController::netip($l);
+                if ($n !== null) {
+                    $add('NetworkIP', $l, (bool) $n['found'] || str_starts_with($n['message'], 'No NetworkIP account'), $n['message']);
+                }
+            } elseif ($l->status !== 'failed') {
+                try {
+                    $add('NetworkIP', $l, true, Fmt::label($ild->sync($l, $by)).'.');
+                } catch (\Throwable $e) {
+                    $add('NetworkIP', $l, false, $e->getMessage());
+                }
+            }
+        }
+        if ($out === []) {
+            $add('Resync', null, true, 'Nothing to read: this account has no lines run by Telgoo5 and no NetworkIP set-up.');
+        }
+        \App\Models\CustomerNote::create(['customer_id' => $customer->id, 'type' => 'general', 'body' => 'Resync: '.collect($out)->map(fn ($o) => $o['step'].($o['line'] ? ' '.$o['line'] : '').': '.$o['text'])->implode(' | '),
+            'by' => $request->user()->name.' <'.$request->user()->email.'>']);
+
+        return redirect()->route('staff.customers.show', [$customer, 'tab' => $request->input('tab', 'overview')])->with('resync', $out);
     }
 
     /** Ask the carrier (or Telgoo5, for a line it still runs) for the line's live status, now. */

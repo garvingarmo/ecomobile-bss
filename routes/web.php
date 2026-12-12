@@ -86,6 +86,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/notes', [\App\Http\Controllers\Staff\ProfileController::class, 'addNote'])->whereNumber('customer')->middleware('throttle:30,1')->name('staff.profile.notes.add');
         Route::post('/customers/{customer}/notes/{note}/void', [\App\Http\Controllers\Staff\ProfileController::class, 'voidNote'])->whereNumber(['customer', 'note'])->name('staff.profile.notes.void');
         Route::post('/customers/{customer}/notifications', [\App\Http\Controllers\Staff\ProfileController::class, 'notifications'])->whereNumber('customer')->name('staff.profile.notifications');
+        Route::post('/customers/{customer}/resync', [\App\Http\Controllers\Staff\ProfileController::class, 'resync'])->whereNumber('customer')->middleware('throttle:6,1')->name('staff.profile.resync');
         Route::post('/customers/{customer}/lines/{line}/live', [\App\Http\Controllers\Staff\ProfileController::class, 'live'])->whereNumber(['customer', 'line'])->middleware('throttle:20,1')->name('staff.profile.live');
         Route::post('/lines/{line}/swap-request', [\App\Http\Controllers\Staff\LineRequestController::class, 'store'])->whereNumber('line')->middleware('throttle:10,1')->name('staff.lines.swap-request');
         Route::post('/approvals/{lineRequest}/reject', [\App\Http\Controllers\Staff\LineRequestController::class, 'reject'])->whereNumber('lineRequest')->name('staff.approvals.reject');

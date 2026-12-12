@@ -385,6 +385,23 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertTrue($line->fresh()->t5_data['autopay']['on']);
     }
 
+    /** Resync (owner, Dec 12 2026): customer info, payment and NetworkIP read again now, each step listed and noted. */
+    public function test_resync_reads_the_account_again_from_everywhere(): void
+    {
+        $line = $this->bssLine(['status' => 'suspended']);
+        $this->staff('csr');
+        $this->post(route('staff.profile.resync', $line->customer))->assertRedirect()->assertSessionHas('resync');
+        $steps = collect(session('resync'));
+        $this->assertSame(['Customer info', 'Payment', 'Payment'], $steps->pluck('step')->all());
+        $this->assertTrue($steps->every(fn ($o) => $o['ok']));
+        $this->assertStringContainsString('Read from Telgoo5: active', $steps[0]['text']);   // Telgoo5 wins: it says Active
+        $this->assertSame('Autopay on, card •1175, next 2026-12-25 01:26:34.', $steps[1]['text']);
+        $this->assertSame('1 card on file in Telgoo5: •1175.', $steps[2]['text']);
+        $this->assertTrue($line->fresh()->t5_data['autopay']['on']);
+        $this->assertStringStartsWith('Resync: Customer info', \App\Models\CustomerNote::sole()->body);
+        $this->get(route('staff.customers.show', $line->customer))->assertOk()->assertSee('Autopay on, card •1175', false);
+    }
+
     /** Step 2 line functions through Telgoo5: device swap, renew / change plan from the wallet, resets, cancel. */
     public function test_line_functions_through_telgoo5(): void
     {
