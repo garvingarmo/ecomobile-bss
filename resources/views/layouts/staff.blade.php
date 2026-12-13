@@ -47,8 +47,11 @@
 <label for="menu-open" class="menu-shade" aria-hidden="true"></label>
 <div class="main">
     <main class="page">
-        @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
-        @if (session('warn'))<div class="msg warn">{{ session('warn') }}</div>@endif
+        {{-- a page that shows its messages itself (e.g. the customer profile, under its header) says so with @section('own-messages') --}}
+        @unless (View::hasSection('own-messages'))
+            @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
+            @if (session('warn'))<div class="msg warn">{{ session('warn') }}</div>@endif
+        @endunless
         @yield('content')
     </main>
     <div class="foot">EcoMobile BSS · staff only · every look at SIM codes and full answers is recorded</div>

@@ -1,5 +1,6 @@
 @extends('layouts.staff')
 @section('title', $customer->name())
+@section('own-messages', '1')
 @section('content')
     @php
         $admin = auth()->user()->hasRole('admin');
@@ -55,6 +56,10 @@
             <div class="pf-stat"><div class="l">{{ $t5Run ? 'Autopay (Telgoo5)' : 'Autopay' }}</div><div class="n">@if ($t5Run){{ $t5On ? 'On' : ($t5Auto->isNotEmpty() ? 'Off' : 'Not read yet') }}@if ($t5On && $v && ! empty($t5On->t5_data['autopay']['card'])) <small>card •{{ $t5On->t5_data['autopay']['card'] }}</small>@endif @else{{ $c->autopay ? 'On' : 'Off' }}@endif</div></div>
         </div>
     </section>
+
+    {{-- messages of the last action, under the header (owner, Dec 13 2026: not above it) --}}
+    @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
+    @if (session('warn'))<div class="msg warn">{{ session('warn') }}</div>@endif
 
     @if (session('resync'))
         <x-section title="Resync" lead="Read again just now from where each part is kept. Also saved as a note." class="pf-resync">
