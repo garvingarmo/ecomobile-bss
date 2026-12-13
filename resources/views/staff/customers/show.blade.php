@@ -21,7 +21,16 @@
 
     {{-- Who the customer is: always shown (name, account, status), as Maven's summary card --}}
     <section class="pf-hero">
-        <a class="crumb" href="{{ route('staff.customers') }}">← Customers</a>
+        <div class="pf-heroline">
+            <a class="crumb" href="{{ route('staff.customers') }}">← Customers</a>
+            {{-- the caller check, top right of the header (owner, Dec 13 2026) --}}
+            @if ($v)
+                <div class="pf-caller">
+                    <span>✓ Caller {{ $v->method === 'skipped' ? 'not verified (viewing with a recorded reason)' : 'verified · '.(\App\Models\CallerVerification::METHODS[$v->method] ?? $v->method) }} · until {{ $v->expires_at->format('g:i a') }}</span>
+                    <form method="post" action="{{ route('staff.profile.verify.end', $c) }}">@csrf<button class="btn ghost sm" type="submit">End</button></form>
+                </div>
+            @endif
+        </div>
         <div class="pf-top" style="margin-top:8px">
             <div class="pf-avatar" aria-hidden="true">{{ $initials ?: '?' }}</div>
             <div class="pf-name">
@@ -123,10 +132,6 @@
             @endif
         </x-section>
     @else
-        <div class="pf-verified">
-            <span>✓ Caller {{ $v->method === 'skipped' ? 'not verified (viewing with a recorded reason)' : 'verified · '.(\App\Models\CallerVerification::METHODS[$v->method] ?? $v->method) }} · until {{ $v->expires_at->format('g:i a') }}</span>
-            <form method="post" action="{{ route('staff.profile.verify.end', $c) }}">@csrf<button class="btn ghost sm" type="submit">End</button></form>
-        </div>
 
         <nav class="pf-tabs" aria-label="Customer sections">
             @foreach ($tabs as $k => $label)

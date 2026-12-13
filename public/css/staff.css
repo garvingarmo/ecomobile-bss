@@ -435,6 +435,12 @@ details.fold[open] > summary::before { content: '▾ '; }
 .pf-way .block-label { margin-bottom: 8px; }
 .pf-way form { display: flex; gap: 8px; flex-wrap: wrap; }
 .pf-way input, .pf-way select { flex: 1; min-width: 120px; }
+.pf-heroline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.pf-heroline .crumb { margin-bottom: 0; }
+.pf-caller { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: rgba(46, 204, 113, .14); color: #7ee2a8;
+    border: 1px solid rgba(126, 226, 168, .35); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 13px; font-weight: 600; }
+.pf-caller form { margin: 0; }
+.pf-caller .btn { padding: 3px 10px; font-size: 12px; color: #fff; border-color: rgba(255, 255, 255, .35); background: transparent; }
 .pf-verified { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 9px 14px; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
 .pf-verified form { margin: 0 0 0 auto; }
 .pf-verified .btn { padding: 5px 10px; font-size: 13px; }
