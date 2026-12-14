@@ -37,7 +37,6 @@ class LineChangeController
                 'plan' => ['nullable', 'required_if:change,reconnect', 'integer'],
                 'code' => $twoFactor->actionCodeNeeded($request->user()) ? ['nullable', 'required_if:change,cancel,adjust,expiry', 'string'] : ['nullable', 'string'],
                 'expiry_date' => ['nullable', 'required_if:change,expiry', 'date_format:Y-m-d'],
-                'date_format' => ['nullable', 'required_if:change,expiry', Rule::in(array_keys(LineService::EXPIRY_FORMATS))],
                 'unit' => ['nullable', 'required_if:change,adjust', Rule::in(array_keys(LineService::ADJUST_UNITS))],
                 'direction' => ['nullable', 'required_if:change,adjust', Rule::in(['add', 'remove'])],
                 'amount' => ['nullable', 'required_if:change,adjust', 'integer', 'min:1', 'max:100000'],
@@ -77,7 +76,7 @@ class LineChangeController
                 'number' => $lines->changeNumber($line, $d['zip'], $by, $why),
                 'cancel' => $lines->cancel($line, $by, $why),
                 'adjust' => $lines->adjustBalance($line, $d['unit'], ($d['direction'] === 'remove' ? -1 : 1) * (int) $d['amount'], $by, $why),
-                'expiry' => $lines->adjustExpiry($line, \Illuminate\Support\Carbon::parse($d['expiry_date'].' '.now()->format('H:i:s')), $d['date_format'], $by, $why),
+                'expiry' => $lines->adjustExpiry($line, \Illuminate\Support\Carbon::parse($d['expiry_date'].' '.now()->format('H:i:s')), $by, $why),
                 'reconnect' => $lines->reconnect($line, $this->plan($line, (int) $d['plan']), $by.' ('.$why.')'),
             };
             $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'at' => now()->toIso8601String()];

@@ -244,11 +244,11 @@ class LineChangesTest extends StaffTestCase
         CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'adjust_balance'], ['changes' => true])->update(['enabled' => true]);
         $line = $this->line();
         $user = $this->staff('csr_manager');
-        $this->linePage($line)->assertSee('Change the plan')->assertSee('Send as MM/DD/YYYY');
+        $this->linePage($line)->assertSee('Change the plan')->assertDontSee('Send as');
         $date = now()->addDays(40)->format('Y-m-d');
-        $form = ['change' => 'expiry', 'expiry_date' => $date, 'date_format' => 'Y-m-d', 'reason' => 'format test'];
+        $form = ['change' => 'expiry', 'expiry_date' => $date, 'reason' => 'format test'];
         $this->post(route('staff.lines.change', $line), $form + ['code' => app(TwoFactor::class)->currentCode($user->two_factor_secret)])
-            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], 'took the date as '.$date));
+            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], 'took the date as '.\Illuminate\Support\Carbon::parse($date)->format('m/d/Y')));
         $this->assertSame($date, $line->fresh()->paid_through->format('Y-m-d'));
 
         // The carrier answers with another date: the BSS keeps its own and says so.
@@ -269,10 +269,10 @@ class LineChangesTest extends StaffTestCase
             }
         });
         try {
-            app(LineService::class)->adjustExpiry($line->fresh(), \Illuminate\Support\Carbon::parse('2027-01-05'), 'm-d-Y', 'test', 'format test');
+            app(LineService::class)->adjustExpiry($line->fresh(), \Illuminate\Support\Carbon::parse('2027-01-05'), 'test', 'format test');
             $this->fail('A different date at the carrier is not taken.');
         } catch (\App\Lines\LineProblem $e) {
-            $this->assertStringContainsString('try the other date format', $e->getMessage());
+            $this->assertStringContainsString('The BSS was not changed', $e->getMessage());
         }
         $this->assertSame($date, $line->fresh()->paid_through->format('Y-m-d'));
     }

@@ -102,6 +102,9 @@ porting and the wholesale line.
 - Staff say how a payment was taken (cash, card at the store, other) or choose "Not paid yet".
 - Unpaid lines are not cancelled automatically: staff decide (Lines → status Pending payment).
 - Dealer portal orders are not part of this change.
+- PWG AdjustBalance (owner's tests, Dec 14 2026): balances work on the running subscription (read from GetServiceInfo
+  first); the expiry date must be **MM/DD/YYYY** (2027-01-20 refused with "MM/DD/YYYY FORMAT EXPECTED", 01/20/2027
+  taken). After an expiry change the BSS reads PWG's date back and its paid-through date follows only when it matches.
 - `lines:mark-pending {number}` (dry run, then `--apply`) sets back a line that was marked active although its plan
   never started and nothing was paid ((619) 248-0559, Dec 4 2026).
 
