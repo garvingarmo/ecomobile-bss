@@ -105,7 +105,6 @@
             </x-section>
 
             <x-section id="lc-network" title="Network" :lead="$t5Line ? 'Network reset clears where the phone is registered; the customer then restarts the phone.' : null">
-                @include('staff.lines._result', ['box' => 'network'])
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Send a network reset for {{ $l->number() }}?" class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="network_reset">
@@ -120,7 +119,6 @@
             </x-section>
 
             <x-section id="lc-voicemail" title="Voicemail" :lead="$t5Line ? 'Password reset: the customer sets a new voicemail password the next time they call voicemail.' : null">
-                @include('staff.lines._result', ['box' => 'voicemail'])
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Reset the voicemail password for {{ $l->number() }}?" class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="vm_reset">
@@ -135,7 +133,6 @@
             </x-section>
 
             <x-section id="lc-device" title="Device swap" lead="A new phone on the line; the number and SIM stay.">
-                @include('staff.lines._result', ['box' => 'device'])
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Put the new phone on {{ $l->number() }}?" class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="device">
@@ -156,6 +153,7 @@
                 @else
                     <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
+                @include('staff.lines._result', ['box' => 'device'])
             </x-section>
 
             @php
@@ -197,7 +195,6 @@
             </x-section>
 
             <x-section id="lc-number" title="MDN change" lead="A new phone number; the current one is lost.">
-                @include('staff.lines._result', ['box' => 'number'])
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Give {{ $l->number() }} a NEW phone number? The current number is lost." class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="number">
@@ -216,6 +213,7 @@
                 @else
                     <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
+                @include('staff.lines._result', ['box' => 'number'])
             </x-section>
         @endif
 
@@ -258,7 +256,6 @@
             </x-section>
 
             <x-section id="lc-cancel" title="Cancel line" lead="Disconnects the line at the carrier. The customer loses service; the number can be reconnected within the plan's retention days. Authenticator code needed.">
-                @include('staff.lines._result', ['box' => 'cancel'])
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="cancel">
@@ -290,6 +287,7 @@
                 @else
                     <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
+                @include('staff.lines._result', ['box' => 'cancel'])
             </x-section>
         @endif
     </div>

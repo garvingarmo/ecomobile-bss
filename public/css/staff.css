@@ -543,7 +543,7 @@ details.fold[open] > summary::before { content: '▾ '; }
 @media (prefers-reduced-motion: reduce) { .btn.busy::before { animation-duration: 2s; } }
 
 /* The carrier's answer inside the box that sent it (line changes). */
-.lc-result { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #bfe6f4; border-left: 4px solid var(--action); border-radius: 10px; background: #f4fbfe; }
+.lc-result { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #bfe6f4; border-left: 4px solid var(--action); border-radius: 10px; background: #f4fbfe; }
 .lc-result.bad { border-color: #f3c7c7; border-left-color: var(--bad); background: #fdf5f5; }
 .lc-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lc-result-text { font-weight: 600; }
@@ -572,3 +572,5 @@ details.fold[open] > summary::before { content: '▾ '; }
 .lc-row form { margin: 0; flex: 0 0 auto; }
 .lc-choice { display: flex; gap: 8px; flex: 0 0 auto; }
 @media (max-width: 620px) { .lc-row { flex-direction: column; align-items: stretch; } .lc-row .btn { width: 100%; } .lc-choice form { flex: 1; } }
+.lc-result.in-row { margin: 2px 0 12px; }
+.lc-rows > .lc-result.in-row:last-child { margin-bottom: 0; }

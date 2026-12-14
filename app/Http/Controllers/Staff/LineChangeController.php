@@ -60,9 +60,9 @@ class LineChangeController
                 'cancel' => $lines->cancel($line, $by, $why),
                 'reconnect' => $lines->reconnect($line, $this->plan($line, (int) $d['plan']), $by.' ('.$why.')'),
             };
-            $result = ['line' => $line->id, 'box' => $box, 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'at' => now()->toIso8601String()];
+            $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'at' => now()->toIso8601String()];
         } catch (LineProblem $e) {
-            $result = ['line' => $line->id, 'box' => $box, 'tone' => 'bad', 'text' => $e->getMessage(), 'hlr' => null, 'at' => now()->toIso8601String()];
+            $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'bad', 'text' => $e->getMessage(), 'hlr' => null, 'at' => now()->toIso8601String()];
         }
 
         // The answer is shown in the box that was used, and the page opens at it.

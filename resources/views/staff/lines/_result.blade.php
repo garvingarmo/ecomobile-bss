@@ -1,12 +1,13 @@
 {{--
     The carrier's answer to a line change, shown inside the box that sent it (owner, Dec 14 2026: not at the top of the
-    page). Expects $box (network, voicemail, device, number, cancel). The network lookup is shown as a panel.
+    page), under the row or form that sent it. Expects $box (network, voicemail, device, number, cancel); $only (optional) limits it
+    to those changes (e.g. ['hlr'] under the Look up row). The network lookup is shown as a panel.
 --}}
 @php
     $r = session('line_change');
 @endphp
-@if (is_array($r) && ($r['box'] ?? null) === $box && ($r['line'] ?? null) === $l->id)
-    <div @class(['lc-result', 'bad' => $r['tone'] === 'bad']) role="status">
+@if (is_array($r) && ($r['box'] ?? null) === $box && ($r['line'] ?? null) === $l->id && (empty($only) || in_array($r['change'] ?? null, $only, true)))
+    <div @class(['lc-result', 'in-row' => ! empty($only), 'bad' => $r['tone'] === 'bad']) role="status">
         <div class="lc-result-head">
             {!! Fmt::badge($r['tone'] === 'ok' ? 'ok' : 'bad', $r['tone'] === 'ok' ? 'Done' : 'Not done') !!}
             <span class="lc-result-text">{{ $r['text'] }}</span>

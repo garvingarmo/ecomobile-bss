@@ -10,17 +10,14 @@
 @endphp
 @if ($ready)
     <x-section id="lc-network" title="Network">
-        @include('staff.lines._result', ['box' => 'network'])
         @include('staff.lines._network-rows')
     </x-section>
 
     <x-section id="lc-voicemail" title="Voicemail">
-        @include('staff.lines._result', ['box' => 'voicemail'])
         @include('staff.lines._voicemail-rows')
     </x-section>
 
     <x-section id="lc-device" title="Device swap" lead="A new phone on the line; the number and SIM stay. The carrier checks the phone first.">
-        @include('staff.lines._result', ['box' => 'device'])
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Check the new phone and put it on {{ $l->number() }}?" class="inline-form">@csrf
             <input type="hidden" name="change" value="device">
             <input type="text" name="imei" inputmode="numeric" maxlength="16" required placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
@@ -28,10 +25,10 @@
             <button class="btn ghost" type="submit">Check and swap</button>
         </form>
         @error('imei')<div class="err">{{ $message }}</div>@enderror
+        @include('staff.lines._result', ['box' => 'device'])
     </x-section>
 
     <x-section id="lc-number" title="Number change" lead="A new phone number in the ZIP's area; the current number is lost.">
-        @include('staff.lines._result', ['box' => 'number'])
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Give {{ $l->number() }} a NEW phone number? The current number is lost." class="inline-form">@csrf
             <input type="hidden" name="change" value="number">
             <input type="text" name="zip" inputmode="numeric" maxlength="5" required value="{{ $l->zip }}" placeholder="ZIP for the new number" aria-label="ZIP">
@@ -39,6 +36,7 @@
             <button class="btn ghost" type="submit">Change number</button>
         </form>
         @error('zip')<div class="err">{{ $message }}</div>@enderror
+        @include('staff.lines._result', ['box' => 'number'])
     </x-section>
 
     <x-section title="SIM / eSIM swap" lead="Needs the caller verified and a second person to approve.">
@@ -46,7 +44,6 @@
     </x-section>
 
     <x-section id="lc-cancel" title="Cancel line" lead="Disconnects the line at the carrier. The customer loses service; the number can be reconnected within the plan's retention days. Authenticator code needed.">
-        @include('staff.lines._result', ['box' => 'cancel'])
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="inline-form">@csrf
             <input type="hidden" name="change" value="cancel">
             <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
@@ -54,18 +51,19 @@
             <button class="btn danger" type="submit">Cancel line</button>
         </form>
         @error('code')<div class="err">{{ $message }}</div>@enderror
+        @include('staff.lines._result', ['box' => 'cancel'])
     </x-section>
 @elseif ($until && $until->isFuture())
     @php
         $fee = (int) ($l->plan?->lifecycle()['reactivation_fee_cents']['value'] ?? 0);
     @endphp
     <x-section id="lc-cancel" title="Reconnect" lead="Cancelled. The number can be reconnected until {{ $until->format('M j, Y') }}: the plan price{{ $fee ? ' and the reactivation fee ('.Fmt::money($fee).')' : '' }} come from the account wallet.">
-        @include('staff.lines._result', ['box' => 'cancel'])
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Reconnect {{ $l->number() }}? The wallet is charged." class="inline-form">@csrf
             <input type="hidden" name="change" value="reconnect">
             <select name="plan" aria-label="Plan">@foreach (\App\Http\Controllers\Staff\LineController::plans($l->carrier_id) as $p)<option value="{{ $p->id }}" @selected($p->id === $l->plan_id)>{{ $p->name }}</option>@endforeach</select>
             {!! $why !!}
             <button class="btn" type="submit">Reconnect</button>
         </form>
+        @include('staff.lines._result', ['box' => 'cancel'])
     </x-section>
 @endif
