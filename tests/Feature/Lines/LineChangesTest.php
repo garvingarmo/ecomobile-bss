@@ -203,4 +203,39 @@ class LineChangesTest extends StaffTestCase
         $this->expectExceptionMessage('only be changed on a line in service');
         app(LineService::class)->adjustBalance($line->fresh(), 'minutes', 10, 'test', 'test');
     }
+
+    /** Owner, Dec 14 2026: a switch per role (Settings → Security) and a person's own choice, for testing. */
+    public function test_the_authenticator_code_on_actions_can_be_switched_off_per_role_and_person(): void
+    {
+        CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'adjust_balance'], ['changes' => true])->update(['enabled' => true]);
+        $line = $this->line();
+        $admin = $this->staff('admin');
+        $form = ['change' => 'adjust', 'direction' => 'add', 'amount' => 5, 'unit' => 'minutes', 'reason' => 'testing'];
+
+        // Default: asked.
+        $this->post(route('staff.lines.change', $line), $form)->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'bad' && str_contains($r['text'], 'authenticator'));
+        $this->linePage($line)->assertSee('Authenticator code');
+
+        // The Admin role's switch off: no code, no code box, a banner.
+        $this->post(route('staff.settings.save', 'security'), ['reason' => 'testing line actions', 'security__action_code__admin' => '0'])->assertRedirect();
+        $this->assertFalse(\App\Support\Settings::get('security.action_code.admin'));
+        $this->assertTrue(\App\Support\Settings::get('security.action_code.csr_manager'));
+        $this->post(route('staff.lines.change', $line), $form)->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');
+        $this->linePage($line)->assertDontSee('placeholder="Authenticator code"', false)->assertSee('you are not asked for the authenticator code');
+
+        // A person's own choice wins over the role: always ask.
+        $this->post(route('staff.settings.action-code', $admin->id), ['action_code' => 'ask', 'reason' => 'keep asking me'])->assertSessionHas('ok');
+        $this->actingAs($admin->fresh());   // each request on the server reads the person afresh
+        $this->post(route('staff.lines.change', $line), $form)->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'bad' && str_contains($r['text'], 'authenticator'));
+        $this->get(route('staff.settings', 'security'))->assertOk()->assertSee('Authenticator code on actions: per person')->assertSee('keep asking me');
+
+        // Integrations keys always ask, whatever the switch.
+        $this->post(route('staff.settings.action-code', $admin->id), ['action_code' => 'skip', 'reason' => 'testing again'])->assertSessionHas('ok');
+        $this->assertFalse(app(TwoFactor::class)->actionCodeNeeded($admin->fresh()));
+        $this->assertFalse(app(TwoFactor::class)->check($admin->fresh(), ''));
+
+        // A CSR Manager still follows their role (on).
+        $mgr = $this->staff('csr_manager');
+        $this->assertTrue(app(TwoFactor::class)->actionCodeNeeded($mgr));
+    }
 }

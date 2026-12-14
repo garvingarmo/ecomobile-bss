@@ -22,7 +22,10 @@ class User extends Authenticatable
 
     public const ROLE_LABELS = ['admin' => 'Admin', 'csr_manager' => 'CSR Manager', 'csr' => 'CSR', 'inventory' => 'Inventory'];
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'active', 'must_change_password'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'active', 'must_change_password', 'action_code'];
+
+    /** A person's own choice for the authenticator code on actions; empty = as their role (Settings → Security). */
+    public const ACTION_CODE = ['ask' => 'Always ask', 'skip' => 'Don\'t ask'];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret'];
 

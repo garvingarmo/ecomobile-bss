@@ -19,6 +19,7 @@
     $pendingSwap = \App\Models\LineRequest::with('requester')->where('line_id', $l->id)->where('status', 'pending')->first();
     $bssReady = ! $t5Line && $n && $inService;   // a line the BSS runs, in service: changes go straight to the carrier
     $reconnectUntil = ! $t5Line && $l->status === 'deactivated' ? app(\App\Lines\LineService::class)->reconnectUntil($l) : null;
+    $askCode = app(\App\Staff\TwoFactor::class)->actionCodeNeeded(auth()->user());   // Settings → Security (per role, or the person's own)
     $reasonField = '<input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">';
 @endphp
 <div class="full">
@@ -35,7 +36,7 @@
                     <form method="post" action="{{ route('staff.telgoo5.top-up') }}" autocomplete="off" data-confirm="Add this amount to {{ $l->number() }}?" class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="ref" value="{{ $ref }}">
                         <input type="number" name="amount" step="0.01" min="1" max="200" required placeholder="Amount $" aria-label="Amount">
-                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
                         {!! $reasonField !!}
                         <button class="btn" type="submit">Top up</button>
                                     </form>
@@ -77,7 +78,7 @@
                                 <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="ref" value="{{ $ref }}">
                                 <select name="addon" aria-label="Top-up">@foreach ($addons as $a)<option value="{{ $a->code }}">{{ $a->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($a)['price'] ?? 0) }}</option>@endforeach</select>
                                 <select name="free" aria-label="Paid or free"><option value="0">Paid (money taken)</option><option value="1">Free (skip payment)</option></select>
-                                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                                @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
                                 {!! $reasonField !!}
                                 <button class="btn" type="submit">Give top-up</button>
                             </form>
@@ -112,7 +113,7 @@
                         <select name="direction" aria-label="Add or remove"><option value="add" @selected(old('direction') !== 'remove')>Add</option><option value="remove" @selected(old('direction') === 'remove')>Remove</option></select>
                         <input type="number" name="amount" min="1" max="100000" step="1" required value="{{ old('change') === 'adjust' ? old('amount') : '' }}" placeholder="Amount" aria-label="Amount" style="max-width:120px">
                         <select name="unit" aria-label="What">@foreach (\App\Lines\LineService::ADJUST_UNITS as $k => $label)<option value="{{ $k }}" @selected(old('unit') === $k)>{{ $label }}</option>@endforeach</select>
-                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Send</button>
                     </form>
@@ -277,14 +278,14 @@
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="cancel">
-                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
                         {!! $reasonField !!}
                         <button class="btn danger" type="submit">Cancel line</button>
                     </form>
                 @elseif ($bssReady)
                     <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="pf-form">@csrf
                         <input type="hidden" name="change" value="cancel">
-                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
                         {!! $reasonField !!}
                         <button class="btn danger" type="submit">Cancel line</button>
                                     </form>

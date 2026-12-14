@@ -107,12 +107,12 @@ class Telgoo5Controller
     public function topUp(Request $request, Bridge $bridge, \App\Staff\TwoFactor $twoFactor): RedirectResponse
     {
         $data = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'amount' => ['required', 'numeric', 'min:1', 'max:200'],
-            'ref' => ['required', 'string', 'max:64'], 'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+            'ref' => ['required', 'string', 'max:64'], 'code' => [$twoFactor->actionCodeNeeded($request->user()) ? 'required' : 'nullable', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
         $back = $this->backTo($data['number']);
         if ($request->session()->get('t5_topup_ref') !== $data['ref']) {
             return $back->withErrors(['line' => 'This form was already used (or is old). Look the number up again before another top-up.']);
         }
-        if (! $twoFactor->check($request->user(), (string) $data['code'])) {
+        if (! $twoFactor->confirmAction($request->user(), $data['code'] ?? null)) {
             return $back->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $data['code'])]);
         }
         if (! $bridge->on()) {
@@ -138,9 +138,9 @@ class Telgoo5Controller
         // SIM and eSIM swaps are not here: they need a second person (LineRequestController)
         $d = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'change' => ['required', 'in:wifi_on,wifi_off,number,device,vm_reset,network_reset,cancel'],
             'zip' => ['nullable', 'digits:5'], 'imei' => ['nullable', 'required_if:change,device', 'string', 'max:20'],
-            'device_reason' => ['nullable', 'in:'.implode(',', array_keys(Bridge::DEVICE_REASONS))], 'code' => ['nullable', 'required_if:change,cancel', 'string'],
+            'device_reason' => ['nullable', 'in:'.implode(',', array_keys(Bridge::DEVICE_REASONS))], 'code' => $twoFactor->actionCodeNeeded($request->user()) ? ['nullable', 'required_if:change,cancel', 'string'] : ['nullable', 'string'],
             'reason' => ['required', 'string', 'min:3', 'max:200']], ['imei.required_if' => 'Enter the new phone\'s IMEI.', 'code.required_if' => 'Enter your authenticator code to cancel a line.']);
-        if ($d['change'] === 'cancel' && ! $twoFactor->check($request->user(), (string) $d['code'])) {
+        if ($d['change'] === 'cancel' && ! $twoFactor->confirmAction($request->user(), $d['code'] ?? null)) {
             return back()->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $d['code'])]);
         }
         $by = $request->user()->name.' <'.$request->user()->email.'> ('.$d['reason'].')';
@@ -279,12 +279,12 @@ class Telgoo5Controller
     public function giveTopup(Request $request, Bridge $bridge, \App\Staff\TwoFactor $twoFactor): RedirectResponse
     {
         $data = $request->validate(['number' => ['required', 'regex:/^\d{10}$/'], 'addon' => ['required', 'string', 'max:40'], 'free' => ['required', 'in:0,1'],
-            'ref' => ['required', 'string', 'max:64'], 'code' => ['required', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+            'ref' => ['required', 'string', 'max:64'], 'code' => [$twoFactor->actionCodeNeeded($request->user()) ? 'required' : 'nullable', 'string'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
         $back = $this->backTo($data['number']);
         if ($request->session()->get('t5_topup_ref') !== $data['ref']) {
             return $back->withErrors(['line' => 'This form was already used (or is old). Look the number up again.']);
         }
-        if (! $twoFactor->check($request->user(), (string) $data['code'])) {
+        if (! $twoFactor->confirmAction($request->user(), $data['code'] ?? null)) {
             return $back->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $data['code'])]);
         }
         $request->session()->forget('t5_topup_ref');

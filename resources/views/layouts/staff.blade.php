@@ -47,6 +47,11 @@
 <label for="menu-open" class="menu-shade" aria-hidden="true"></label>
 <div class="main">
     <main class="page">
+        @auth
+            @if (! app(\App\Staff\TwoFactor::class)->actionCodeNeeded(auth()->user()))
+                <div class="msg warn" style="margin:0 0 14px">Testing: you are not asked for the authenticator code on actions (cancel a line, change a balance, top-ups). Switch it back on in Settings → Security.</div>
+            @endif
+        @endauth
         {{-- a page that shows its messages itself (e.g. the customer profile, under its header) says so with @section('own-messages') --}}
         @unless (View::hasSection('own-messages'))
             @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif

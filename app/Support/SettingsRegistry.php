@@ -26,6 +26,16 @@ final class SettingsRegistry
             'After the password, the code (or the two-factor set-up) must be done within this time.'],
         'security.password_min_length' => ['security', 'Minimum password length', 'int', 12, 10, 64,
             'For new passwords. Upper- and lower-case letters and a number are always required.'],
+        // The authenticator code on actions (cancel a line, change a balance, Telgoo5 top-ups), per role (owner, Dec 14
+        // 2026: a switch for testing). Sign-in and API / integration keys always ask. A person can have their own choice.
+        'security.action_code.admin' => ['security', 'Ask Admins for the authenticator code on actions', 'bool', true, null, null,
+            'Off: Admins cancel lines, change balances and give top-ups without the code (testing). Sign-in and Integrations keys still ask.'],
+        'security.action_code.csr_manager' => ['security', 'Ask CSR Managers for the authenticator code on actions', 'bool', true, null, null,
+            'Off: CSR Managers cancel lines, change balances and give top-ups without the code (testing).'],
+        'security.action_code.csr' => ['security', 'Ask CSRs for the authenticator code on actions', 'bool', true, null, null,
+            'For actions a CSR can do that ask for the code.'],
+        'security.action_code.inventory' => ['security', 'Ask Inventory staff for the authenticator code on actions', 'bool', true, null, null,
+            'For actions Inventory staff can do that ask for the code.'],
         'security.disable_unused_days' => ['security', 'Switch off accounts unused for (days)', 'int', 60, 0, 365,
             'A staff account with no sign-in for this many days is switched off (checked daily; an account never used counts from when it was made). The last active admin is never switched off. 0 turns this off. An admin can switch an account back on.'],
 

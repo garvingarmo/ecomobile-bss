@@ -35,7 +35,7 @@ class LineChangeController
                 'imei' => ['nullable', 'required_if:change,device', 'regex:/^\d{14,16}$/'],
                 'zip' => ['nullable', 'required_if:change,number', 'regex:/^\d{5}$/'],
                 'plan' => ['nullable', 'required_if:change,reconnect', 'integer'],
-                'code' => ['nullable', 'required_if:change,cancel,adjust', 'string'],
+                'code' => $twoFactor->actionCodeNeeded($request->user()) ? ['nullable', 'required_if:change,cancel,adjust', 'string'] : ['nullable', 'string'],
                 'unit' => ['nullable', 'required_if:change,adjust', Rule::in(array_keys(LineService::ADJUST_UNITS))],
                 'direction' => ['nullable', 'required_if:change,adjust', Rule::in(['add', 'remove'])],
                 'amount' => ['nullable', 'required_if:change,adjust', 'integer', 'min:1', 'max:100000'],
@@ -57,7 +57,7 @@ class LineChangeController
         if ($line->byTelgoo5()) {
             return $refuse('This line is run by Telgoo5: use the Telgoo5 line actions.');
         }
-        if (in_array($d['change'], ['cancel', 'adjust'], true) && ! $twoFactor->check($request->user(), (string) $d['code'])) {
+        if (in_array($d['change'], ['cancel', 'adjust'], true) && ! $twoFactor->confirmAction($request->user(), $d['code'] ?? null)) {
             return $refuse($twoFactor->whyRefused($request->user(), (string) $d['code']));
         }
         $by = $request->user()->name.' <'.$request->user()->email.'>';

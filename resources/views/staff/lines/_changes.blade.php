@@ -6,6 +6,7 @@
 @php
     $ready = $l->msisdn && in_array($l->status, ['pending_payment', 'active', 'hotlined', 'suspended'], true);
     $until = $l->status === 'deactivated' ? app(\App\Lines\LineService::class)->reconnectUntil($l) : null;
+    $askCode = app(\App\Staff\TwoFactor::class)->actionCodeNeeded(auth()->user());   // Settings → Security (per role, or the person's own)
     $why = '<input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">';
 @endphp
 @if ($ready)
@@ -44,7 +45,7 @@
     <x-section id="lc-cancel" title="Cancel line" lead="Disconnects the line at the carrier. The customer loses service; the number can be reconnected within the plan's retention days. Authenticator code needed.">
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="inline-form">@csrf
             <input type="hidden" name="change" value="cancel">
-            <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+            @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
             {!! $why !!}
             <button class="btn danger" type="submit">Cancel line</button>
         </form>

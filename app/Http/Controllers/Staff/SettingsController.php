@@ -25,8 +25,29 @@ class SettingsController
             'title' => SettingsRegistry::GROUPS[$group],
             'settings' => $settings,
             'values' => collect($settings)->mapWithKeys(fn ($d, $k) => [$k => Settings::get($k)]),
-            'history' => SettingChange::whereIn('key', array_keys($settings))->orderByDesc('id')->limit(50)->get(),
+            'history' => SettingChange::where(fn ($q) => $q->whereIn('key', array_keys($settings))
+                ->when($group === 'security', fn ($q) => $q->orWhere('key', 'like', 'security.action_code.user.%')))->orderByDesc('id')->limit(50)->get(),
+            'people' => $group === 'security' ? \App\Models\User::where('active', true)->orderBy('name')->get(['id', 'name', 'email', 'role', 'action_code']) : collect(),
         ]);
+    }
+
+    /**
+     * A person's own choice for the authenticator code on actions (owner, Dec 14 2026): as their role, always ask, or
+     * don't ask. Kept in the Security history with the reason.
+     */
+    public function actionCode(Request $request, \App\Models\User $user): RedirectResponse
+    {
+        $d = $request->validate(['action_code' => ['nullable', 'in:ask,skip'], 'reason' => ['required', 'string', 'min:5', 'max:255']],
+            ['reason.required' => 'Say why (at least 5 characters).', 'reason.min' => 'Say why (at least 5 characters).']);
+        $new = $d['action_code'] ?? null;
+        $old = $user->action_code;
+        if ($old !== $new) {
+            $user->update(['action_code' => $new]);
+            SettingChange::create(['key' => 'security.action_code.user.'.$user->id, 'old_value' => $old ?? 'role', 'new_value' => $new ?? 'role',
+                'by' => mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150), 'reason' => mb_substr($user->name.': '.$d['reason'], 0, 255)]);
+        }
+
+        return redirect()->route('staff.settings', 'security')->with('ok', $user->name.': '.($new === null ? 'as their role' : \App\Models\User::ACTION_CODE[$new]).'.');
     }
 
     public function save(Request $request, string $group): RedirectResponse
@@ -38,6 +59,9 @@ class SettingsController
         $changed = [];
         foreach (SettingsRegistry::group($group) as $key => $def) {
             $field = str_replace('.', '__', $key);
+            if (! $request->has($field)) {
+                continue;   // not on the form sent: unchanged (the page always sends every setting; switches send on or off)
+            }
             $value = $def[2] === 'bool' ? $request->boolean($field) : $request->input($field);
             if ($def[2] === 'int' && ! preg_match('/^\d+$/', (string) $value)) {
                 throw ValidationException::withMessages([$field => "{$def[1]}: a whole number."]);

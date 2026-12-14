@@ -45,6 +45,25 @@ class TwoFactor
         return strlen($code) === 6 && $this->g2fa->verifyKey($secret, $code, 1);
     }
 
+    /**
+     * Whether this person is asked for the code on actions (owner, Dec 14 2026): their own choice when set, otherwise
+     * their role's (Settings → Security). Sign-in and integration keys always ask (they use check() directly).
+     */
+    public function actionCodeNeeded(User $user): bool
+    {
+        return match ($user->action_code) {
+            'ask' => true,
+            'skip' => false,
+            default => (bool) \App\Support\Settings::get('security.action_code.'.(in_array($user->role, User::ROLES, true) ? $user->role : 'csr')),
+        };
+    }
+
+    /** An action's code: passes when this person is not asked for it, otherwise when the code is right. */
+    public function confirmAction(User $user, ?string $code): bool
+    {
+        return ! $this->actionCodeNeeded($user) || $this->check($user, (string) $code);
+    }
+
     /** Check a sign-in code; refuses a code already used. */
     public function check(User $user, string $code): bool
     {
