@@ -27,22 +27,35 @@ class LineChangeController
     public function change(Request $request, Line $line, LineService $lines, TwoFactor $twoFactor): RedirectResponse
     {
         $request->merge(['imei' => preg_replace('/\D/', '', (string) $request->input('imei')), 'zip' => preg_replace('/\D/', '', (string) $request->input('zip'))]);
-        $d = $request->validate([
-            'change' => ['required', Rule::in(self::CHANGES)],
-            'language' => ['nullable', 'required_if:change,vm_language', Rule::in(['en', 'es'])],
-            'imei' => ['nullable', 'required_if:change,device', 'regex:/^\d{14,16}$/'],
-            'zip' => ['nullable', 'required_if:change,number', 'regex:/^\d{5}$/'],
-            'plan' => ['nullable', 'required_if:change,reconnect', 'integer'],
-            'code' => ['nullable', 'required_if:change,cancel', 'string'],
-            'reason' => ['nullable', 'required_if:change,number,cancel,device,reconnect', 'string', 'min:3', 'max:200'],
-        ], ['imei.required_if' => 'Enter the new phone\'s IMEI.', 'imei.regex' => 'The IMEI is 15 digits (dial *#06#).',
-            'zip.required_if' => 'Enter the ZIP for the new number.', 'zip.regex' => 'Enter a 5-digit ZIP.',
-            'code.required_if' => 'Enter your authenticator code to cancel a line.', 'reason.required_if' => 'Say why.']);
+        $change = in_array($request->input('change'), self::CHANGES, true) ? $request->input('change') : null;
+        try {
+            $d = $request->validate([
+                'change' => ['required', Rule::in(self::CHANGES)],
+                'language' => ['nullable', 'required_if:change,vm_language', Rule::in(['en', 'es'])],
+                'imei' => ['nullable', 'required_if:change,device', 'regex:/^\d{14,16}$/'],
+                'zip' => ['nullable', 'required_if:change,number', 'regex:/^\d{5}$/'],
+                'plan' => ['nullable', 'required_if:change,reconnect', 'integer'],
+                'code' => ['nullable', 'required_if:change,cancel', 'string'],
+                'reason' => ['nullable', 'required_if:change,number,cancel,device,reconnect', 'string', 'min:3', 'max:200'],
+            ], ['imei.required_if' => 'Enter the new phone\'s IMEI.', 'imei.regex' => 'The IMEI is 15 digits (dial *#06#).',
+                'zip.required_if' => 'Enter the ZIP for the new number.', 'zip.regex' => 'Enter a 5-digit ZIP.',
+                'code.required_if' => 'Enter your authenticator code to cancel a line.', 'reason.required_if' => 'Say why.']);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($change === null) {
+                throw $e;
+            }
+            // What was typed is refused: say so under the form that sent it, with what was typed kept.
+            return redirect()->to(url()->previous().'#lc-'.self::BOX[$change])->withInput($request->except('code'))
+                ->with('line_change', ['line' => $line->id, 'box' => self::BOX[$change], 'change' => $change, 'tone' => 'bad',
+                    'text' => collect($e->errors())->flatten()->first(), 'hlr' => null, 'at' => now()->toIso8601String()]);
+        }
+        $refuse = fn (string $why) => redirect()->to(url()->previous().'#lc-'.self::BOX[$d['change']])->withInput($request->except('code'))
+            ->with('line_change', ['line' => $line->id, 'box' => self::BOX[$d['change']], 'change' => $d['change'], 'tone' => 'bad', 'text' => $why, 'hlr' => null, 'at' => now()->toIso8601String()]);
         if ($line->byTelgoo5()) {
-            return back()->withErrors(['line' => 'This line is run by Telgoo5: use the Telgoo5 line actions.']);
+            return $refuse('This line is run by Telgoo5: use the Telgoo5 line actions.');
         }
         if ($d['change'] === 'cancel' && ! $twoFactor->check($request->user(), (string) $d['code'])) {
-            return back()->withErrors(['code' => $twoFactor->whyRefused($request->user(), (string) $d['code'])]);
+            return $refuse($twoFactor->whyRefused($request->user(), (string) $d['code']));
         }
         $by = $request->user()->name.' <'.$request->user()->email.'>';
         $why = trim((string) ($d['reason'] ?? ''));

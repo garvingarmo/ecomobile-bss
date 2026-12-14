@@ -20,11 +20,10 @@
     <x-section id="lc-device" title="Device swap" lead="A new phone on the line; the number and SIM stay. The carrier checks the phone first.">
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Check the new phone and put it on {{ $l->number() }}?" class="inline-form">@csrf
             <input type="hidden" name="change" value="device">
-            <input type="text" name="imei" inputmode="numeric" maxlength="16" required placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
+            <input type="text" name="imei" inputmode="numeric" maxlength="16" required value="{{ old('change') === 'device' ? old('imei') : '' }}" placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
             {!! $why !!}
             <button class="btn ghost" type="submit">Check and swap</button>
         </form>
-        @error('imei')<div class="err">{{ $message }}</div>@enderror
         @include('staff.lines._result', ['box' => 'device'])
     </x-section>
 
@@ -35,7 +34,6 @@
             {!! $why !!}
             <button class="btn ghost" type="submit">Change number</button>
         </form>
-        @error('zip')<div class="err">{{ $message }}</div>@enderror
         @include('staff.lines._result', ['box' => 'number'])
     </x-section>
 
@@ -50,7 +48,6 @@
             {!! $why !!}
             <button class="btn danger" type="submit">Cancel line</button>
         </form>
-        @error('code')<div class="err">{{ $message }}</div>@enderror
         @include('staff.lines._result', ['box' => 'cancel'])
     </x-section>
 @elseif ($until && $until->isFuture())

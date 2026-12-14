@@ -122,7 +122,11 @@ class LineChangesTest extends StaffTestCase
         $this->assertSame('30301', $line->fresh()->zip);
 
         // Cancel needs the authenticator code.
-        $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => '000000', 'reason' => 'customer left'])->assertSessionHasErrors('code');
+        $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => '000000', 'reason' => 'customer left'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'bad' && $r['box'] === 'cancel');
+        // A refused entry is shown under its form, the page opening at it.
+        $this->post(route('staff.lines.change', $line), ['change' => 'device', 'imei' => '123', 'reason' => 'new phone'])->assertRedirectContains('#lc-device')
+            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'bad' && str_contains($r['text'], 'IMEI'));
+        $this->get(route('staff.lines.show', $line))->assertSee('The IMEI is 15 digits')->assertSee('value="123"', false);
         $this->assertSame('active', $line->fresh()->status);
         $code = app(TwoFactor::class)->currentCode($user->two_factor_secret);
         $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => $code, 'reason' => 'customer left'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');

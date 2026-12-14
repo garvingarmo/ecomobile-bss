@@ -38,8 +38,7 @@
                         <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
                         {!! $reasonField !!}
                         <button class="btn" type="submit">Top up</button>
-                        @error('code')<div class="err">{{ $message }}</div>@enderror
-                    </form>
+                                    </form>
                 @else
                     <form method="post" action="{{ route('staff.lines.top-up', $l) }}" data-confirm="Renew {{ $l->number() }} with this plan?" class="pf-form">@csrf
                         <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $l->plan_id)>{{ $p->name }}</option>@endforeach</select>
@@ -140,16 +139,14 @@
                         <select name="device_reason" aria-label="Why">@foreach (\App\Telgoo5\Bridge::DEVICE_REASONS as $k => [$label])<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Swap device</button>
-                        @error('imei')<div class="err">{{ $message }}</div>@enderror
-                    </form>
+                                    </form>
                 @elseif ($bssReady)
                     <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Check the new phone and put it on {{ $l->number() }}?" class="pf-form">@csrf
                         <input type="hidden" name="change" value="device">
-                        <input type="text" name="imei" inputmode="numeric" maxlength="16" required placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
+                        <input type="text" name="imei" inputmode="numeric" maxlength="16" required value="{{ old('change') === 'device' ? old('imei') : '' }}" placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Check and swap</button>
-                        @error('imei')<div class="err">{{ $message }}</div>@enderror
-                    </form>
+                                    </form>
                 @else
                     <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
@@ -208,8 +205,7 @@
                         <input type="text" name="zip" inputmode="numeric" maxlength="5" required value="{{ $l->zip }}" placeholder="ZIP for the new number" aria-label="ZIP">
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Change number</button>
-                        @error('zip')<div class="err">{{ $message }}</div>@enderror
-                    </form>
+                                    </form>
                 @else
                     <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
@@ -269,8 +265,7 @@
                         <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
                         {!! $reasonField !!}
                         <button class="btn danger" type="submit">Cancel line</button>
-                        @error('code')<div class="err">{{ $message }}</div>@enderror
-                    </form>
+                                    </form>
                 @elseif ($reconnectUntil && $reconnectUntil->isFuture())
                     @php
                         $reFee = (int) ($l->plan?->lifecycle()['reactivation_fee_cents']['value'] ?? 0);
