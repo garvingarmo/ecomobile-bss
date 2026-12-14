@@ -27,6 +27,11 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
    Payflow directly). Done: the card list mirrors Telgoo5's saved_card_list (`App\Payments\Telgoo5Cards`, gateway
    "telgoo5", on the account holder's line); Add a card = a BSS form → add_card (the number and CVV pass through only:
    masked in the call log, never flashed back to the form, never stored); Make main = update_card with the card ID only;
-   Remove = remove_card, refused for the card Telgoo5's autopay charges. Still to do: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
+   Remove = remove_card, refused for the card Telgoo5's autopay charges. Autopay on / change card (set_autopay, PLAN, on
+   the holder line's plan code; a saved card by Telgoo5's customer_token / payment_token, or a typed card) and cancel
+   (cancel_autopay). Pay by card (`Telgoo5PaymentController`): money into the line's wallet (add_wallet CREDIT_CARD,
+   typed card only: Telgoo5's API has no saved-card option there; family renewals go to the main line as before), then
+   renew from the wallet if asked; a top-up add-on (add_topup CREDIT_CARD, saved card or typed). A saved card Telgoo5
+   gives no payment token for cannot be charged from the BSS (the form says so). CSR Manager, verified caller. Was: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
    with the Payflow tokens (same gateway account as Telgoo5), the BSS card list kept in step with Telgoo5's.
 4. ⬜ Direct accounts: charges, autopay, refunds straight to the gateway; payment log and receipts.

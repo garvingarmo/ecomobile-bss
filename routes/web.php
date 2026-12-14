@@ -107,6 +107,9 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
     // CSR Manager (owner, Dec 9 2026): changes lines (top-ups, plans, features, swaps, cancel) and approves SIM swaps; admin too
     Route::middleware('staff.role:csr_manager')->group(function () {
+        Route::post('/customers/{customer}/telgoo5/autopay', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'autopayOn'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.autopay-on');
+        Route::post('/customers/{customer}/telgoo5/autopay/cancel', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'autopayOff'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.autopay-off');
+        Route::post('/customers/{customer}/telgoo5/pay', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'pay'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.pay');
         Route::post('/customers/{customer}/cards/{card}/remove', [\App\Http\Controllers\Staff\CardController::class, 'remove'])->whereNumber(['customer', 'card'])->name('staff.cards.remove');
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
         Route::post('/customers/{customer}/lines/move-in', [\App\Http\Controllers\Staff\AccountLinesController::class, 'moveIn'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.account-lines.in');

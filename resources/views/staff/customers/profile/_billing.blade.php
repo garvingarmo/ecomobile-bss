@@ -78,11 +78,13 @@
         $cardLine = $t5Lines->first(fn ($l) => isset($l->t5_data['cards']));
     @endphp
     @if ($t5Lines->isNotEmpty())
-        <x-section title="Autopay (Telgoo5)" lead="As Telgoo5 has it (read only): Telgoo5 charges the card. Checked when the profile opens, at most every 10 minutes." flush>
+        <x-section title="Autopay (Telgoo5)" lead="As Telgoo5 has it: Telgoo5 charges the card. Checked when the profile opens, at most every 10 minutes; turned on, changed or cancelled below." flush>
             <div class="table-scroll"><table>
                 <thead><tr><th>Line</th><th>Autopay</th><th>Card</th><th>Next charge</th><th style="text-align:right">Amount</th><th>Checked</th></tr></thead>
                 <tbody>@foreach ($t5Lines as $l)
-                    @php($a = $l->t5_data['autopay'] ?? null)
+                    @php
+                        $a = $l->t5_data['autopay'] ?? null;
+                    @endphp
                     <tr><td>{{ $l->numberLabel() }}</td>
                         <td>@if ($a === null)<span class="muted">Not read yet</span>@elseif ($a['on'])<x-status value="on" />@if (! empty($a['plan']))<span class="sub">{{ $a['plan'] }}</span>@endif @else<x-status value="off" />@endif</td>
                         <td>{{ $a && $a['on'] ? trim(($a['payment'] === 'CREDIT_CARD' ? 'Card' : ($a['payment'] ?? '')).' '.(! empty($a['card']) ? '•'.$a['card'] : '')) : '–' }}</td>
@@ -92,6 +94,46 @@
                 @endforeach</tbody>
             </table></div>
         </x-section>
+        @if (auth()->user()->hasRole('csr_manager'))
+            @php
+                $t5Cards = $bssCards->where('gateway', 'telgoo5')->values();
+                $autoOn = $t5Lines->contains(fn ($l) => ! empty($l->t5_data['autopay']['on']));
+                $payLines = $t5Lines->filter(fn ($l) => $l->msisdn && in_array($l->status, ['active', 'suspended', 'hotlined'], true));
+                $addonList = \App\Models\Plan::where('kind', 'addon')->where('status', 'active')->whereNotNull('t5_plan_code')->orderBy('display_order')->get();
+                $apHolder = \App\Payments\Telgoo5Cards::holderLine($c);
+            @endphp
+            @error('payment')<div class="msg bad full">{{ $message }}</div>@enderror
+            <x-section :title="$autoOn ? 'Change or cancel autopay' : 'Turn autopay on'" :lead="'Telgoo5 renews the plan of '.($apHolder?->numberLabel() ?? 'the main line').' from this card. Telgoo5 checks the card first.'">
+                <form method="post" action="{{ route('staff.t5pay.autopay-on', $c) }}" autocomplete="off" data-confirm="Turn autopay on with this card?">@csrf
+                    @include('staff.customers.profile._card-pick', ['savedAllowed' => true, 'idp' => 'ap-'])
+                    <div class="form-foot"><button class="btn" type="submit">{{ $autoOn ? 'Change autopay card' : 'Turn autopay on' }}</button></div>
+                </form>
+                @if ($autoOn)
+                    <form method="post" action="{{ route('staff.t5pay.autopay-off', $c) }}" class="inline-form" style="margin-top:12px" data-confirm="Cancel autopay in Telgoo5?">@csrf
+                        <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason"><button class="btn ghost" type="submit">Cancel autopay</button>
+                    </form>
+                @endif
+            </x-section>
+            <x-section title="Pay by card" lead="Charged now through Telgoo5: money into the line's wallet (and renew the plan from it), or a top-up add-on.">
+                @if ($payLines->isEmpty())
+                    <p class="empty" style="margin:0">No line in service to pay for.</p>
+                @else
+                    <form method="post" action="{{ route('staff.t5pay.pay', $c) }}" autocomplete="off" data-confirm="Charge this card now?">@csrf
+                        <input type="hidden" name="ref" value="{{ session('t5_topup_ref') ?? \Illuminate\Support\Str::uuid() }}">
+                        <div class="form-grid">
+                            <div class="field"><label for="pay-line">Line</label><select id="pay-line" name="line">@foreach ($payLines as $pl)<option value="{{ $pl->id }}" @selected(old('line') == $pl->id)>{{ $pl->numberLabel() }}</option>@endforeach</select></div>
+                            <div class="field"><label for="pay-what">For</label><select id="pay-what" name="what"><option value="wallet" @selected(old('what') !== 'addon')>Money into the wallet</option><option value="addon" @selected(old('what') === 'addon')>A top-up add-on</option></select></div>
+                            <div class="field"><label for="pay-amt">Amount (wallet)</label><input type="number" id="pay-amt" name="amount" value="{{ old('amount') }}" step="0.01" min="1" max="200" placeholder="$"></div>
+                            <div class="field"><label for="pay-addon">Add-on</label><select id="pay-addon" name="addon"><option value="">–</option>@foreach ($addonList as $ad)<option value="{{ $ad->code }}" @selected(old('addon') === $ad->code)>{{ $ad->name }} · {{ Fmt::money(app(\App\Plans\PlanPricing::class)->current($ad)['price'] ?? 0) }}</option>@endforeach</select></div>
+                            <div class="field wide checks"><label><input type="checkbox" name="renew" value="1"> Then renew the plan from the wallet</label></div>
+                        </div>
+                        @include('staff.customers.profile._card-pick', ['savedAllowed' => true, 'idp' => 'pay-'])
+                        <div class="form-foot"><button class="btn" type="submit">Charge card</button></div>
+                        <p class="hint">Money into the wallet needs a typed card (Telgoo5's API has no saved-card option there); add-ons can use a saved card.</p>
+                    </form>
+                @endif
+            </x-section>
+        @endif
 
     @else
         <x-section title="Autopay">

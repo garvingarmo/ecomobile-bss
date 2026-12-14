@@ -203,6 +203,45 @@ class Bridge
             'external_transaction_id' => self::txId('AD', $reference)], 60, true);
     }
 
+    /**
+     * Telgoo5's card payment fields (payment_method CREDIT_CARD) for a typed card (number, cvv, month, year) or a saved
+     * card (Telgoo5's customer_token / payment_token), with the name and billing address. Passed through only.
+     *
+     * @param  array{number?: ?string, cvv?: ?string, month?: ?string, year?: ?string, type?: ?string, customer_token?: ?string, payment_token?: ?string, name: string, address1: string, address2?: ?string, city: string, state: string, zip: string}  $pay
+     */
+    public static function cardFields(array $pay): array
+    {
+        $number = preg_replace('/\D/', '', (string) ($pay['number'] ?? ''));
+        $type = $number !== '' ? (self::CARD_TYPES[self::cardType($number)] ?? '') : strtoupper((string) ($pay['type'] ?? ''));
+
+        return array_merge(['payment_method' => 'CREDIT_CARD', 'card_type' => $type, 'card_number' => $number, 'cvv' => (string) ($pay['cvv'] ?? ''),
+            'expiration_month' => ($pay['month'] ?? '') !== '' ? str_pad((string) $pay['month'], 2, '0', STR_PAD_LEFT) : '',
+            'expiration_year' => (string) ($pay['year'] ?? ''), 'name_on_card' => $pay['name'], 'billing_address1' => $pay['address1'],
+            'billing_address2' => (string) ($pay['address2'] ?? ''), 'billing_city' => $pay['city'], 'billing_state' => strtoupper($pay['state']), 'billing_zip' => $pay['zip']],
+            ! empty($pay['payment_token']) ? ['customer_token' => (string) ($pay['customer_token'] ?? ''), 'payment_token' => (string) $pay['payment_token']] : []);
+    }
+
+    private static function last4(array $pay): string
+    {
+        return (string) ($pay['last4'] ?? substr(preg_replace('/\D/', '', (string) ($pay['number'] ?? '')), -4));
+    }
+
+    /**
+     * Turns Telgoo5's autopay on for the account (set_autopay, PLAN, on the plan of the account's holder line), charged to
+     * a saved card (its tokens) or a typed card. check_authorization Y: Telgoo5 checks the card first.
+     */
+    public function setAutopay(string $enrollment, string $planCode, array $pay, string $reference): Result
+    {
+        return $this->t5->call('/autopay', array_merge(['action' => 'set_autopay', 'enrollment_id' => $enrollment, 'autopay_type' => 'PLAN', 'plan_code' => $planCode,
+            'no_of_month' => null, 'check_authorization' => 'Y', 'customer_token' => '', 'payment_token' => ''], self::cardFields($pay),
+            ['external_transaction_id' => self::txId('SA', $reference)]), 60, true);
+    }
+
+    public function cancelAutopay(string $enrollment): Result
+    {
+        return $this->t5->call('/autopay', ['action' => 'cancel_autopay', 'enrollment_id' => $enrollment, 'autopay_type' => 'PLAN', 'external_transaction_id' => self::txId('CA')], 40, true);
+    }
+
     /** Makes a saved card the main card (update_card with only its card ID: the documented way, no card data). */
     public function makeCardPrimary(string $enrollment, string $cardId): Result
     {
@@ -349,7 +388,7 @@ class Bridge
      *
      * @return array{ok: bool, unknown?: bool, code?: string, message: string, info?: array}
      */
-    public function topUp(string $number, int $cents, string $reference, string $by, ?Line $line = null): array
+    public function topUp(string $number, int $cents, string $reference, string $by, ?Line $line = null, ?array $pay = null): array
     {
         $d = $this->info(['mdn' => self::ten($number)]);
         if ($d === null) {
@@ -371,15 +410,15 @@ class Bridge
                 return ['ok' => false, 'code' => 'invalid', 'message' => 'The family\'s main line cannot take the renewal now; nothing was charged.'];
             }
         }
-        $r = $this->t5->call('/wallet', ['action' => 'add_wallet', 'enrollment_id' => strtoupper((string) $target['enrollment_id']),
+        $r = $this->t5->call('/wallet', array_merge(['action' => 'add_wallet', 'enrollment_id' => strtoupper((string) $target['enrollment_id']),
             'amount' => number_format($cents / 100, 2, '.', ''), 'payment_method' => 'CASH', 'card_type' => '', 'card_number' => '', 'cvv' => '',
             'expiration_month' => '', 'expiration_year' => '', 'name_on_card' => '', 'billing_state' => '', 'billing_city' => '', 'billing_zip' => '',
-            'billing_address1' => '', 'billing_address2' => '', 'external_transaction_id' => self::txId('TU', $reference)], 50, true);
+            'billing_address1' => '', 'billing_address2' => ''], $pay ? self::cardFields($pay) : [], ['external_transaction_id' => self::txId('TU', $reference)]), 50, true);
         $toMain = $target !== $d;
         $amount = '$'.number_format($cents / 100, 2);
         if ($line !== null) {
             LineEvent::create(['line_id' => $line->id, 'event' => $r->ok() ? 'topped_up' : 'step_failed',
-                'summary' => ($r->ok() ? 'Top-up '.$amount.' through Telgoo5' : 'Top-up '.$amount.' through Telgoo5 not done: '.mb_substr($r->message(), 0, 150))
+                'summary' => ($r->ok() ? 'Top-up '.$amount.' through Telgoo5' : 'Top-up '.$amount.' through Telgoo5 not done: '.mb_substr($r->message(), 0, 150)).($pay ? ' (card •'.self::last4($pay).')' : '')
                     .($toMain ? ' (to the family\'s main line '.self::ten((string) $target['mdn']).')' : ''),
                 'detail' => ['reference' => $reference, 'enrollment' => $target['enrollment_id'], 'cents' => $cents], 'by' => $by]);
         }
@@ -403,7 +442,7 @@ class Bridge
      *
      * @return array{ok: bool, code?: string, message: string, info?: array}
      */
-    public function addTopup(string $number, \App\Models\Plan $addon, bool $free, string $reference, string $by, ?Line $line = null): array
+    public function addTopup(string $number, \App\Models\Plan $addon, bool $free, string $reference, string $by, ?Line $line = null, ?array $pay = null): array
     {
         $code = trim((string) $addon->t5_plan_code);
         if ($addon->kind !== 'addon' || $code === '') {
@@ -433,14 +472,14 @@ class Bridge
         }
         $e = strtoupper((string) $d['enrollment_id']);
         $method = $free ? (string) config('services.telgoo5.free_topup_method', 'OTHER_PAYMENT_OPTION') : 'CASH';
-        $r = $this->t5->call('/topup', ['action' => 'add_topup', 'enrollment_id' => $e, 'plan_id' => (string) ($theirs['plan_id'] ?? ''), 'plan_code' => $code,
+        $r = $this->t5->call('/topup', array_merge(['action' => 'add_topup', 'enrollment_id' => $e, 'plan_id' => (string) ($theirs['plan_id'] ?? ''), 'plan_code' => $code,
             'mdn' => self::ten((string) $d['mdn']), 'payment_method' => $method, 'topup_type' => (string) ($theirs['type'] ?? ''),
             'card_type' => '', 'card_number' => '', 'cvv' => '', 'expiration_month' => '', 'expiration_year' => '', 'name_on_card' => '',
             'billing_state' => '', 'billing_city' => '', 'billing_zip' => '', 'billing_address1' => '', 'billing_address2' => '',
-            'multi_topup_enrollment_ids' => [], 'external_transaction_id' => self::txId('AT', $reference)], 50, true);
+            'multi_topup_enrollment_ids' => []], $pay && ! $free ? self::cardFields($pay) : [], ['external_transaction_id' => self::txId('AT', $reference)]), 50, true);
         if ($line !== null) {
             LineEvent::create(['line_id' => $line->id, 'event' => $r->ok() ? 'topup_added' : 'step_failed',
-                'summary' => ($r->ok() ? '' : 'Not done: ').$addon->name.($free ? ' given free (payment skipped)' : ' added').' through Telgoo5'.($r->ok() ? '' : ': '.mb_substr($r->message(), 0, 150)),
+                'summary' => ($r->ok() ? '' : 'Not done: ').$addon->name.($free ? ' given free (payment skipped)' : ' added').' through Telgoo5'.($pay && ! $free ? ' (card •'.self::last4($pay).')' : '').($r->ok() ? '' : ': '.mb_substr($r->message(), 0, 150)),
                 'detail' => ['addon' => $addon->code, 'free' => $free, 'reference' => $reference, 'enrollment' => $e], 'by' => mb_substr($by, 0, 150)]);
         }
         if (! $r->ok()) {

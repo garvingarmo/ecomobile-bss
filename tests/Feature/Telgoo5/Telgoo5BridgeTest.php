@@ -58,6 +58,8 @@ class Telgoo5BridgeTest extends StaffTestCase
         Http::fake(fn (HttpRequest $r) => $this->answer($r));
     }
 
+    private bool $autopayOn = true;
+
     /** Telgoo5's saved cards of the account (saved_card_list). */
     private array $savedCards = [['card_id' => 415, 'card_number' => 'XXXXXXXXXXXX1175', 'card_type' => 'VISA', 'expiry_month' => '7', 'expiry_year' => '2028', 'is_primary' => 'Y']];
 
@@ -87,6 +89,9 @@ class Telgoo5BridgeTest extends StaffTestCase
             return $ok(['BALANCE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE', 'DATA' => 2097152, 'NEXT_RENEWAL' => '2026-12-20'],
                 'LINE_INQ' => ['ACCOUNTSTATUS' => 'ACTIVE-ON', 'ACTIVATIONDATE' => '2026-01-05', 'MDN' => '3055550101']]);
         }
+        if ($action === 'check_autopay' && ! $this->autopayOn) {
+            return $no('No Record Found');
+        }
         if ($action === 'check_autopay') {
             return $ok(['plan' => ['autopay_status' => 'Y', 'autopay_type' => 'plan', 'card_id' => 415, 'card_last_four_digit' => 1175,
                 'next_autopay_date' => '2026-12-25 01:26:34', 'payment_type' => 'CREDIT_CARD', 'plan_amount' => 5, 'plan_name' => '$5 Casual Points Plan', 'total_pay_amount' => 5]]);
@@ -109,6 +114,11 @@ class Telgoo5BridgeTest extends StaffTestCase
         }
         if ($action === 'remove_card') {
             $this->savedCards = array_values(array_filter($this->savedCards, fn ($c) => (string) ($c['id'] ?? $c['card_id']) !== (string) $p['card_id']));
+
+            return $ok([]);
+        }
+        if (in_array($action, ['set_autopay', 'cancel_autopay'], true)) {
+            $this->autopayOn = $action === 'set_autopay';
 
             return $ok([]);
         }
@@ -446,6 +456,66 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertSame([], $this->sent('remove_card'));
         $this->post(route('staff.cards.remove', [$line->customer, $new]), ['reason' => 'customer asked'])->assertSessionHas('ok');
         $this->assertSame('removed', $new->fresh()->status);
+    }
+
+    /** Autopay and card payments of a Telgoo5 account (owner, Dec 14 2026): set_autopay, cancel_autopay, add_wallet and add_topup by card. */
+    public function test_autopay_and_card_payments_go_through_telgoo5(): void
+    {
+        $line = $this->bssLine();
+        $this->artisan('plans:load', ['file' => base_path('database/data/topups.json'), '--apply' => true]);
+        \App\Models\Plan::where('code', 'ECO-1GB')->update(['t5_plan_code' => '2068']);
+        $this->t5['3055550101']['plan_code'] = '2068';
+        $this->t5['3055550101']['service_state'] = 'FL';
+        $this->savedCards[0] += ['customer_token' => 'cust-tok-1', 'payment_token' => 'pay-tok-1'];
+        $this->savedCards[] = ['card_id' => 416, 'card_number' => 'XXXXXXXXXXXX4242', 'card_type' => 'VISA', 'expiry_month' => '1', 'expiry_year' => '2030'];   // no tokens
+        $this->autopayOn = false;
+        $this->staff('csr_manager');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->travel(3)->minutes();
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'billing']))->assertOk()->assertSee('Turn autopay on')->assertSee('Pay by card');
+        $c = $line->customer;
+        $saved = \App\Models\CustomerCard::where('t5_card_id', '415')->sole();
+        $noToken = \App\Models\CustomerCard::where('t5_card_id', '416')->sole();
+        $billing = ['name_on_card' => 'Maria Lopez', 'billing_address1' => '9 Bay Rd', 'billing_city' => 'Miami', 'billing_state' => 'FL', 'billing_zip' => '33101'];
+
+        // autopay on a saved card: Telgoo5's tokens, no card number
+        $this->post(route('staff.t5pay.autopay-off', $c), ['reason' => 'x']);   // nothing on yet: harmless
+        $this->post(route('staff.t5pay.autopay-on', $c), ['card' => $noToken->id] + $billing)->assertSessionHasErrors('payment');
+        $this->assertSame([], $this->sent('set_autopay'));
+        $this->post(route('staff.t5pay.autopay-on', $c), ['card' => $saved->id] + $billing)->assertSessionHas('ok', 'Autopay is on in Telgoo5, charged to card •1175.');
+        $sa = $this->sent('set_autopay')[0];
+        $this->assertSame(['A1001', 'PLAN', '2068', 'CREDIT_CARD', 'pay-tok-1', 'cust-tok-1', '', 'Y'], [$sa['enrollment_id'], $sa['autopay_type'], $sa['plan_code'], $sa['payment_method'],
+            $sa['payment_token'], $sa['customer_token'], $sa['card_number'], $sa['check_authorization']]);
+        $this->assertTrue($line->fresh()->t5_data['autopay']['on']);
+        $this->post(route('staff.t5pay.autopay-off', $c), ['reason' => 'customer asked'])->assertSessionHas('ok', 'Autopay cancelled in Telgoo5.');
+        $this->assertFalse($line->fresh()->t5_data['autopay']['on']);
+
+        // autopay on a typed card
+        $typed = ['card' => 'new', 'card_number' => '4111 1111 1111 1111', 'cvv' => '123', 'expiration_month' => '9', 'expiration_year' => (string) (now()->year + 3)] + $billing;
+        $this->post(route('staff.t5pay.autopay-on', $c), $typed)->assertSessionHas('ok');
+        $this->assertSame(['4111111111111111', '09', ''], [$this->sent('set_autopay')[1]['card_number'], $this->sent('set_autopay')[1]['expiration_month'], $this->sent('set_autopay')[1]['payment_token']]);
+
+        // money into the wallet: a typed card only; then renew from the wallet
+        $ref = session('t5_topup_ref') ?? 'r1';
+        $this->post(route('staff.t5pay.pay', $c), ['line' => $line->id, 'what' => 'wallet', 'amount' => '25', 'ref' => $ref, 'card' => $saved->id] + $billing)->assertSessionHasErrors('payment');
+        $this->assertSame([], $this->sent('add_wallet'));
+        $this->t5['3055550101']['wallet_balance'] = '50.00';
+        $this->post(route('staff.t5pay.pay', $c), ['line' => $line->id, 'what' => 'wallet', 'amount' => '25', 'renew' => '1', 'ref' => 'r2'] + $typed)->assertSessionHas('ok');
+        $aw = $this->sent('add_wallet')[0];
+        $this->assertSame(['A1001', '25.00', 'CREDIT_CARD', '4111111111111111', 'VISA'], [$aw['enrollment_id'], $aw['amount'], $aw['payment_method'], $aw['card_number'], $aw['card_type']]);
+        $this->assertSame('RENEW_PLAN', $this->sent('change_plan')[0]['change_plan_type']);
+
+        // a top-up add-on charged to the saved card
+        $this->post(route('staff.t5pay.pay', $c), ['line' => $line->id, 'what' => 'addon', 'addon' => 'TOPUP-TMO-1GB', 'ref' => 'r3', 'card' => $saved->id] + $billing)->assertSessionHas('ok');
+        $at = $this->sent('add_topup')[0];
+        $this->assertSame(['CREDIT_CARD', 'pay-tok-1', '', '202'], [$at['payment_method'], $at['payment_token'], $at['card_number'], $at['plan_code']]);
+
+        // the card number and CVV are nowhere but in the request to Telgoo5
+        foreach (\App\Models\SupplierCall::whereIn('operation', ['set_autopay', 'add_wallet', 'add_topup'])->get() as $call) {
+            $this->assertStringNotContainsString('4111111111111111', json_encode($call->request));
+        }
+        $this->assertStringNotContainsString('4111111111111111', \App\Models\CustomerNote::pluck('body')->implode(' '));
+        $this->assertStringNotContainsString('4111111111111111', \App\Models\LineEvent::pluck('summary')->implode(' '));
     }
 
     /** Resync (owner, Dec 12 2026): customer info, payment and NetworkIP read again now, each step listed and noted. */
