@@ -324,7 +324,9 @@ class LineChangesTest extends StaffTestCase
         $fresh = [['name' => 'x', 'code' => '511', 'id' => '1', 'balances' => [['uom' => 'BYTE', 'balance' => '31457280000', 'from' => null, 'to' => $to],
             ['uom' => 'SECOND', 'balance' => '1200000', 'from' => null, 'to' => $to]]]];
         $this->assertSame(['Data used' => '0.0 MB of 29.30 GB (0%)', 'Talk used' => '0 min of 20,000 min (0%)'], \App\Lines\LiveStatus::used($line, $fresh));
-        $this->assertSame([], \App\Lines\LiveStatus::used($line, [['code' => 'NOPE', 'balances' => [['uom' => 'BYTE', 'balance' => '1', 'to' => $to]]]]));
+        // A plan not in the BSS (e.g. 506 on (619) 248-8228): talk and texts from the 20,000 every plan has; no data figure.
+        $this->assertSame(['Talk used' => '6 min of 20,000 min (0%)', 'Texts used' => '18 texts of 20,000 texts (0%)'], \App\Lines\LiveStatus::used($line, [['code' => '506', 'balances' => [
+            ['uom' => 'BYTE', 'balance' => '106354380800', 'to' => $to], ['uom' => 'SECOND', 'balance' => '1199640', 'to' => $to], ['uom' => 'EVENT', 'balance' => '19982', 'to' => $to]]]]));
     }
 
     public function test_high_speed_data_used_from_the_usage_answer(): void

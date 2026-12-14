@@ -134,25 +134,29 @@ final class LiveStatus
     }
 
     /**
-     * Used = the running plan's full allowance less what is left (owner, Dec 14 2026). PWG sends only what is left; the
-     * allowance is the carrier plan's (Carriers → PWG → Plans). Checked on plan 511: its 30,000 MB was loaded as
+     * Used = the running plan's full allowance less what is left (owner, Dec 14 2026). PWG sends only what is left. Talk and
+     * texts: 20,000 each on every plan; data: the carrier plan's total (Carriers → PWG → Plans). Checked on plan 511: its 30,000 MB was loaded as
      * 31,457,280,000 bytes (30,000 × 1,048,576), its 20,000 minutes as 1,200,000 seconds, its 20,000 texts as 20,000.
      *
      * @return array<string, string>
      */
+    /** Every plan's talk and text allowance (owner, Dec 14 2026: all plans are set with 20,000 minutes and 20,000 texts). */
+    public const TALK_TEXT_ALLOWANCE = 20000;
+
     public static function used(Line $line, array $purchases): array
     {
         $now = now()->format('Y-m-d H:i:s');
         $running = collect($purchases)->first(fn ($p) => ! self::queued($p) && collect($p['balances'] ?? [])->contains(fn ($b) => (string) ($b['to'] ?? '') > $now));
-        $cp = $running ? \App\Models\CarrierPlan::where('carrier_id', $line->carrier_id)->where('code', $running['code'] ?? '')->first() : null;
-        if ($cp === null) {
+        if ($running === null) {
             return [];
         }
-        $mb = (int) $cp->data_mb;
+        // Talk and texts: 20,000 each on every plan. Data: the carrier plan's total (Carriers → PWG → Plans), when known.
+        $cp = \App\Models\CarrierPlan::where('carrier_id', $line->carrier_id)->where('code', $running['code'] ?? '')->first();
+        $mb = (int) $cp?->data_mb;
         $full = [
-            'BYTE' => $cp->unlimited_data || $mb <= 0 ? null : $mb * 1048576,
-            'SECOND' => $cp->unlimited_talk || ! $cp->talk_minutes ? null : (int) $cp->talk_minutes * 60,
-            'EVENT' => $cp->unlimited_text || ! $cp->texts ? null : (int) $cp->texts,
+            'BYTE' => $cp === null || $cp->unlimited_data || $mb <= 0 ? null : $mb * 1048576,
+            'SECOND' => self::TALK_TEXT_ALLOWANCE * 60,
+            'EVENT' => self::TALK_TEXT_ALLOWANCE,
         ];
         $label = ['BYTE' => 'Data used', 'SECOND' => 'Talk used', 'EVENT' => 'Texts used'];
         $out = [];
