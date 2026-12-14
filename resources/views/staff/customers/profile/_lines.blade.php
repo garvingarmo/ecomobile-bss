@@ -69,8 +69,37 @@
 
             @if ($live && ($live['line'] ?? null) === $l->id)
                 <div class="ln-live">
-                    <div class="block-label">At the carrier now ({{ $live['at'] }})</div>
-                    <x-facts cols="2" :items="$live['facts']" />
+                    <div class="block-label">At the carrier now ({{ $live['at'] }}{{ ! empty($live['source']) ? ' · '.$live['source'] : '' }})</div>
+                    @if (! empty($live['sections']))
+                        @foreach ($live['sections'] as $title => $facts)
+                            <div class="live-sub">{{ $title }}</div>
+                            <x-facts cols="2" :items="$facts" />
+                        @endforeach
+                        @if (! empty($live['purchases']))
+                            <div class="live-sub">Plans and add-ons at the carrier ({{ count($live['purchases']) }})</div>
+                            <div class="table-scroll"><table class="live-table">
+                                <thead><tr><th>Plan</th><th>Code</th><th>Balance</th><th>Valid</th></tr></thead>
+                                <tbody>
+                                @foreach ($live['purchases'] as $p)
+                                    @foreach ($p['balances'] ?: [['uom' => '', 'balance' => '', 'from' => null, 'to' => null]] as $i => $b)
+                                        <tr>
+                                            <td>{{ $i === 0 ? $p['name'] : '' }}</td><td class="code">{{ $i === 0 ? $p['code'] : '' }}</td>
+                                            <td>{{ $b['balance'] !== '' ? \App\Lines\LiveStatus::amount($b['uom'], $b['balance']) : '–' }}</td>
+                                            <td class="muted">{{ $b['from'] ? \Illuminate\Support\Str::before($b['from'], ' ') : '' }}{{ $b['to'] ? ' → '.\Illuminate\Support\Str::before($b['to'], ' ') : '' }}</td>
+                                        </tr>
+                                    @endforeach
+                                @endforeach
+                                </tbody>
+                            </table></div>
+                        @endif
+                        @if (! empty($live['features']))
+                            <div class="live-sub">Features (SOCs) at the carrier ({{ count($live['features']) }})</div>
+                            <div class="lc-feats">@foreach ($live['features'] as $f)<span class="pf-chip grey">{{ $f }}</span>@endforeach</div>
+                        @endif
+                        @foreach ($live['notes'] ?? [] as $note)<p class="hint" style="margin:10px 0 0">{{ $note }}</p>@endforeach
+                    @else
+                        <x-facts cols="2" :items="$live['facts']" />
+                    @endif
                 </div>
             @endif
 

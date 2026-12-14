@@ -116,6 +116,11 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'QueryNetwork');
     }
 
+    public function queryUsage(string $msisdn): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'usage');
+    }
+
     public function resetVoicemail(string $msisdn, string $iccid): SupplierResult
     {
         throw NotConfirmedYet::for('321', 'ResetVMPassword');

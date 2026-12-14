@@ -242,13 +242,14 @@ class ProfileController
                 if (! $line->msisdn) {
                     return $back->withErrors(['live' => 'The line has no number yet.']);
                 }
-                $r = $suppliers->get((string) $line->carrier->code)->lineInquiry((string) $line->msisdn);
-                $out = $r->ok() ? collect($r->data)->reject(fn ($v) => is_array($v) || $v === null || $v === '')
-                    ->mapWithKeys(fn ($v, $k) => [ucfirst(str_replace('_', ' ', (string) $k)) => is_bool($v) ? ($v ? 'Yes' : 'No') : (string) $v])
-                    ->put('Source', $line->carrier->name)->all() : null;
-                if ($out === null) {
-                    return $back->withErrors(['live' => 'The carrier did not answer: '.($r->errorMessage ?? 'no reason given').'.']);
+                // Everything the carrier holds on the line, as complete as its own portal (App\Lines\LiveStatus)
+                try {
+                    $full = app(\App\Lines\LiveStatus::class)->forLine($line);
+                } catch (\App\Lines\LineProblem $e) {
+                    return $back->withErrors(['live' => $e->getMessage()]);
                 }
+
+                return $back->with('live', ['line' => $line->id, 'at' => now()->format('g:i a'), 'source' => $line->carrier->name] + $full);
             }
         } catch (\Throwable $e) {
             report($e);

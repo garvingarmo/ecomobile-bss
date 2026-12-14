@@ -71,8 +71,20 @@ class PwgSupplier implements Supplier
             }
 
             $total = $detail['TOTALBALANCE'] ?? [];
+            $e911 = $r['e911Address'] ?? [];
 
             return [
+                // PWG's two states (owner, Dec 14 2026: both shown, as on PWG's portal): the network's and the OCS (billing) one
+                'carrier_status' => Client::text($r['status'] ?? '') ?: null,
+                'ocs_status' => Client::text($detail['SUBSCRIBERSTATE'] ?? '') ?: null,
+                'hotline_number' => Client::text($detail['HOTLINENUMBER'] ?? '') ?: null,
+                'purchases' => array_map(fn ($p) => [
+                    'name' => Client::text($p['TARIFFNAME'] ?? ''), 'code' => Client::text($p['PLANCODE'] ?? ''), 'id' => Client::text($p['PURCHASEID'] ?? ''),
+                    'balances' => array_map(fn ($b) => ['uom' => Client::text($b['UOM'] ?? ''), 'balance' => Client::text($b['BALANCE'] ?? ''),
+                        'from' => Client::text($b['VALIDFROM'] ?? '') ?: null, 'to' => Client::text($b['VALIDTO'] ?? '') ?: null], self::list($p['BALANCES'] ?? [])),
+                ], $purchases),
+                'e911' => is_array($e911) && Client::text($e911['street1'] ?? '') !== '' ? trim(implode(', ', array_filter([Client::text($e911['street1'] ?? ''), Client::text($e911['street2'] ?? ''),
+                    Client::text($e911['city'] ?? ''), trim(Client::text($e911['state'] ?? '').' '.Client::text($e911['zip'] ?? ''))]))) : null,
                 'msisdn' => Client::text($r['mdn'] ?? ''),
                 'iccid' => Client::text($r['sim'] ?? ''),
                 'imei' => Client::text($r['IMEI'] ?? '') ?: null,
@@ -347,6 +359,16 @@ class PwgSupplier implements Supplier
             'BillingCode' => $billingCode, 'E911ADDRESS' => self::e911Block($e911)], fn ($v) => $v !== null && $v !== '' && $v !== []));
 
         return $this->neutral($raw, fn (array $r) => ['msisdn' => $msisdn, 'iccid' => self::first($r, ['esn', 'ESN']) ?? $iccid, 'status' => 'active']);
+    }
+
+    /** QueryUsage (3.24), read-only: the data allowance at the network (type, limit, used, usage status). */
+    public function queryUsage(string $msisdn): SupplierResult
+    {
+        $raw = $this->client->query('QueryUsage', ['mdn' => $msisdn]);
+
+        return $this->neutral($raw, fn (array $r) => ['account_status' => self::orNull($r['ACCOUNTSTATUS'] ?? null), 'soc' => self::orNull($r['SOC'] ?? null),
+            'type' => self::orNull($r['TYPE'] ?? null), 'limit' => self::orNull($r['LIMIT'] ?? null), 'used' => self::orNull($r['USED'] ?? null),
+            'usage_status' => self::orNull($r['USAGESTATUS'] ?? null)]);
     }
 
     /** QueryHLR (3.14), read-only: mdn, sim. */

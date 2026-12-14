@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Lines;
+
+use App\Models\Line;
+use App\Suppliers\Suppliers;
+use Throwable;
+
+/**
+ * Live status of a line the BSS runs (owner, Dec 14 2026: as complete as the carrier's own portal): the carrier's line
+ * details, its network record and its data usage, asked one after the other (read-only). Each part that fails is noted
+ * and the others are still shown.
+ *
+ * @return array{sections: array<string, array<string, string>>, features: list<string>, purchases: list<array>, notes: list<string>}
+ */
+final class LiveStatus
+{
+    public function __construct(private readonly Suppliers $suppliers) {}
+
+    public function forLine(Line $line): array
+    {
+        $s = $this->suppliers->get((string) $line->carrier->code);
+        $msisdn = (string) $line->msisdn;
+        $notes = [];
+        $ask = function (string $what, callable $fn) use (&$notes) {
+            try {
+                $r = $fn();
+            } catch (Throwable $e) {
+                $notes[] = $what.': not available ('.mb_substr($e->getMessage(), 0, 120).')';
+
+                return null;
+            }
+            if (! $r->ok()) {
+                $notes[] = $what.': '.($r->unknown() ? 'no answer' : rtrim($r->errorMessage ?? $r->errorCode ?? 'refused', '.'));
+
+                return null;
+            }
+
+            return $r->data;
+        };
+
+        $info = $ask('Line details', fn () => $s->lineInquiry($msisdn)) ?? [];
+        $hlr = $ask('Network record', fn () => $s->queryHlr($msisdn, (string) $line->iccid)) ?? [];
+        $usage = $ask('Data usage', fn () => $s->queryUsage($msisdn)) ?? [];
+        if ($info === [] && $hlr === [] && $usage === []) {
+            throw new LineProblem('The carrier did not answer: '.implode('; ', $notes).'.');
+        }
+
+        $bal = (array) ($info['balance'] ?? []);
+        $sections = [
+            'Status' => [
+                'Network (T-Mobile) status' => self::word($info['carrier_status'] ?? null),
+                'OCS (billing) status' => self::word($info['ocs_status'] ?? null),
+                'SIM status' => $hlr['sim_status'] ?? null,
+                'Hotline' => ! empty($info['hotline_number']) ? 'On, to '.$info['hotline_number'] : ($info !== [] ? 'Off' : null),
+            ],
+            'Plan and balances' => [
+                'Plan' => trim(($info['plan_code'] ?? '').' · '.($info['plan_name'] ?? ''), ' ·') ?: null,
+                'Plan valid to' => $info['plan_valid_to'] ?? null,
+                'Bill cycle day' => $info['bill_cycle_day'] ?? null,
+                'Talk balance' => $bal['talk'] ?? null,
+                'Text balance' => $bal['text'] ?? null,
+                'Data balance' => $bal['data'] ?? null,
+            ],
+            'Data usage' => [
+                'Type' => $usage['type'] ?? null,
+                'Limit' => $usage['limit'] ?? null,
+                'Used' => $usage['used'] ?? null,
+                'Usage status' => $usage['usage_status'] ?? null,
+                'Speed SOC' => $usage['soc'] ?? null,
+            ],
+            'Network' => [
+                'Number' => $info['msisdn'] ?? $hlr['msisdn'] ?? null,
+                'SIM (ICCID)' => $info['iccid'] ?? $hlr['iccid'] ?? null,
+                'Phone (IMEI)' => ($info['imei'] ?? null) ?: ($hlr['imei'] ?? null) ?: 'Not seen by the network',
+                'IMSI' => $hlr['imsi'] ?? null,
+                'E911 address at the carrier' => $info['e911'] ?? null,
+            ],
+        ];
+        $sections = array_filter(array_map(fn ($f) => array_filter($f, fn ($v) => $v !== null && $v !== ''), $sections));
+        $features = array_values(array_unique(array_merge((array) ($info['features'] ?? []), (array) ($hlr['features'] ?? []))));
+        sort($features);
+
+        return ['sections' => $sections, 'features' => $features, 'purchases' => (array) ($info['purchases'] ?? []), 'notes' => $notes];
+    }
+
+    /** A balance as the carrier counts it, in plain words (seconds as minutes, bytes as MB / GB). */
+    public static function amount(string $uom, string $value): string
+    {
+        $n = is_numeric($value) ? (float) $value : null;
+        if ($n === null) {
+            return trim($value.' '.strtolower($uom));
+        }
+
+        return match (strtoupper($uom)) {
+            'SECOND', 'SECONDS' => number_format($n / 60).' min',
+            'BYTE', 'BYTES' => self::bytes($n),
+            'KB', 'KILOBYTE' => self::bytes($n * 1024),
+            'MB', 'MEGABYTE' => self::bytes($n * 1048576),
+            'SMS', 'MESSAGE', 'MESSAGES', 'UNIT', 'UNITS', 'EVENT' => number_format($n).' texts',
+            default => number_format($n).' '.strtolower($uom),
+        };
+    }
+
+    private static function bytes(float $b): string
+    {
+        return $b >= 1073741824 ? number_format($b / 1073741824, 2).' GB' : number_format($b / 1048576, 1).' MB';
+    }
+
+    private static function word(?string $v): ?string
+    {
+        return $v === null || $v === '' ? null : ucfirst(strtolower($v));
+    }
+}

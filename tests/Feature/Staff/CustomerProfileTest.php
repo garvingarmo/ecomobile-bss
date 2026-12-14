@@ -148,7 +148,8 @@ class CustomerProfileTest extends StaffTestCase
         $this->post(route('staff.profile.live', [$c, $line]))->assertForbidden();
         $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
         $this->post(route('staff.profile.live', [$c, $line]))->assertRedirect()->assertSessionHas('live');
-        $this->get(route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $line->id]))->assertSee('At the carrier now')->assertSee('FAKEPLAN');
+        $this->get(route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $line->id]))->assertSee('At the carrier now')->assertSee('FAKEPLAN')
+            ->assertSee('Data usage')->assertSee('WHOADJTH2')->assertSee('IMSI')->assertSee('310260000000101')->assertSee('Features (SOCs) at the carrier (2)');
     }
 
     public function test_the_esim_qr_is_emailed_to_the_customer_and_logged(): void

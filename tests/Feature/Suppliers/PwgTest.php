@@ -63,7 +63,7 @@ XML;
 <socs><soc>VM</soc><effectiveDate>2014-12-15</effectiveDate></socs>
 <socs><soc>NOROAM</soc><effectiveDate>2015-05-13</effectiveDate></socs>
 <BALANCEDETAIL>
-<SUBSCRIBERSTATE>ACTIVE</SUBSCRIBERSTATE>
+<SUBSCRIBERSTATE>RESTRICTED</SUBSCRIBERSTATE>
 <HOTLINENUMBER></HOTLINENUMBER>
 <HOTLINECHARGEABLE></HOTLINECHARGEABLE>
 <PURCHASE><PURCHASEID>128927</PURCHASEID><TARIFFNAME>Activation Plan 2</TARIFFNAME><PLANCODE>1910</PLANCODE>
@@ -218,6 +218,12 @@ XML;
         $this->assertSame('2015-06-12 23:55:08', $result->get('plan_valid_to'));
         $this->assertSame(['talk' => '101', 'text' => '0', 'data' => '0'], $result->get('balance'));
         $this->assertSame(['VM', 'NOROAM'], $result->get('features'));
+        // Both states, as on PWG's portal: the network's (T-Mobile) and the OCS (billing) one.
+        $this->assertSame(['ACTIVE', 'RESTRICTED', null], [$result->get('carrier_status'), $result->get('ocs_status'), $result->get('hotline_number')]);
+        $this->assertSame([['name' => 'Activation Plan 2', 'code' => '1910', 'id' => '128927', 'balances' => [['uom' => 'SECOND', 'balance' => '60', 'from' => '2015-05-13 23:55:08', 'to' => '2015-06-12 23:55:08']]]],
+            array_slice($result->get('purchases'), 0, 1));
+        $this->assertSame('1 min', \App\Lines\LiveStatus::amount('SECOND', '60'));
+        $this->assertSame('2.00 GB', \App\Lines\LiveStatus::amount('MB', '2048'));
         Http::assertSent(fn (Request $r) => (string) simplexml_load_string($r->body())->request->mdn === '9045550101');
     }
 
@@ -325,6 +331,17 @@ XML;
         $this->expectException(NotConfirmedYet::class);
         $this->expectExceptionMessage('ask PWG');
         $this->supplier()->removeWifiCalling('9045550101', '8901260000000001236');
+    }
+
+    public function test_query_usage_reads_the_data_allowance(): void
+    {
+        Http::fake([self::URL => Http::response('<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetQueryUsageResponse">'
+            .'<MDN>9045550101</MDN><SIM>8901260000000001236</SIM><ACCOUNTSTATUS>ACTIVE</ACCOUNTSTATUS><SOC>WHOADJTH2</SOC><TYPE>HOME</TYPE><LIMIT>1 GB </LIMIT><USED>0 B </USED>'
+            .'<USAGESTATUS>ACTIVE</USAGESTATUS><STATUSCODE>SUCCESS</STATUSCODE></response></wholeSaleApi>')]);
+        $r = $this->supplier()->queryUsage('9045550101');
+        $this->assertSame(['ACTIVE', 'WHOADJTH2', 'HOME', '1 GB', '0 B', 'ACTIVE'], array_values($r->data));
+        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="QueryUsage"><mdn>9045550101</mdn></request>'));
+        $this->assertSame(0, SupplierCall::where('state_changing', true)->count());
     }
 
     public function test_line_change_requests_follow_pwgs_document(): void

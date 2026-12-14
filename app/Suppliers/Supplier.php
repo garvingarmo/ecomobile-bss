@@ -87,6 +87,9 @@ interface Supplier
 
     public function resetVoicemail(string $msisdn, string $iccid): SupplierResult;
 
+    /** The data allowance at the network (read-only). data: account_status, soc, type, limit, used, usage_status. */
+    public function queryUsage(string $msisdn): SupplierResult;
+
     /** $language: en or es. */
     public function voicemailLanguage(string $msisdn, string $iccid, string $language): SupplierResult;
 

@@ -154,6 +154,11 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'iccid' => $iccid, 'imei' => '356000000000101', 'imsi' => '310260000000101', 'sim_status' => 'INUSE', 'features' => ['CAMEL', 'VM']]);
     }
 
+    public function queryUsage(string $msisdn): SupplierResult
+    {
+        return $this->ok(['account_status' => 'ACTIVE', 'soc' => 'WHOADJTH2', 'type' => 'HOME', 'limit' => '1 GB', 'used' => '0 B', 'usage_status' => 'ACTIVE']);
+    }
+
     public function resetVoicemail(string $msisdn, string $iccid): SupplierResult
     {
         return $this->ok(['msisdn' => $msisdn]);
