@@ -74,6 +74,12 @@
                         @foreach ($live['sections'] as $title => $facts)
                             <div class="live-sub">{{ $title }}</div>
                             <x-facts cols="2" :items="$facts" />
+                            @if ($title === 'Network' && preg_match('/^\d{14,16}$/', (string) ($facts['Phone (IMEI)'] ?? '')) && auth()->user()->hasRole('csr_manager'))
+                                <form method="post" action="{{ route('staff.lines.change', $l) }}" data-busy="Checking…" style="margin-top:8px">@csrf
+                                    <input type="hidden" name="change" value="device_check"><input type="hidden" name="imei" value="{{ $facts['Phone (IMEI)'] }}">
+                                    <button class="btn ghost sm" type="submit">Check this phone</button>
+                                </form>
+                            @endif
                         @endforeach
                         @if (! empty($live['purchases']))
                             <div class="live-sub">Plans and add-ons at the carrier ({{ count($live['purchases']) }})</div>

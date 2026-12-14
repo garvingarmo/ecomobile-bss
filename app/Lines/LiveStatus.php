@@ -46,6 +46,7 @@ final class LiveStatus
             throw new LineProblem('The carrier did not answer: '.implode('; ', $notes).'.');
         }
 
+        self::rememberImei($line, ($info['imei'] ?? null) ?: ($hlr['imei'] ?? null));
         $bal = (array) ($info['balance'] ?? []);
         $sections = [
             'Status' => [
@@ -88,6 +89,24 @@ final class LiveStatus
         sort($features);
 
         return ['sections' => $sections, 'features' => $features, 'purchases' => (array) ($info['purchases'] ?? []), 'notes' => $notes];
+    }
+
+    /**
+     * The IMEI the network last saw on the line (Live status or Network lookup), kept a week: the Lines tab's phone
+     * check uses it (owner, Dec 14 2026). The line's own IMEI (staff, device swap) is not changed.
+     */
+    public static function rememberImei(Line $line, ?string $imei): void
+    {
+        $imei = preg_replace('/\D/', '', (string) $imei);
+        if (strlen($imei) >= 14) {
+            \Illuminate\Support\Facades\Cache::put('line-network-imei:'.$line->id, ['imei' => $imei, 'at' => now()->toIso8601String()], now()->addDays(7));
+        }
+    }
+
+    /** @return array{imei: string, at: string}|null */
+    public static function networkImei(Line $line): ?array
+    {
+        return \Illuminate\Support\Facades\Cache::get('line-network-imei:'.$line->id);
     }
 
     /** A balance as the carrier counts it, in plain words (seconds as minutes, bytes as MB / GB). */

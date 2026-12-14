@@ -289,4 +289,18 @@ class LineChangesTest extends StaffTestCase
         $this->post(route('staff.lines.change', $line), ['change' => 'device_check', 'imei' => '35693803560000'])
             ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], '3G only'));
     }
+
+    public function test_the_phone_check_uses_the_imei_the_network_saw(): void
+    {
+        $line = $this->line();
+        $line->update(['imei' => '35693803564380']);
+        $this->staff('csr_manager');
+        $this->linePage($line)->assertSee('value="35693803564380"', false)->assertSee('press Live status for the one the network sees');
+
+        // Live status: the network sees another phone (the fake HLR's 356000000000101); the check uses it.
+        $this->post(route('staff.profile.live', [$line->customer, $line]))->assertSessionHas('live');
+        $this->get(route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]))
+            ->assertSee('Check this phone')->assertSee('value="356000000000101"', false)->assertSee('the one the network saw', false);
+        $this->assertSame('35693803564380', $line->fresh()->imei);   // the line's own IMEI is not changed
+    }
 }

@@ -927,6 +927,7 @@ class LineService
     {
         self::notTelgoo5($line);
         $r = $this->step($line, 'network_tools', 'Network lookup (HLR)', $by, fn (Supplier $s) => $s->queryHlr((string) $line->msisdn, $line->iccid));
+        LiveStatus::rememberImei($line, $r->data['imei'] ?? null);
 
         return $r->data;
     }
