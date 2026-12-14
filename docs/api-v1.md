@@ -75,8 +75,15 @@ is set on the BSS plan (Plans → plan → Dealer portal plan ID; `GET /plans` s
 
 ## Lines
 
-- `GET /lines/{number}` → `{"line": {number, status, network, plan, plan_name, paid_through, hotlined, wifi_calling,
-  iccid, imei, account, activated_at, port: {status, message}, attention}}`
+- `GET /lines/{number}` → `{"line": {enrollment_id, legacy_enrollment_id, number, former_number, status, network, plan,
+  plan_name, paid_through, hotlined, wifi_calling, iccid, imei, account, activated_at, port: {status, message}, attention}}`
+  - `enrollment_id`: the line's permanent BSS ID, `EN` + 7 digits (e.g. EN1000001). Set when the line is created; never
+    changes on a number change, SIM swap, eSIM re-issue, plan change or move to another account. Key lines on it.
+  - `legacy_enrollment_id`: the earlier activation system's ID for lines that came from it (e.g. A123237), else null.
+  - `former_number`: for a past line whose number went to another line, the number it had; else null.
+- `GET /lines/by-enrollment/{id}` (`EN…` or the earlier system's ID) and `GET /lines/by-sim/{iccid}` → the same answer.
+  A line the BSS does not have yet but the earlier system does is copied into the BSS first, so it has its
+  `enrollment_id` from then on. 404 `not_found` when neither has it.
 - `POST /lines/{number}/top-up` `{reference, amount_cents?, plan?}` (paid by you). The money goes into the **account
   wallet** (docs/accounts-design.md):
   - `amount_cents` only: credited. An active line renews by itself at its renewal date from the wallet; a line waiting

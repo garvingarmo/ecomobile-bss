@@ -65,7 +65,10 @@ final class Neutral
     {
         $l->loadMissing(['carrier', 'plan', 'customer', 'portIn']);
 
-        return ['number' => $l->msisdn, 'status' => $l->status, 'network' => self::network($l->carrier), 'plan' => $l->plan->code,
+        // enrollment_id: the BSS's permanent ID of the line (EN + 7 digits; never changes on a number change, SIM swap or
+        // eSIM re-issue); legacy_enrollment_id: the earlier activation system's ID, for lines that came from it (Dec 14 2026)
+        return ['enrollment_id' => $l->enrollment_id, 'legacy_enrollment_id' => $l->t5_enrollment_id,
+            'number' => $l->msisdn, 'former_number' => $l->msisdn ? null : ($l->t5_data['former_mdn'] ?? null), 'status' => $l->status, 'network' => self::network($l->carrier), 'plan' => $l->plan->code,
             'plan_name' => $l->plan->name, 'paid_through' => $l->paid_through?->toIso8601String(), 'hotlined' => (bool) $l->hotlined,
             'wifi_calling' => $l->wifi_calling, 'iccid' => $l->iccid, 'imei' => $l->imei,
             'account' => $l->customer?->account_number, 'activated_at' => $l->activated_at?->toIso8601String(),

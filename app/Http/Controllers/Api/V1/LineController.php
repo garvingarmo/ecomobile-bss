@@ -34,6 +34,58 @@ class LineController
     }
 
     /**
+     * A line by its enrollment ID (owner, Dec 14 2026: the dealer portal keys lines on it): the BSS's EN + 7 digits, or
+     * the earlier system's ID. Same answer as GET /lines/{number}.
+     */
+    public function byEnrollment(string $id, Bridge $bridge): JsonResponse
+    {
+        $id = strtoupper($id);
+        $line = Line::where('enrollment_id', $id)->orWhere('t5_enrollment_id', $id)->latest('id')->first();
+
+        return $this->answer($line, $bridge, $line?->t5_enrollment_id ? ['enrollment_id' => $line->t5_enrollment_id]
+            : (preg_match('/^EN\d{7}$/', $id) ? null : ['enrollment_id' => $id]));
+    }
+
+    /** A line by its SIM (ICCID; a trailing F is ignored). Same answer as GET /lines/{number}. */
+    public function bySim(string $iccid, Bridge $bridge): JsonResponse
+    {
+        $iccid = rtrim(strtoupper($iccid), 'F');
+        $line = Line::where('iccid', $iccid)->latest('id')->first();
+
+        return $this->answer($line, $bridge, $line?->t5_enrollment_id ? ['enrollment_id' => $line->t5_enrollment_id] : ['sim' => $iccid]);
+    }
+
+    /**
+     * A line found in the BSS, or to read in the earlier system ($by): a line that system still runs is read there (it
+     * wins, as by number); one the BSS does not have yet is copied in first, so it has its permanent enrollment ID.
+     */
+    private function answer(?Line $line, Bridge $bridge, ?array $by): JsonResponse
+    {
+        if ($by !== null && $bridge->routes($line)) {
+            try {
+                $d = $bridge->info($by);
+            } catch (Unavailable) {
+                return self::busy();
+            }
+            if ($d !== null) {
+                if ($line === null) {
+                    try {
+                        $line = app(\App\Telgoo5\Mirror::class)->sync($d, 'api lookup');
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                } else {
+                    $bridge->compare($line, $d);
+                }
+
+                return response()->json(['line' => self::bridged($bridge->view($d, $line?->fresh()))]);
+            }
+        }
+
+        return $line ? response()->json(['line' => Neutral::line($line->fresh())]) : Neutral::error('not_found', 'No line with this ID.', [], 404);
+    }
+
+    /**
      * Top-up (paid by the caller): the same plan renews; another plan changes the plan from today; a suspended line comes
      * back; a line waiting for payment starts its plan. Body: reference (own, unique), plan (code).
      */

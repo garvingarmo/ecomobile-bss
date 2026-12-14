@@ -307,7 +307,8 @@ class Bridge
         $children = array_values(array_filter(array_map(fn ($c) => self::ten((string) (((array) $c)['mdn'] ?? '')), (array) ($d['child_info'] ?? []))));
         $money = fn ($v) => is_numeric($v) ? (int) round((float) $v * 100) : null;
 
-        return ['number' => $mdn, 'status' => self::status($d), 'network' => self::network((string) ($d['carrier'] ?? '')),
+        return ['enrollment_id' => $line?->enrollment_id, 'legacy_enrollment_id' => $e !== '' ? $e : $line?->t5_enrollment_id,
+            'number' => $mdn, 'former_number' => null, 'status' => self::status($d), 'network' => self::network((string) ($d['carrier'] ?? '')),
             'plan' => $line?->plan?->code, 'plan_name' => trim((string) ($d['plan_name'] ?? '')) ?: null,
             'paid_through' => self::date($d['plan_expiry_date'] ?? null), 'hotlined' => false, 'wifi_calling' => $line?->wifi_calling,
             'iccid' => self::iccid($d), 'imei' => preg_replace('/\D/', '', (string) ($d['esn_number'] ?? '')) ?: null,

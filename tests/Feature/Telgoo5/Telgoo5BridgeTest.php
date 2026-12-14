@@ -518,6 +518,32 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->assertStringNotContainsString('4111111111111111', \App\Models\LineEvent::pluck('summary')->implode(' '));
     }
 
+    /** The dealer portal keys lines on the enrollment ID (owner, Dec 14 2026): lookups by enrollment ID and by SIM, both IDs in every answer. */
+    public function test_lines_by_enrollment_id_and_by_sim_with_both_ids(): void
+    {
+        // a BSS line run by the BSS: its own EN ID, no earlier ID
+        $bss = $this->bssLine(['managed_by' => 'bss', 'msisdn' => '6192480559', 'iccid' => '8901240467150573121']);
+        $bss->customer->update(['managed_by' => 'bss']);
+        $en = $bss->fresh()->enrollment_id;
+        $this->assertMatchesRegularExpression('/^EN\d{7}$/', $en);
+        $this->api('GET', '/api/v1/lines/by-enrollment/'.$en)->assertOk()->assertJsonPath('line.enrollment_id', $en)->assertJsonPath('line.legacy_enrollment_id', null)
+            ->assertJsonPath('line.number', '6192480559');
+        $this->api('GET', '/api/v1/lines/by-sim/8901240467150573121')->assertOk()->assertJsonPath('line.enrollment_id', $en);
+        $this->api('GET', '/api/v1/lines/6192480559')->assertOk()->assertJsonPath('line.enrollment_id', $en);
+
+        // a line only the earlier system has, asked by its ID: copied into the BSS and given its permanent EN ID
+        $r = $this->api('GET', '/api/v1/lines/by-enrollment/a1002')->assertOk()->assertJsonPath('line.legacy_enrollment_id', 'A1002')->assertJsonPath('line.number', '3055550102');
+        $copied = Line::where('t5_enrollment_id', 'A1002')->sole();
+        $this->assertSame($copied->enrollment_id, $r->json('line.enrollment_id'));
+        $this->assertStringNotContainsStringIgnoringCase('telgoo', $r->getContent());
+        // the same line again by its EN ID, and by its SIM
+        $this->api('GET', '/api/v1/lines/by-enrollment/'.$copied->enrollment_id)->assertOk()->assertJsonPath('line.legacy_enrollment_id', 'A1002');
+        $this->api('GET', '/api/v1/lines/by-sim/8901260000000001002')->assertOk()->assertJsonPath('line.enrollment_id', $copied->enrollment_id);
+
+        $this->api('GET', '/api/v1/lines/by-enrollment/EN9999999')->assertStatus(404);
+        $this->api('GET', '/api/v1/lines/by-enrollment/ZZ9999')->assertStatus(404);
+    }
+
     /** Resync (owner, Dec 12 2026): customer info, payment and NetworkIP read again now, each step listed and noted. */
     public function test_resync_reads_the_account_again_from_everywhere(): void
     {
