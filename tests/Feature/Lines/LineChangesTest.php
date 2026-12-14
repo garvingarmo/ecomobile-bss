@@ -244,7 +244,7 @@ class LineChangesTest extends StaffTestCase
         CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'adjust_balance'], ['changes' => true])->update(['enabled' => true]);
         $line = $this->line();
         $user = $this->staff('csr_manager');
-        $this->linePage($line)->assertSee('Change the plan')->assertSee('Send as MM-DD-YYYY');
+        $this->linePage($line)->assertSee('Change the plan')->assertSee('Send as MM/DD/YYYY');
         $date = now()->addDays(40)->format('Y-m-d');
         $form = ['change' => 'expiry', 'expiry_date' => $date, 'date_format' => 'Y-m-d', 'reason' => 'format test'];
         $this->post(route('staff.lines.change', $line), $form + ['code' => app(TwoFactor::class)->currentCode($user->two_factor_secret)])

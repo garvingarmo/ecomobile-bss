@@ -391,9 +391,9 @@ XML;
             return Http::response($info($changed ? '2027-01-20 02:52:14' : $to));
         });
 
-        $r = $this->supplier()->adjustExpiry('6192480559', \Illuminate\Support\Carbon::parse('2027-01-20'), 'm-d-Y');
+        $r = $this->supplier()->adjustExpiry('6192480559', \Illuminate\Support\Carbon::parse('2027-01-20'), 'm/d/Y');
         $this->assertSame(['2027-01-20 02:52:14', 1], [$r->get('valid_to'), $r->get('subscriptions')]);   // one subscription, sent once
-        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="AdjustBalance"><mdn>6192480559</mdn><subscriptionId>2251799891962177</subscriptionId><expiryDate>01-20-2027</expiryDate></request>'));
+        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="AdjustBalance"><mdn>6192480559</mdn><subscriptionId>2251799891962177</subscriptionId><expiryDate>01/20/2027</expiryDate></request>'));
         $this->assertSame(1, SupplierCall::where('operation', 'AdjustBalance')->count());
     }
 

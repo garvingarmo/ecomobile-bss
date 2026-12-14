@@ -871,8 +871,11 @@ class LineService
         return $what.' done'.($left !== null ? ': about '.number_format((int) $left).' '.self::ADJUST_UNITS[$unit].' left.' : '.');
     }
 
-    /** How the carrier may want an expiry date (PWG's document shows both; owner testing, Dec 14 2026). */
-    public const EXPIRY_FORMATS = ['Y-m-d' => 'YYYY-MM-DD', 'm-d-Y' => 'MM-DD-YYYY'];
+    /**
+     * How the carrier may want an expiry date (owner testing, Dec 14 2026). PWG refused 2027-01-20 with "INVALID EXPIRY
+     * DATE. MM/DD/YYYY FORMAT EXPECTED", so MM/DD/YYYY comes first.
+     */
+    public const EXPIRY_FORMATS = ['m/d/Y' => 'MM/DD/YYYY', 'm-d-Y' => 'MM-DD-YYYY', 'Y-m-d' => 'YYYY-MM-DD'];
 
     /**
      * A new expiry date for the plan running at the carrier. The carrier's date is read back: when it is the date asked
