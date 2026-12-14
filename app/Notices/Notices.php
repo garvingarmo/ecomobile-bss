@@ -14,7 +14,8 @@ use Throwable;
 /**
  * Receipts and notices to customers (owner, Dec 14 2026): accounts the BSS runs only (Telgoo5 sends its own to the
  * customers it runs). Transactional notices follow the account's settings: email when "Transactional email" is on and
- * there is an address; SMS is written and kept as "waiting" until an SMS provider is set up. Every notice is logged
+ * there is an address; SMS through App\Sms\Sms (Twilio) when "Transactional SMS" is on, else kept as "waiting" until a
+ * provider is set up. Every notice is logged
  * per channel (customer_notices) with a key, so it is never sent twice. Words: EcoMobile only, no internal names.
  */
 class Notices
@@ -116,8 +117,11 @@ class Notices
                 $log('sms', null, 'skipped', 'Transactional SMS is off for this account', $sms);
             } elseif (! $to) {
                 $log('sms', null, 'skipped', 'No number to text', $sms);
-            } else {
+            } elseif (! app(\App\Sms\Sms::class)->available($line)) {
                 $log('sms', (string) $to, 'waiting', 'No SMS provider set up yet: written, not sent', $sms);
+            } else {
+                $r = app(\App\Sms\Sms::class)->send((string) $to, $sms, $line);
+                $log('sms', (string) $to, $r['ok'] ? 'sent' : 'failed', $r['message'].($r['id'] ? ' · '.$r['id'] : ''), $sms);
             }
         }
     }

@@ -67,5 +67,12 @@ logged as "waiting" until an SMS provider is set up (owner: email now, SMS later
 | Autopay card declined | `autopay:run`, once a day |
 | Line suspended | a line suspended for an unpaid plan |
 
+SMS (owner, Dec 14 2026): **Twilio** (Settings > Integrations > Twilio: account SID, auth token, sending number or
+Messaging Service SID, "Send customer SMS"; Test reads the account, sends nothing) through `App\Sms\Sms`; to +1 and 10
+digits (the line's number, else the account phone). Off or not set up: SMS notices stay "waiting" (not sent later: a
+late reminder is no use). **PWG SMS**: the owner says PWG has an API to send notifications, but PWG's API document of
+10/23/2023 (37 requests) has none (its DeviceSwapNotification is PWG notifying us); `App\Sms\Sms` will route PWG lines
+through it once its specification is in.
+
 Settings > Customer notifications: "Send customer emails" (off: logged, not sent). Each account's "Transactional email" /
 "Transactional SMS" still applies. Email template: `resources/views/emails/notice.blade.php` (EcoMobile look; no internal names).

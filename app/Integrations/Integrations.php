@@ -126,6 +126,16 @@ final class Integrations
                     'enabled' => ['services.payflow.enabled', 'Card payments through Payflow Pro', 'bool', 'PAYFLOW_ENABLED', null, 'Off: Payflow is not used for payments (the Test still works).'],
                     'timeout' => ['services.payflow.timeout', 'Timeout (seconds)', 'int', 'PAYFLOW_TIMEOUT', null, null]],
             ],
+            'twilio' => [
+                'name' => 'Twilio', 'kind' => 'SMS',
+                'used_for' => 'Text messages to customers of accounts the BSS runs: receipts, renewal reminders and line notices (Settings > Customer notifications). Each account\'s "Transactional SMS" setting applies; Twilio handles STOP / HELP replies.',
+                'secrets' => ['TWILIO_AUTH_TOKEN' => ['services.twilio.auth_token', 'Auth token']],
+                'plain' => ['account_sid' => ['services.twilio.account_sid', 'Account SID (AC…)', 'text', 'TWILIO_ACCOUNT_SID', null, 'Not a secret; the auth token is.'],
+                    'from' => ['services.twilio.from', 'Sending number (+1…)', 'text', 'TWILIO_FROM', null, 'A Twilio number on the account (A2P 10DLC registered), or leave empty and use a Messaging Service.'],
+                    'messaging_service_sid' => ['services.twilio.messaging_service_sid', 'Messaging Service SID (MG…, optional)', 'text', 'TWILIO_MESSAGING_SERVICE_SID', null, 'When set, messages go through the Messaging Service (its numbers and A2P registration) instead of the sending number.'],
+                    'enabled' => ['services.twilio.enabled', 'Send customer SMS', 'bool', 'TWILIO_ENABLED', null, 'Off: SMS notices are written and kept as waiting (the Test still works).'],
+                    'timeout' => ['services.twilio.timeout', 'Timeout (seconds)', 'int', 'TWILIO_TIMEOUT', null, null]],
+            ],
             'bc' => [
                 'name' => 'BlueConnects', 'kind' => 'Carrier', 'carrier' => 'bc',
                 'used_for' => 'AT&T lines, reached through the current activation system today. No direct connection from the BSS yet.',

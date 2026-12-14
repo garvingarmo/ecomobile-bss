@@ -80,6 +80,16 @@ return [
         'timeout' => (int) env('PAYFLOW_TIMEOUT', 45),
     ],
 
+    // SMS to customers (owner, Dec 14 2026): Twilio; PWG lines may later go through PWG's own SMS request (spec pending).
+    'twilio' => [
+        'account_sid' => env('TWILIO_ACCOUNT_SID'),
+        'auth_token' => env('TWILIO_AUTH_TOKEN'),
+        'from' => env('TWILIO_FROM'),                                   // +1… number, or empty with a Messaging Service
+        'messaging_service_sid' => env('TWILIO_MESSAGING_SERVICE_SID'), // MG…
+        'enabled' => (bool) env('TWILIO_ENABLED', false),
+        'timeout' => (int) env('TWILIO_TIMEOUT', 20),
+    ],
+
     'networkip' => [
         'base_url' => env('NETWORKIP_BASE_URL', 'https://api.networkip.net/mobileopild'),
         'username' => env('NETWORKIP_USERNAME'),
