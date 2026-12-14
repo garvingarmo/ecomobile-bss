@@ -15,6 +15,7 @@ final class CallLog
         'e911addressstreet1', 'e911addressstreet2', 'e911addresscity', 'street', 'street1', 'street2', 'address',
         'firstname', 'lastname', 'name', 'email', 'pin', 'password', 'accountnumber', 'ssn', 'token',
         'puk', 'puk1', 'puk2', 'pin1', 'pin2', 'ki', 'opc',
+        'activationcode', 'matchingid',   // an eSIM's QR content: whoever has it can install the eSIM
     ];
 
     /** Fields that keep their last 4 characters. */

@@ -121,6 +121,11 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'expiry date change');
     }
 
+    public function esimProfile(string $iccid): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'eSIM profile');
+    }
+
     public function queryUsage(string $msisdn): SupplierResult
     {
         throw NotConfirmedYet::for('321', 'usage');

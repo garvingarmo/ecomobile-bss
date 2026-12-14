@@ -93,6 +93,12 @@ interface Supplier
      */
     public function adjustExpiry(string $msisdn, \DateTimeInterface $date, string $format = 'Y-m-d'): SupplierResult;
 
+    /**
+     * The eSIM profile of a SIM (read-only): data esim (bool), activation_code (the QR content, LPA:1$...),
+     * matching_id, state. A physical SIM: refused, or esim false.
+     */
+    public function esimProfile(string $iccid): SupplierResult;
+
     /** The data allowance at the network (read-only). data: account_status, soc, type, limit, used, usage_status. */
     public function queryUsage(string $msisdn): SupplierResult;
 

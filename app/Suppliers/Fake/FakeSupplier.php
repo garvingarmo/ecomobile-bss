@@ -160,6 +160,16 @@ class FakeSupplier implements Supplier
         return $format === 'd-m-Y' ? $this->failed('DATE', 'Invalid expiry date') : $this->ok(['valid_to' => $date->format('Y-m-d').' 02:52:14']);
     }
 
+    /** ICCIDs ending 1001 or 1236 are physical SIMs (refused, as PWG does); others are eSIMs. */
+    public function esimProfile(string $iccid): SupplierResult
+    {
+        if (str_ends_with($iccid, '1001') || str_ends_with($iccid, '1236')) {
+            return $this->failed('ESIM', 'No eSIM profile found for this ICCID');
+        }
+
+        return $this->ok(['esim' => true, 'activation_code' => 'LPA:1$smdp.example.test$K2-'.substr($iccid, -6), 'matching_id' => 'K2-'.substr($iccid, -6), 'state' => 'RELEASED']);
+    }
+
     public function queryUsage(string $msisdn): SupplierResult
     {
         return $this->ok(['account_status' => 'ACTIVE', 'soc' => 'WHOADJTH2', 'type' => 'HOME', 'limit' => '1 GB', 'used' => '0 B', 'usage_status' => 'ACTIVE']);

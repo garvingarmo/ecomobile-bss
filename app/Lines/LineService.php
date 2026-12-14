@@ -966,6 +966,17 @@ class LineService
         } elseif ($ocs !== '' && $ocs !== 'ACTIVE') {
             $open[] = $carrier->name.'\'s billing status is '.ucfirst(strtolower($ocs)).': check the line before taking a payment';
         }
+        // eSIM or physical: only the carrier's eSIM profile tells (owner, Dec 14 2026: lines from Telgoo5 are not in inventory)
+        if (CarrierFunction::where('carrier_id', $carrier->id)->where('function', 'esim_profile')->value('enabled')) {
+            try {
+                $p = $this->suppliers->get($carrier->code)->esimProfile((string) $line->iccid);
+                if ($p->ok() && ($p->data['esim'] ?? false)) {
+                    $set['is_esim'] = true;
+                }
+            } catch (Throwable) {
+                // not known: the line keeps what it has
+            }
+        }
         if (! empty($d['iccid']) && $d['iccid'] !== $line->iccid) {
             $open[] = 'the SIM at '.$carrier->name.' is '.$d['iccid'].', not '.$line->iccid.' (Edit line details)';
         }
@@ -981,7 +992,7 @@ class LineService
 
         $done = array_filter([$cp ? 'plan '.$cp->code : null, $bc ? 'billing code '.$bc->code : null,
             isset($set['plan_id']) ? 'BSS plan '.$line->plan->name : null, isset($set['paid_through']) ? 'paid through '.$line->paid_through->format('M j, Y') : null,
-            isset($set['status']) ? 'status active' : null]);
+            isset($set['status']) ? 'status active' : null, ! empty($set['is_esim']) ? 'eSIM' : null]);
 
         return 'Taken over from '.$carrier->name.': '.($done ? implode(', ', $done) : 'nothing could be set').'.'.($open ? ' Still to check: '.implode('; ', $open).'.' : '');
     }

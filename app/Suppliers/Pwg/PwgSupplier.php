@@ -366,6 +366,25 @@ class PwgSupplier implements Supplier
         return $this->neutral($raw, fn (array $r) => ['msisdn' => $msisdn, 'iccid' => self::first($r, ['esn', 'ESN']) ?? $iccid, 'status' => 'active']);
     }
 
+    /**
+     * GetESIMProfile (3.36), read-only: sim, eSimBrand PWGQR. The answer's activationCode (1$smdp$matching) is what the
+     * QR holds, given here with the LPA: prefix phones expect. Masked in the call log (CallLog::HIDE).
+     */
+    public function esimProfile(string $iccid): SupplierResult
+    {
+        $raw = $this->client->query('GetESIMProfile', ['sim' => $iccid, 'eSimBrand' => 'PWGQR']);
+
+        return $this->neutral($raw, function (array $r) {
+            $code = Client::text($r['activationCode'] ?? '');
+            if ($code !== '' && ! str_starts_with(strtoupper($code), 'LPA:')) {
+                $code = 'LPA:'.$code;
+            }
+
+            return ['esim' => $code !== '', 'activation_code' => $code ?: null, 'matching_id' => self::orNull($r['matchingId'] ?? null),
+                'state' => self::orNull($r['profileState'] ?? null), 'profile_type' => self::orNull($r['profileType'] ?? null)];
+        });
+    }
+
     /** QueryUsage (3.24), read-only: the data allowance at the network (type, limit, used, usage status). */
     public function queryUsage(string $msisdn): SupplierResult
     {

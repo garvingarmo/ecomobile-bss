@@ -13,8 +13,9 @@ use InvalidArgumentException;
 
 /**
  * The eSIM QR for a line (dealer portal's QR pop-up, docs/portal-activation-spec.md step 4): from the eSIM's activation
- * code in BSS inventory (LPA:1$<SM-DP+ address>$<matching ID>, encrypted). Every look is logged with who and why, like
- * SIM codes.
+ * code in BSS inventory (LPA:1$<SM-DP+ address>$<matching ID>, encrypted), or, for an eSIM not from BSS inventory (e.g.
+ * a line moved from Telgoo5, owner Dec 14 2026), asked from the carrier at that moment (PWG GetESIMProfile; not stored).
+ * Every look is logged with who and why, like SIM codes.
  */
 final class EsimQr
 {
@@ -31,14 +32,36 @@ final class EsimQr
         }
         $sim = Sim::where('iccid', $line->iccid)->where('type', 'esim')->first();
         $code = trim((string) $sim?->activation_code);
-        if ($sim === null || $code === '') {
-            throw new InvalidArgumentException('No eSIM activation code in BSS inventory for this SIM.');
+        $source = 'inventory';
+        if ($code === '') {
+            $code = (string) ($this->fromCarrier($line) ?? '');
+            $source = 'carrier';
         }
-        SensitiveAccess::create(['subject_type' => 'sim', 'subject_ref' => '…'.substr($sim->iccid, -4), 'what' => 'esim_qr',
-            'by' => mb_substr($by, 0, 100), 'reason' => mb_substr($reason, 0, 255), 'source' => 'inventory']);
+        if ($code === '') {
+            throw new InvalidArgumentException('No eSIM activation code for this SIM (not in BSS inventory, and the carrier has no eSIM profile for it).');
+        }
+        SensitiveAccess::create(['subject_type' => 'sim', 'subject_ref' => '…'.substr((string) $line->iccid, -4), 'what' => 'esim_qr',
+            'by' => mb_substr($by, 0, 100), 'reason' => mb_substr($reason, 0, 255), 'source' => $source]);
         $parts = explode('$', $code);
 
-        return ['iccid' => $sim->iccid, 'code' => $code, 'smdp' => $parts[1] ?? null, 'matching_id' => $parts[2] ?? null,
+        return ['iccid' => (string) $line->iccid, 'code' => $code, 'smdp' => $parts[1] ?? null, 'matching_id' => $parts[2] ?? null,
             'svg' => (new Writer(new ImageRenderer(new RendererStyle(260, 2), new SvgImageBackEnd)))->writeString($code)];
+    }
+
+    /** The activation code from the carrier (lines the BSS runs, eSIM profile switched on), or null. */
+    private function fromCarrier(Line $line): ?string
+    {
+        $carrier = $line->carrier;
+        if ($carrier === null || $line->byTelgoo5() || ! $carrier->sending()
+            || ! \App\Models\CarrierFunction::where('carrier_id', $carrier->id)->where('function', 'esim_profile')->value('enabled')) {
+            return null;
+        }
+        try {
+            $r = app(\App\Suppliers\Suppliers::class)->get($carrier->code)->esimProfile((string) $line->iccid);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $r->ok() ? ($r->data['activation_code'] ?? null) : null;
     }
 }

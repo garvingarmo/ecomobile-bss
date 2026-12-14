@@ -411,6 +411,18 @@ XML;
         $this->assertArrayNotHasKey('statusCode', $d);
     }
 
+    public function test_esim_profile_gives_the_qr_content_and_keeps_it_out_of_the_masked_log(): void
+    {
+        Http::fake([self::URL => Http::response('<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetESIMProfileResponse">'
+            .'<statusCode>00</statusCode><description>SUCCESS</description><iccid>8901240347177226293</iccid><activationCode>1$t-mobile.idemia.io$Y3ALS-UEIZ3-8FAPD-FZY72</activationCode>'
+            .'<profileType>CONV5GPWGQRID</profileType><matchingId>Y3ALS-UEIZ3-8FAPD-FZY72</matchingId><profileState>RELEASED</profileState><eSimBrand>PWGQR</eSimBrand></response></wholeSaleApi>')]);
+        $r = $this->supplier()->esimProfile('8901240347177226293');
+        $this->assertSame([true, 'LPA:1$t-mobile.idemia.io$Y3ALS-UEIZ3-8FAPD-FZY72', 'RELEASED'], [$r->get('esim'), $r->get('activation_code'), $r->get('state')]);
+        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="GetESIMProfile"><sim>8901240347177226293</sim><eSimBrand>PWGQR</eSimBrand></request>'));
+        $logged = json_encode(SupplierCall::where('operation', 'GetESIMProfile')->sole()->response);
+        $this->assertStringNotContainsString('Y3ALS', $logged);
+    }
+
     public function test_query_usage_reads_the_data_allowance(): void
     {
         Http::fake([self::URL => Http::response('<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetQueryUsageResponse">'

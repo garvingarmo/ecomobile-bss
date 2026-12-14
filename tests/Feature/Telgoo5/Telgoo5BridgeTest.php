@@ -876,4 +876,26 @@ class Telgoo5BridgeTest extends StaffTestCase
         $line->update(['managed_by' => 'telgoo5']);
         $this->post(route('staff.lines.take-over', $line))->assertSessionHasErrors('line');
     }
+
+    public function test_take_over_marks_an_esim_and_its_qr_comes_from_pwg(): void
+    {
+        $line = $this->bssLine(['iccid' => '8901240467150573121']);   // an eSIM from Telgoo5, not in BSS inventory
+        $c = $line->customer;
+        $pwg = Carrier::where('code', 'pwg')->sole();
+        \App\Models\CarrierFunction::where('carrier_id', $pwg->id)->whereIn('function', ['line_details', 'esim_profile'])->update(['enabled' => true]);
+        $this->staff('admin');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->post(route('staff.profile.line', [$c, $line]), ['run_by' => 'bss']);
+        $this->assertFalse((bool) $line->fresh()->is_esim);
+
+        $this->post(route('staff.lines.take-over', $line))->assertSessionHas('ok', fn ($m) => str_contains($m, 'eSIM'));
+        $this->assertTrue($line->fresh()->is_esim);
+        $this->get(route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $line->id]))->assertSee('eSIM QR')->assertSee('Send QR to customer');
+
+        $this->post(route('staff.lines.esim', $line), ['reason' => 'customer reinstalling'])->assertOk()->assertSee('smdp.example.test');
+        $this->assertSame('carrier', \App\Models\SensitiveAccess::where('what', 'esim_qr')->sole()->source);
+
+        // A physical SIM: not marked, and no QR.
+        $this->assertNull(app(\App\Suppliers\Suppliers::class)->get('pwg')->esimProfile('8901260000000001001')->data['activation_code'] ?? null);
+    }
 }
