@@ -86,6 +86,12 @@ class LineController
         });
     }
 
+    /** Take over from the carrier: a line just moved from Telgoo5 gets its plan, code and dates from the carrier. */
+    public function takeOver(Request $request, Line $line, LineService $lines): RedirectResponse
+    {
+        return $this->run(fn () => $lines->takeOverFromCarrier($line, $this->by($request)));
+    }
+
     public function unsuspend(Request $request, Line $line, LineService $lines): RedirectResponse
     {
         return $this->run(function () use ($line, $lines, $request) {

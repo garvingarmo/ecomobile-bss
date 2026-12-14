@@ -5,6 +5,7 @@ namespace App\Lines;
 use App\Carriers\Functions;
 use App\Inventory\SimInventory;
 use App\Models\Carrier;
+use App\Models\CarrierBillingCode;
 use App\Models\CarrierFunction;
 use App\Models\CarrierPlan;
 use App\Models\Customer;
@@ -909,6 +910,80 @@ class LineService
             ['sent' => $sent, 'carrier_valid_to' => $validTo], $by);
         throw new LineProblem($line->carrier->name.' accepted '.$sent.' but now shows the plan ending '.($validTo ?? 'with no date')
             .', not '.$date->format('M j, Y').'. The BSS was not changed: check the line at the carrier.');
+    }
+
+    /**
+     * Take over from the carrier (owner, Dec 14 2026): for a line just moved from Telgoo5 to the BSS, read what the
+     * carrier holds (GetServiceInfo) and set the line's carrier plan, billing code, paid-through date, hotline and
+     * status from it, and the BSS plan when exactly one is linked to that carrier plan. What cannot be matched is
+     * listed, not guessed. Nothing is sent to change the line at the carrier.
+     */
+    public function takeOverFromCarrier(Line $line, string $by): string
+    {
+        self::notTelgoo5($line);
+        if (! $line->msisdn) {
+            throw new LineProblem('The line has no number: enter it first.');
+        }
+        $r = $this->step($line, 'line_details', 'Line details (take over)', $by, fn (Supplier $s) => $s->lineInquiry((string) $line->msisdn));
+        $d = $r->data;
+        $carrier = $line->carrier;
+        $set = [];
+        $open = [];
+
+        $cp = ! empty($d['plan_code']) ? CarrierPlan::where('carrier_id', $carrier->id)->where('code', $d['plan_code'])->first() : null;
+        if ($cp) {
+            $set['carrier_plan_id'] = $cp->id;
+            $plans = Plan::where('kind', 'plan')->get()->filter(fn (Plan $p) => $p->activeMappings()->contains(fn ($m) => $m->carrier_plan_id === $cp->id));
+            if (! $line->plan || ! $line->plan->activeMappings()->contains(fn ($m) => $m->carrier_plan_id === $cp->id)) {
+                $plans->count() === 1 ? $set['plan_id'] = $plans->first()->id
+                    : $open[] = ($plans->isEmpty() ? 'no BSS plan is linked to '.$carrier->name.' plan '.$cp->code : $plans->count().' BSS plans are linked to '.$cp->code.': choose one (Top up)');
+            }
+        } else {
+            $open[] = empty($d['plan_code']) ? $carrier->name.' shows no running plan' : $carrier->name.' plan '.$d['plan_code'].' is not in its carrier plans (Carriers → '.$carrier->name.' → Plans)';
+        }
+
+        $bc = ! empty($d['billing_code']) ? CarrierBillingCode::where('carrier_id', $carrier->id)->where('code', $d['billing_code'])->first() : null;
+        if ($bc) {
+            $set['billing_code_id'] = $bc->id;
+            $set['home_billing_code_id'] = $line->home_billing_code_id ?? $bc->id;
+        } else {
+            $open[] = empty($d['billing_code']) ? 'no billing code in '.$carrier->name.'\'s answer' : 'billing code '.$d['billing_code'].' is not in '.$carrier->name.'\'s codes';
+        }
+
+        $validTo = (string) ($d['plan_valid_to'] ?? '');
+        if ($validTo !== '' && ! str_starts_with($validTo, '0000')) {
+            $set['paid_through'] = \Illuminate\Support\Carbon::parse($validTo);
+        } else {
+            $open[] = 'no plan end date at '.$carrier->name;
+        }
+
+        $hotline = ! empty($d['hotline_number']);
+        $ocs = strtoupper((string) ($d['ocs_status'] ?? ''));
+        $set['hotlined'] = $hotline;
+        if ($ocs === 'ACTIVE' && ! $hotline && isset($set['paid_through']) && $set['paid_through']->isFuture()) {
+            $set['status'] = 'active';
+            $set['suspended_at'] = null;
+        } elseif ($ocs !== '' && $ocs !== 'ACTIVE') {
+            $open[] = $carrier->name.'\'s billing status is '.ucfirst(strtolower($ocs)).': check the line before taking a payment';
+        }
+        if (! empty($d['iccid']) && $d['iccid'] !== $line->iccid) {
+            $open[] = 'the SIM at '.$carrier->name.' is '.$d['iccid'].', not '.$line->iccid.' (Edit line details)';
+        }
+
+        $before = array_intersect_key($line->only(array_keys($set)), $set);
+        $line->update($set);
+        $line->refresh();
+        $missing = RunBy::missing($line);
+        $line->update(['attention' => $open || $missing ? mb_substr('Taken over from '.$carrier->name.'; still to check: '.implode('; ', array_filter(array_merge($open, [$missing]))).'.', 0, 255) : null]);
+        $this->event($line, 'taken_over', 'Taken over from '.$carrier->name.': '.($cp ? 'plan '.$cp->code : 'no plan').($bc ? ', code '.$bc->code : '')
+            .(isset($set['paid_through']) ? ', paid through '.$set['paid_through']->format('M j, Y') : ''),
+            ['before' => array_map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d H:i') : $v, $before), 'open' => $open ?: null], $by);
+
+        $done = array_filter([$cp ? 'plan '.$cp->code : null, $bc ? 'billing code '.$bc->code : null,
+            isset($set['plan_id']) ? 'BSS plan '.$line->plan->name : null, isset($set['paid_through']) ? 'paid through '.$line->paid_through->format('M j, Y') : null,
+            isset($set['status']) ? 'status active' : null]);
+
+        return 'Taken over from '.$carrier->name.': '.($done ? implode(', ', $done) : 'nothing could be set').'.'.($open ? ' Still to check: '.implode('; ', $open).'.' : '');
     }
 
     /** Network reset: the carrier forgets where the phone is registered; the customer restarts the phone. */

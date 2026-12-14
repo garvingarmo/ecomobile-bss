@@ -57,6 +57,10 @@
 
             <div class="ln-actions">
                 <form method="post" action="{{ route('staff.profile.live', [$c, $l]) }}">@csrf<button class="btn" type="submit">Live status</button></form>
+                @if (! $t5Line && auth()->user()->hasRole('csr_manager') && ($l->t5_enrollment_id || \App\Lines\RunBy::missing($l)))
+                    <form method="post" action="{{ route('staff.lines.take-over', $l) }}" data-confirm="Set this line's plan, billing code and dates from what {{ $l->carrier->name }} holds now?" data-busy="Reading {{ $l->carrier->name }}…">@csrf
+                        <button class="btn ghost" type="submit">Take over from {{ $l->carrier->name }}</button></form>
+                @endif
                 @if ($t5Line && $l->msisdn)<a class="btn ghost" href="{{ route('staff.telgoo5.lookup', ['q' => $l->msisdn]) }}">Telgoo5 fields</a>@endif
                 @if ($esim)
                     <form method="post" action="{{ route('staff.lines.esim', $l) }}" target="_blank">@csrf

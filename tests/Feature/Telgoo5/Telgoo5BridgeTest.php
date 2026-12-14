@@ -829,4 +829,51 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->post(route('staff.profile.line', [$c, $line]), ['run_by' => 'bss'])->assertSessionHas('ok', fn ($m) => str_contains($m, 'straight to PWG'));
         $this->assertSame(['bss', 'bss'], [$line->fresh()->managed_by, $c->fresh()->managed_by]);
     }
+
+    public function test_take_over_from_pwg_sets_plan_code_and_dates_from_what_pwg_holds(): void
+    {
+        $line = $this->bssLine(['paid_through' => now()->subDays(3)]);
+        $line->update(['plan_id' => Plan::where('code', 'ECO-1GB')->value('id')]);
+        $c = $line->customer;
+        $pwg = Carrier::where('code', 'pwg')->sole();
+        \App\Models\CarrierFunction::where('carrier_id', $pwg->id)->where('function', 'line_details')->update(['enabled' => true]);
+        $validTo = now()->addDays(20)->format('Y-m-d').' 02:52:14';
+        $fake = new class('pwg', $validTo) extends \App\Suppliers\Fake\FakeSupplier
+        {
+            public function __construct(string $c, private string $to)
+            {
+                parent::__construct($c);
+            }
+
+            public function lineInquiry(string $msisdn): \App\Suppliers\SupplierResult
+            {
+                return new \App\Suppliers\SupplierResult(\App\Suppliers\Outcome::Success, 'tx', ['msisdn' => $msisdn, 'iccid' => '8901260000000001001', 'plan_code' => '511',
+                    'plan_valid_to' => $this->to, 'billing_code' => 'G01POOL500', 'ocs_status' => 'ACTIVE', 'carrier_status' => 'Active', 'hotline_number' => null]);
+            }
+        };
+        $this->app->instance(\App\Suppliers\Suppliers::class, new class($fake) extends \App\Suppliers\Suppliers
+        {
+            public function __construct(private readonly \App\Suppliers\Supplier $f) {}
+
+            public function get(string $code): \App\Suppliers\Supplier
+            {
+                return $this->f;
+            }
+        });
+        $this->staff('admin');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->post(route('staff.profile.line', [$c, $line]), ['run_by' => 'bss']);
+        $this->get(route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $line->id]))->assertSee('Take over from PWG');
+
+        $this->post(route('staff.lines.take-over', $line))->assertSessionHas('ok', fn ($m) => str_contains($m, 'plan 511, billing code G01POOL500, paid through'));
+        $line->refresh();
+        $this->assertSame(['511', 'G01POOL500', 'ECO-1GB', 'active', false, null], [$line->carrierPlan->code, $line->billingCode->code, $line->plan->code, $line->status, $line->hotlined, $line->attention]);
+        $this->assertSame($validTo, $line->paid_through->format('Y-m-d H:i:s'));
+        $this->assertSame(1, $line->events()->where('event', 'taken_over')->count());
+        $this->assertSame(0, \App\Models\SupplierCall::where('state_changing', true)->count());   // nothing changed at the carrier
+
+        // Still with Telgoo5: refused.
+        $line->update(['managed_by' => 'telgoo5']);
+        $this->post(route('staff.lines.take-over', $line))->assertSessionHasErrors('line');
+    }
 }

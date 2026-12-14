@@ -132,6 +132,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/lines/{line}/top-up', [LineController::class, 'topUp'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.top-up');
         Route::post('/lines/{line}/suspend', [LineController::class, 'suspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.suspend');
         Route::post('/lines/{line}/wifi-calling', [LineController::class, 'wifiCalling'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.wifi-calling');
+        Route::post('/lines/{line}/take-over', [LineController::class, 'takeOver'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.take-over');
         Route::post('/lines/{line}/change', [\App\Http\Controllers\Staff\LineChangeController::class, 'change'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.change');
         Route::post('/lines/{line}/unsuspend', [LineController::class, 'unsuspend'])->whereNumber('line')->middleware('throttle:20,1')->name('staff.lines.unsuspend');
     });
