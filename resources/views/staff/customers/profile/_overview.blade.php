@@ -11,17 +11,73 @@
     </div>
 @endif
 <div class="pf-grid">
-    <x-section title="Customer information">
+    {{-- the customer and every address together, at the top (owner, Dec 14 2026) --}}
+    <x-section title="Customer information" class="full">
         <x-slot:actions>@if ($admin)<a class="btn ghost sm" href="{{ route('staff.customers.edit', $c) }}">Edit</a>@endif</x-slot:actions>
-        <x-facts :items="[
+        <x-facts :cols="2" :items="[
             'Name' => $c->name(),
             'Date of birth' => $c->dob ? Fmt::date($c->dob) : null,
             'Email' => $c->email,
             'Phone number' => $c->phoneDisplay(),
-            'Physical address (911)' => $c->address(),
-            'Mailing address' => $mailing?->text() ?? 'Same as physical',
             'Language' => ($c->language ?? 'en') === 'es' ? 'Spanish' : 'English',
         ]" />
+        <div class="block-label" style="margin:18px 0 4px">Addresses</div>
+        <p class="hint" style="margin:0 0 10px">The physical address is also the 911 address: lines without their own E911 address use it for Wi-Fi Calling.</p>
+        <div class="pf-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr))">
+            <div>
+                <div class="block-label">Physical address (911)</div>
+                <p style="margin:0 0 6px">{{ $c->address() ?? 'Not set.' }}</p>
+                @if ($admin)
+                    <details class="edit-block" @if ($errors->hasAny(['address1', 'city', 'state', 'zip']) && old('_physical')) open @endif><summary class="edit-summary">Change</summary>
+                        <form method="post" action="{{ route('staff.accounts.physical', $c) }}" data-confirm="Change the physical (911) address?">@csrf
+                            <input type="hidden" name="_physical" value="1">
+                            <div class="form-grid">
+                                <div class="field span2"><label>Street</label><input type="text" name="address1" value="{{ old('_physical') ? old('address1') : $c->address1 }}" maxlength="100" required placeholder="Start typing the address"></div>
+                                <div class="field"><label>Apt, suite</label><input type="text" name="address2" value="{{ old('_physical') ? old('address2') : $c->address2 }}" maxlength="100"></div>
+                                <div class="field"><label>City</label><input type="text" name="city" value="{{ old('_physical') ? old('city') : $c->city }}" maxlength="60" required></div>
+                                <div class="field"><label>State</label><select name="state" required><option value=""></option>@foreach (\App\Customers\CustomerForm::STATES as $st)<option value="{{ $st }}" @selected((old('_physical') ? old('state') : $c->state) === $st)>{{ $st }}</option>@endforeach</select></div>
+                                <div class="field"><label>ZIP</label><input type="text" name="zip" value="{{ old('_physical') ? old('zip') : $c->zip }}" maxlength="5" inputmode="numeric" required></div>
+                                <div class="field wide checks"><label><input type="checkbox" name="address_as_entered" value="1"> Use the address as entered (USPS does not know it)</label></div>
+                            </div>
+                            <div class="form-foot"><button class="btn" type="submit">Save</button></div>
+                        </form>
+                    </details>
+                @endif
+            </div>
+            @foreach (\App\Models\AccountAddress::KINDS as $kind => $label)
+                @php
+                    $a = $c->addresses->firstWhere('kind', $kind);
+                @endphp
+                <div>
+                    <div class="block-label">{{ $label }}</div>
+                    <p style="margin:0 0 6px">{{ $a?->text() ?? 'Not set (the physical address is used).' }}</p>
+                    @if ($admin)
+                        <details class="edit-block"><summary class="edit-summary">{{ $a ? 'Change' : 'Add' }}</summary>
+                            <form method="post" action="{{ route('staff.accounts.addresses.save', [$c, $kind]) }}">@csrf
+                                <div class="form-grid">
+                                    <div class="field span2"><label>Street</label><input type="text" name="address1" value="{{ $a?->address1 }}" maxlength="100" required></div>
+                                    <div class="field"><label>Apt, suite</label><input type="text" name="address2" value="{{ $a?->address2 }}" maxlength="100"></div>
+                                    <div class="field"><label>City</label><input type="text" name="city" value="{{ $a?->city }}" maxlength="60" required></div>
+                                    <div class="field"><label>State</label><select name="state" required><option value=""></option>@foreach (\App\Customers\CustomerForm::STATES as $st)<option value="{{ $st }}" @selected($a?->state === $st)>{{ $st }}</option>@endforeach</select></div>
+                                    <div class="field"><label>ZIP</label><input type="text" name="zip" value="{{ $a?->zip }}" maxlength="5" inputmode="numeric" required></div>
+                                    <div class="field wide checks"><label><input type="checkbox" name="address_as_entered" value="1"> Use the address as entered (USPS does not know it)</label></div>
+                                </div>
+                                <div class="form-foot"><button class="btn" type="submit">Save</button></div>
+                            </form>
+                            @if ($a)<form method="post" action="{{ route('staff.accounts.addresses.remove', [$c, $kind]) }}" style="margin-top:6px">@csrf<button class="btn ghost sm" type="submit">Remove</button></form>@endif
+                        </details>
+                        @if ($a && $a->text() !== $c->address())
+                            <form method="post" action="{{ route('staff.accounts.physical', $c) }}" data-confirm="Make {{ $a->text() }} the physical (911) address too?" style="margin-top:6px">@csrf
+                                @foreach (['address1', 'address2', 'city', 'state', 'zip'] as $f)<input type="hidden" name="{{ $f }}" value="{{ $a->$f }}">@endforeach
+                                <input type="hidden" name="address_as_entered" value="1">
+                                <button class="btn ghost sm" type="submit">Use as the physical address</button>
+                            </form>
+                        @endif
+                    @endif
+                </div>
+            @endforeach
+        </div>
+        @if ($errors->hasAny(['address1', 'city', 'state', 'zip']))<div class="err">{{ $errors->first() }}</div>@endif
     </x-section>
 
     <x-section title="Account and IDs">
@@ -124,34 +180,4 @@
         @endif
     </x-section>
 
-    <x-section title="Addresses" :lead="'Physical address (also the 911 address): '.($c->address() ?? 'not set').'.'" class="full">
-        <div class="pf-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr))">
-            @foreach (\App\Models\AccountAddress::KINDS as $kind => $label)
-                @php
-                    $a = $c->addresses->firstWhere('kind', $kind);
-                @endphp
-                <div>
-                    <div class="block-label">{{ $label }}</div>
-                    <p style="margin:0 0 6px">{{ $a?->text() ?? 'Not set (the physical address is used).' }}</p>
-                    @if ($admin)
-                        <details class="edit-block"><summary class="edit-summary">{{ $a ? 'Change' : 'Add' }}</summary>
-                            <form method="post" action="{{ route('staff.accounts.addresses.save', [$c, $kind]) }}">@csrf
-                                <div class="form-grid">
-                                    <div class="field span2"><label>Street</label><input type="text" name="address1" value="{{ $a?->address1 }}" maxlength="100" required></div>
-                                    <div class="field"><label>Apt, suite</label><input type="text" name="address2" value="{{ $a?->address2 }}" maxlength="100"></div>
-                                    <div class="field"><label>City</label><input type="text" name="city" value="{{ $a?->city }}" maxlength="60" required></div>
-                                    <div class="field"><label>State</label><select name="state" required><option value=""></option>@foreach (\App\Customers\CustomerForm::STATES as $st)<option value="{{ $st }}" @selected($a?->state === $st)>{{ $st }}</option>@endforeach</select></div>
-                                    <div class="field"><label>ZIP</label><input type="text" name="zip" value="{{ $a?->zip }}" maxlength="5" inputmode="numeric" required></div>
-                                    <div class="field wide checks"><label><input type="checkbox" name="address_as_entered" value="1"> Use the address as entered (USPS does not know it)</label></div>
-                                </div>
-                                <div class="form-foot"><button class="btn" type="submit">Save</button></div>
-                            </form>
-                            @if ($a)<form method="post" action="{{ route('staff.accounts.addresses.remove', [$c, $kind]) }}" style="margin-top:6px">@csrf<button class="btn ghost sm" type="submit">Remove</button></form>@endif
-                        </details>
-                    @endif
-                </div>
-            @endforeach
-        </div>
-        @if ($errors->hasAny(['address1', 'city', 'state', 'zip']))<div class="err">{{ $errors->first() }}</div>@endif
-    </x-section>
 </div>

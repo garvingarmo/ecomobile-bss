@@ -161,6 +161,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/details', [\App\Http\Controllers\Staff\AccountController::class, 'details'])->whereNumber('customer')->name('staff.accounts.details');
         Route::post('/customers/{customer}/contacts', [\App\Http\Controllers\Staff\AccountController::class, 'addContact'])->whereNumber('customer')->name('staff.accounts.contacts.add');
         Route::post('/customers/{customer}/contacts/{contact}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeContact'])->whereNumber(['customer', 'contact'])->name('staff.accounts.contacts.remove');
+        Route::post('/customers/{customer}/physical-address', [\App\Http\Controllers\Staff\AccountController::class, 'savePhysical'])->whereNumber('customer')->name('staff.accounts.physical');
         Route::post('/customers/{customer}/addresses/{kind}', [\App\Http\Controllers\Staff\AccountController::class, 'saveAddress'])->whereNumber('customer')->whereIn('kind', ['mailing', 'billing', 'shipping'])->name('staff.accounts.addresses.save');
         Route::post('/customers/{customer}/addresses/{kind}/remove', [\App\Http\Controllers\Staff\AccountController::class, 'removeAddress'])->whereNumber('customer')->whereIn('kind', ['mailing', 'billing', 'shipping'])->name('staff.accounts.addresses.remove');
         Route::post('/customers/{customer}/lines', [CustomerController::class, 'activate'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.customers.lines.store');

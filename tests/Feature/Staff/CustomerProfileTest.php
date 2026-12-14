@@ -170,4 +170,27 @@ class CustomerProfileTest extends StaffTestCase
         $this->assertStringContainsString('K2-ABCD-1234', $html);
         $this->assertStringNotContainsStringIgnoringCase('telgoo', $html);
     }
+
+    /** Owner, Dec 14 2026: the physical (911) address is changed in the Addresses box, or taken from the mailing address. */
+    public function test_the_physical_address_is_changed_from_the_addresses_box(): void
+    {
+        $c = \App\Models\Customer::create(['first_name' => 'Test', 'last_name' => 'Holder', 'address1' => 'Migration Eco', 'city' => 'La Mesa', 'state' => 'CA', 'zip' => '91941',
+            'pin' => '4821', 'created_by' => 'test', 'managed_by' => 'bss']);
+        $this->staff('admin');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', $c))->assertSee('Physical address (911)')->assertSee('Migration Eco, La Mesa, CA 91941');
+
+        $this->post(route('staff.accounts.addresses.save', [$c, 'mailing']), ['address1' => '10372 Moorpark Street', 'city' => 'Spring Valley', 'state' => 'CA', 'zip' => '91978', 'address_as_entered' => '1']);
+        $this->get(route('staff.customers.show', $c))->assertSee('Use as the physical address');
+        $a = $c->addresses()->sole();
+        $this->post(route('staff.accounts.physical', $c), ['address1' => $a->address1, 'city' => $a->city, 'state' => $a->state, 'zip' => $a->zip, 'address_as_entered' => '1'])
+            ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Physical (911) address saved: 10372 Moorpark Street, Spring Valley, CA 91978.'));
+        $this->assertSame('10372 Moorpark Street, Spring Valley, CA 91978', $c->fresh()->address());
+        $this->assertStringContainsString('from "Migration Eco, La Mesa, CA 91941"', \App\Models\CustomerNote::where('customer_id', $c->id)->latest('id')->value('body'));
+        $this->get(route('staff.customers.show', $c))->assertDontSee('Use as the physical address');   // the same now
+
+        $this->post(route('staff.accounts.physical', $c), ['address1' => '', 'city' => 'X'])->assertSessionHasErrors(['address1', 'state', 'zip']);
+        $this->staff('csr');
+        $this->post(route('staff.accounts.physical', $c), ['address1' => '1 A St', 'city' => 'X', 'state' => 'CA', 'zip' => '91978'])->assertForbidden();
+    }
 }
