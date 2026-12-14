@@ -87,6 +87,12 @@ interface Supplier
 
     public function resetVoicemail(string $msisdn, string $iccid): SupplierResult;
 
+    /**
+     * A new expiry date for the running plan ($format: how the carrier wants the date, e.g. Y-m-d or m-d-Y). The answer
+     * is read back: data valid_to (the carrier's date after the change, when known).
+     */
+    public function adjustExpiry(string $msisdn, \DateTimeInterface $date, string $format = 'Y-m-d'): SupplierResult;
+
     /** The data allowance at the network (read-only). data: account_status, soc, type, limit, used, usage_status. */
     public function queryUsage(string $msisdn): SupplierResult;
 

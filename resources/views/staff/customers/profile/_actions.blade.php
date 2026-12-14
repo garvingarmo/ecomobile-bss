@@ -107,7 +107,7 @@
             @endif
 
             @if ($bssReady)
-                <x-section id="lc-balance" title="Adjust balance" lead="Adds or removes talk minutes, texts or data on the plan running at the carrier. The BSS's plan and expiry do not change. Authenticator code needed.">
+                <x-section id="lc-balance" title="Adjust balance" lead="Adds or removes talk minutes, texts or data on the plan running at the carrier, or changes the plan's expiry. Authenticator code needed (unless switched off in Settings → Security).">
                     <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Change the balance of {{ $l->number() }} at {{ $l->carrier->name }}?" data-busy="Sending…" class="pf-form">@csrf
                         <input type="hidden" name="change" value="adjust">
                         <select name="direction" aria-label="Add or remove"><option value="add" @selected(old('direction') !== 'remove')>Add</option><option value="remove" @selected(old('direction') === 'remove')>Remove</option></select>
@@ -117,6 +117,16 @@
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Send</button>
                     </form>
+                    <div class="block-label" style="margin:16px 0 8px">Change the plan's expiry at {{ $l->carrier->name }}</div>
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Change the plan expiry of {{ $l->number() }} at {{ $l->carrier->name }}?" data-busy="Sending…" class="pf-form">@csrf
+                        <input type="hidden" name="change" value="expiry">
+                        <input type="date" name="expiry_date" required min="{{ now()->format('Y-m-d') }}" value="{{ old('change') === 'expiry' ? old('expiry_date') : '' }}" aria-label="New expiry date">
+                        <select name="date_format" aria-label="Date format sent">@foreach (\App\Lines\LineService::EXPIRY_FORMATS as $k => $label)<option value="{{ $k }}" @selected(old('date_format') === $k)>Send as {{ $label }}</option>@endforeach</select>
+                        @if ($askCode)<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">@endif
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Change expiry</button>
+                    </form>
+                    <p class="hint" style="margin:6px 0 0">The carrier's date is read back after the change: the BSS's paid-through date follows only when it is the date asked for. Testing the format: pick a day after the 12th (e.g. the 20th), so a swapped month and day cannot look right.</p>
                     @include('staff.lines._result', ['box' => 'balance'])
                 </x-section>
             @endif

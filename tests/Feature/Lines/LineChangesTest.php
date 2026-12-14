@@ -238,4 +238,42 @@ class LineChangesTest extends StaffTestCase
         $mgr = $this->staff('csr_manager');
         $this->assertTrue(app(TwoFactor::class)->actionCodeNeeded($mgr));
     }
+
+    public function test_staff_change_the_expiry_and_the_bss_follows_only_the_carriers_date(): void
+    {
+        CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'adjust_balance'], ['changes' => true])->update(['enabled' => true]);
+        $line = $this->line();
+        $user = $this->staff('csr_manager');
+        $this->linePage($line)->assertSee('Change the plan')->assertSee('Send as MM-DD-YYYY');
+        $date = now()->addDays(40)->format('Y-m-d');
+        $form = ['change' => 'expiry', 'expiry_date' => $date, 'date_format' => 'Y-m-d', 'reason' => 'format test'];
+        $this->post(route('staff.lines.change', $line), $form + ['code' => app(TwoFactor::class)->currentCode($user->two_factor_secret)])
+            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], 'took the date as '.$date));
+        $this->assertSame($date, $line->fresh()->paid_through->format('Y-m-d'));
+
+        // The carrier answers with another date: the BSS keeps its own and says so.
+        $fake = new class('pwg') extends \App\Suppliers\Fake\FakeSupplier
+        {
+            public function adjustExpiry(string $msisdn, \DateTimeInterface $date, string $format = 'Y-m-d'): \App\Suppliers\SupplierResult
+            {
+                return new \App\Suppliers\SupplierResult(\App\Suppliers\Outcome::Success, 'tx', ['valid_to' => '2027-05-01 02:52:14']);
+            }
+        };
+        $this->app->instance(\App\Suppliers\Suppliers::class, new class($fake) extends \App\Suppliers\Suppliers
+        {
+            public function __construct(private readonly \App\Suppliers\Supplier $f) {}
+
+            public function get(string $code): \App\Suppliers\Supplier
+            {
+                return $this->f;
+            }
+        });
+        try {
+            app(LineService::class)->adjustExpiry($line->fresh(), \Illuminate\Support\Carbon::parse('2027-01-05'), 'm-d-Y', 'test', 'format test');
+            $this->fail('A different date at the carrier is not taken.');
+        } catch (\App\Lines\LineProblem $e) {
+            $this->assertStringContainsString('try the other date format', $e->getMessage());
+        }
+        $this->assertSame($date, $line->fresh()->paid_through->format('Y-m-d'));
+    }
 }

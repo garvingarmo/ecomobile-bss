@@ -18,11 +18,11 @@ use Illuminate\Validation\Rule;
  */
 class LineChangeController
 {
-    public const CHANGES = ['vm_reset', 'vm_language', 'network_reset', 'hlr', 'device', 'number', 'cancel', 'reconnect', 'adjust'];
+    public const CHANGES = ['vm_reset', 'vm_language', 'network_reset', 'hlr', 'device', 'number', 'cancel', 'reconnect', 'adjust', 'expiry'];
 
     /** The box on the page each change belongs to (its answer is shown there). */
     private const BOX = ['vm_reset' => 'voicemail', 'vm_language' => 'voicemail', 'network_reset' => 'network', 'hlr' => 'network',
-        'device' => 'device', 'number' => 'number', 'cancel' => 'cancel', 'reconnect' => 'cancel', 'adjust' => 'balance'];
+        'device' => 'device', 'number' => 'number', 'cancel' => 'cancel', 'reconnect' => 'cancel', 'adjust' => 'balance', 'expiry' => 'balance'];
 
     public function change(Request $request, Line $line, LineService $lines, TwoFactor $twoFactor): RedirectResponse
     {
@@ -35,14 +35,16 @@ class LineChangeController
                 'imei' => ['nullable', 'required_if:change,device', 'regex:/^\d{14,16}$/'],
                 'zip' => ['nullable', 'required_if:change,number', 'regex:/^\d{5}$/'],
                 'plan' => ['nullable', 'required_if:change,reconnect', 'integer'],
-                'code' => $twoFactor->actionCodeNeeded($request->user()) ? ['nullable', 'required_if:change,cancel,adjust', 'string'] : ['nullable', 'string'],
+                'code' => $twoFactor->actionCodeNeeded($request->user()) ? ['nullable', 'required_if:change,cancel,adjust,expiry', 'string'] : ['nullable', 'string'],
+                'expiry_date' => ['nullable', 'required_if:change,expiry', 'date_format:Y-m-d'],
+                'date_format' => ['nullable', 'required_if:change,expiry', Rule::in(array_keys(LineService::EXPIRY_FORMATS))],
                 'unit' => ['nullable', 'required_if:change,adjust', Rule::in(array_keys(LineService::ADJUST_UNITS))],
                 'direction' => ['nullable', 'required_if:change,adjust', Rule::in(['add', 'remove'])],
                 'amount' => ['nullable', 'required_if:change,adjust', 'integer', 'min:1', 'max:100000'],
-                'reason' => ['nullable', 'required_if:change,number,cancel,device,reconnect,adjust', 'string', 'min:3', 'max:200'],
+                'reason' => ['nullable', 'required_if:change,number,cancel,device,reconnect,adjust,expiry', 'string', 'min:3', 'max:200'],
             ], ['imei.required_if' => 'Enter the new phone\'s IMEI.', 'imei.regex' => 'The IMEI is 15 digits (dial *#06#).',
                 'zip.required_if' => 'Enter the ZIP for the new number.', 'zip.regex' => 'Enter a 5-digit ZIP.',
-                'code.required_if' => 'Enter your authenticator code.', 'amount.required_if' => 'Enter how much.', 'amount.integer' => 'Enter a whole number.', 'reason.required_if' => 'Say why.']);
+                'code.required_if' => 'Enter your authenticator code.', 'amount.required_if' => 'Enter how much.', 'amount.integer' => 'Enter a whole number.', 'expiry_date.required_if' => 'Choose the new expiry date.', 'reason.required_if' => 'Say why.']);
         } catch (\Illuminate\Validation\ValidationException $e) {
             if ($change === null) {
                 throw $e;
@@ -57,7 +59,7 @@ class LineChangeController
         if ($line->byTelgoo5()) {
             return $refuse('This line is run by Telgoo5: use the Telgoo5 line actions.');
         }
-        if (in_array($d['change'], ['cancel', 'adjust'], true) && ! $twoFactor->confirmAction($request->user(), $d['code'] ?? null)) {
+        if (in_array($d['change'], ['cancel', 'adjust', 'expiry'], true) && ! $twoFactor->confirmAction($request->user(), $d['code'] ?? null)) {
             return $refuse($twoFactor->whyRefused($request->user(), (string) $d['code']));
         }
         $by = $request->user()->name.' <'.$request->user()->email.'>';
@@ -75,6 +77,7 @@ class LineChangeController
                 'number' => $lines->changeNumber($line, $d['zip'], $by, $why),
                 'cancel' => $lines->cancel($line, $by, $why),
                 'adjust' => $lines->adjustBalance($line, $d['unit'], ($d['direction'] === 'remove' ? -1 : 1) * (int) $d['amount'], $by, $why),
+                'expiry' => $lines->adjustExpiry($line, \Illuminate\Support\Carbon::parse($d['expiry_date'].' '.now()->format('H:i:s')), $d['date_format'], $by, $why),
                 'reconnect' => $lines->reconnect($line, $this->plan($line, (int) $d['plan']), $by.' ('.$why.')'),
             };
             $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'at' => now()->toIso8601String()];

@@ -372,6 +372,31 @@ XML;
         $this->assertSame(['NO-ACTIVE-PLAN', $before], [$none->errorCode, SupplierCall::where('operation', 'AdjustBalance')->count()]);
     }
 
+    public function test_adjust_expiry_sends_the_date_in_the_chosen_format_and_reads_it_back(): void
+    {
+        $to = now()->addDays(20)->format('Y-m-d H:i:s');
+        $info = fn ($validTo) => '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetServiceInfoResponse"><mdn>6192480559</mdn><BALANCEDETAIL>'
+            .'<PURCHASE><BALANCES><UOM>BYTE</UOM><BALANCE>1</BALANCE><VALIDTO>'.$validTo.'</VALIDTO><VALIDFROM>2026-12-14 02:52:14</VALIDFROM><SUBSCRIPTIONID>2251799891962177</SUBSCRIPTIONID></BALANCES>'
+            .'<BALANCES><UOM>SECOND</UOM><BALANCE>1</BALANCE><VALIDTO>'.$validTo.'</VALIDTO><VALIDFROM>2026-12-14 02:52:14</VALIDFROM><SUBSCRIPTIONID>2251799891962177</SUBSCRIPTIONID></BALANCES>'
+            .'<PLANCODE>511</PLANCODE><PURCHASEID>2251799891962177</PURCHASEID><TARIFFNAME>1GB</TARIFFNAME></PURCHASE></BALANCEDETAIL></response></wholeSaleApi>';
+        $ok = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="WirelessAdjustBalanceResponse"><MDN>6192480559</MDN></response></wholeSaleApi>';
+        $changed = false;
+        Http::fake(function (Request $r) use (&$changed, $info, $ok, $to) {
+            if (str_contains($r->body(), 'AdjustBalance')) {
+                $changed = true;
+
+                return Http::response($ok);
+            }
+
+            return Http::response($info($changed ? '2027-01-20 02:52:14' : $to));
+        });
+
+        $r = $this->supplier()->adjustExpiry('6192480559', \Illuminate\Support\Carbon::parse('2027-01-20'), 'm-d-Y');
+        $this->assertSame(['2027-01-20 02:52:14', 1], [$r->get('valid_to'), $r->get('subscriptions')]);   // one subscription, sent once
+        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<request type="AdjustBalance"><mdn>6192480559</mdn><subscriptionId>2251799891962177</subscriptionId><expiryDate>01-20-2027</expiryDate></request>'));
+        $this->assertSame(1, SupplierCall::where('operation', 'AdjustBalance')->count());
+    }
+
     public function test_query_usage_reads_the_data_allowance(): void
     {
         Http::fake([self::URL => Http::response('<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetQueryUsageResponse">'

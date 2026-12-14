@@ -116,6 +116,11 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'QueryNetwork');
     }
 
+    public function adjustExpiry(string $msisdn, \DateTimeInterface $date, string $format = 'Y-m-d'): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'expiry date change');
+    }
+
     public function queryUsage(string $msisdn): SupplierResult
     {
         throw NotConfirmedYet::for('321', 'usage');

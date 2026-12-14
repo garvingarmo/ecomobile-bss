@@ -436,6 +436,43 @@ class PwgSupplier implements Supplier
         return $this->neutral($raw, fn () => ['remaining' => (int) floor(max(0, $sub['balance'] + $amount * $per) / $per), 'adjustment' => $amount]);
     }
 
+    /**
+     * AdjustBalance with expiryDate only, on each subscription of the running plan (PWG's document gives the date as
+     * YYYY-MM-DD in its table and MM-DD-YYYY in its note: $format picks, owner testing Dec 14 2026). The line is read
+     * again after, so the answer says which date PWG now holds. data: valid_to.
+     */
+    public function adjustExpiry(string $msisdn, \DateTimeInterface $date, string $format = 'Y-m-d'): SupplierResult
+    {
+        $info = $this->lineInquiry($msisdn);
+        if (! $info->ok()) {
+            return $info;
+        }
+        $now = (string) now()->format('Y-m-d H:i:s');
+        $subs = [];
+        foreach ((array) $info->get('purchases') as $p) {
+            foreach ((array) ($p['balances'] ?? []) as $b) {
+                if (! str_starts_with((string) $b['to'], '0000') && (string) $b['to'] > $now) {
+                    $subs[self::subscriptionOf($p, $b)] = true;
+                }
+            }
+        }
+        $subs = array_filter(array_keys($subs), fn ($id) => $id !== '');
+        if ($subs === []) {
+            return new SupplierResult(Outcome::Failed, $info->transactionId, errorCode: 'NO-ACTIVE-PLAN',
+                errorMessage: 'No running plan at the carrier to change (an expiry can only be changed on a running plan)');
+        }
+        $raw = null;
+        foreach ($subs as $id) {
+            $raw = $this->client->change('AdjustBalance', ['mdn' => $msisdn, 'subscriptionId' => $id, 'expiryDate' => $date->format($format)]);
+            if ($raw->outcome !== Outcome::Success && $raw->outcome !== Outcome::Warning) {
+                return $raw;
+            }
+        }
+        $after = $this->lineInquiry($msisdn);
+
+        return $this->neutral($raw, fn () => ['valid_to' => $after->ok() ? $after->get('plan_valid_to') : null, 'subscriptions' => count($subs)]);
+    }
+
     private static function subscriptionOf(array $purchase, array $balance): string
     {
         return (string) ($balance['subscription'] ?? $purchase['id'] ?? '');

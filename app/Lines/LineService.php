@@ -871,6 +871,45 @@ class LineService
         return $what.' done'.($left !== null ? ': about '.number_format((int) $left).' '.self::ADJUST_UNITS[$unit].' left.' : '.');
     }
 
+    /** How the carrier may want an expiry date (PWG's document shows both; owner testing, Dec 14 2026). */
+    public const EXPIRY_FORMATS = ['Y-m-d' => 'YYYY-MM-DD', 'm-d-Y' => 'MM-DD-YYYY'];
+
+    /**
+     * A new expiry date for the plan running at the carrier. The carrier's date is read back: when it is the date asked
+     * for, the BSS's paid-through date follows it; otherwise nothing changes in the BSS and the answer says what the
+     * carrier now holds (a wrong date format shows here).
+     */
+    public function adjustExpiry(Line $line, \Illuminate\Support\Carbon $date, string $format, string $by, string $why): string
+    {
+        self::notTelgoo5($line);
+        if (! in_array($line->status, ['active', 'hotlined'], true) || ! $line->msisdn) {
+            throw new LineProblem('The expiry can only be changed on a line in service (its plan running).');
+        }
+        if (! isset(self::EXPIRY_FORMATS[$format])) {
+            throw new LineProblem('Choose the date format.');
+        }
+        if ($date->isPast() && ! $date->isToday()) {
+            throw new LineProblem('Choose today or a later date.');
+        }
+        $sent = $date->format($format);
+        $r = $this->step($line, 'adjust_balance', 'Expiry to '.$date->format('M j, Y').' (sent as '.$sent.')', $by,
+            fn (Supplier $s) => $s->adjustExpiry((string) $line->msisdn, $date, $format));
+        $validTo = $r->data['valid_to'] ?? null;
+        $matches = $validTo !== null && str_starts_with((string) $validTo, $date->format('Y-m-d'));
+        if ($matches) {
+            $old = $line->paid_through;
+            $line->update(['paid_through' => \Illuminate\Support\Carbon::parse($validTo), 'attention' => null]);
+            $this->event($line, 'expiry_changed', 'Expiry changed to '.$line->paid_through->format('M j, Y').' at the carrier and in the BSS: '.$why,
+                ['sent' => $sent, 'format' => self::EXPIRY_FORMATS[$format], 'carrier_valid_to' => $validTo, 'old_paid_through' => $old?->toDateTimeString()], $by);
+
+            return $line->carrier->name.' took the date as '.$sent.' ('.self::EXPIRY_FORMATS[$format].'): the plan now ends '.$line->paid_through->format('M j, Y g:i a').', and the BSS follows it.';
+        }
+        $this->event($line, 'alert', 'Expiry sent as '.$sent.' ('.self::EXPIRY_FORMATS[$format].'); the carrier now shows '.($validTo ?? 'no date').': the BSS was not changed',
+            ['sent' => $sent, 'carrier_valid_to' => $validTo], $by);
+        throw new LineProblem($line->carrier->name.' accepted '.$sent.' ('.self::EXPIRY_FORMATS[$format].') but now shows the plan ending '.($validTo ?? 'with no date')
+            .', not '.$date->format('M j, Y').'. The BSS was not changed: try the other date format.');
+    }
+
     /** Network reset: the carrier forgets where the phone is registered; the customer restarts the phone. */
     public function networkReset(Line $line, string $by): string
     {

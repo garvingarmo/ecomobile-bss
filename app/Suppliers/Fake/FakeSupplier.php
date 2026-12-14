@@ -154,6 +154,12 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'iccid' => $iccid, 'imei' => '356000000000101', 'imsi' => '310260000000101', 'sim_status' => 'INUSE', 'features' => ['CAMEL', 'VM']]);
     }
 
+    public function adjustExpiry(string $msisdn, \DateTimeInterface $date, string $format = 'Y-m-d'): SupplierResult
+    {
+        // like PWG when the format is wrong: a day over 12 in the month's place is refused
+        return $format === 'd-m-Y' ? $this->failed('DATE', 'Invalid expiry date') : $this->ok(['valid_to' => $date->format('Y-m-d').' 02:52:14']);
+    }
+
     public function queryUsage(string $msisdn): SupplierResult
     {
         return $this->ok(['account_status' => 'ACTIVE', 'soc' => 'WHOADJTH2', 'type' => 'HOME', 'limit' => '1 GB', 'used' => '0 B', 'usage_status' => 'ACTIVE']);
