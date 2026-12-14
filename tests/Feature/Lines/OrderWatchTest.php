@@ -68,7 +68,7 @@ class OrderWatchTest extends StaffTestCase
         $this->travel(2)->minutes();
         $this->artisan('orders:watch')->expectsOutputToContain('1 activated');
         $line = Line::sole();
-        $this->assertSame(['active', null], [$line->status, $line->msisdn]);
+        $this->assertSame(['pending_payment', null], [$line->status, $line->msisdn]);   // held until started (number needed first)
         $this->assertSame('waiting', $ol->fresh()->status);
         $this->assertStringContainsString('enter the number', $ol->fresh()->message);
         $this->assertSame('active', Customer::sole()->status);

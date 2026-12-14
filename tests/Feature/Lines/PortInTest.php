@@ -30,13 +30,13 @@ class PortInTest extends StaffTestCase
         $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
         $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
-        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->whereIn('function', ['activate', 'port_in'])->update(['enabled' => true]);
+        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->whereIn('function', ['activate', 'port_in', 'restore', 'change_plan', 'billing_code'])->update(['enabled' => true]);
         $this->staff('admin');
     }
 
     private function line(string $msisdn = '3055550123', array $port = []): array
     {
-        return array_merge(['carrier' => 'pwg', 'plan' => \App\Models\Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901260000000001236', 'paid' => '1',
+        return array_merge(['carrier' => 'pwg', 'plan' => \App\Models\Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901260000000001236', 'paid' => 'cash',
             'port_msisdn' => $msisdn, 'port_account' => '998877', 'port_pin' => '4321'], $port);
     }
 

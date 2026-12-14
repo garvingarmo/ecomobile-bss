@@ -39,6 +39,8 @@ class LineFlowTest extends StaffTestCase
 
     private function line(): Line
     {
+        app(\App\Billing\Wallet::class)->credit($this->customer(), 1000, 'payment', 'test', 'staff', null, null, 'cash');   // paid in cash, as staff record it
+
         return app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test', 'Test line');
     }
 
@@ -94,7 +96,7 @@ class LineFlowTest extends StaffTestCase
         $this->staff('admin');
         $c = $this->customer();
         $this->post("/customers/{$c->id}/lines", ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901 2600 0000 0001 236',
-            'zip' => '33101', 'label' => 'Test line'])->assertRedirect();
+            'zip' => '33101', 'label' => 'Test line', 'paid' => 'cash'])->assertRedirect();
 
         $line = Line::sole();
         $this->assertSame($c->id, $line->customer_id);
@@ -231,6 +233,9 @@ class LineFlowTest extends StaffTestCase
     {
         $line = app(LineService::class)->activate($this->customer(), $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test');
         $this->assertNull($line->events()->where('summary', 'like', 'Activate on%')->first()->detail['warnings'] ?? null);
+        app(LineService::class)->topUp($line, $line->plan, 'test');   // not paid at activation: the first top-up only starts it (no plan bought)
+        $this->assertSame(['active', 0], [$line->fresh()->status, $line->events()->where('summary', 'like', 'Buy plan%')->count()]);
+        $line->refresh();
 
         $fake = new class('pwg') extends FakeSupplier
         {
@@ -356,7 +361,7 @@ class LineFlowTest extends StaffTestCase
 
         \App\Support\Settings::set('activation.sim_in_inventory', false, 'test', 'test');
         $line = $svc->activate($this->customer(), $this->pwg, $plan, '8901260000000003333', '33101', 'test', null, '356938035643809');
-        $this->assertSame(['active', '356938035643809'], [$line->status, $line->imei]);
+        $this->assertSame(['pending_payment', '356938035643809', true], [$line->status, $line->imei, $line->hotlined]);   // nothing paid: held at the carrier
         $this->assertSame('SIM check: eligible (status available), not in BSS inventory', $line->events()->reorder('id')->value('summary'));
     }
 
@@ -406,5 +411,60 @@ class LineFlowTest extends StaffTestCase
         $this->linePage($line)->assertOk()->assertDontSee('Top up and restore')->assertDontSee('Suspend line');
         $this->post("/lines/{$line->id}/suspend")->assertForbidden();
         $this->get('/lines/new')->assertForbidden();
+    }
+
+    /** Owner, Dec 14 2026: every BSS line waits, held at the carrier, until paid; the payment starts it. */
+    public function test_an_unpaid_line_waits_held_and_a_payment_only_starts_it(): void
+    {
+        $this->staff('admin');
+        $c = $this->customer();
+        $this->post("/customers/{$c->id}/lines", ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901260000000001236',
+            'zip' => '33101', 'paid' => '0'])->assertRedirect();
+        $line = Line::sole();
+        $this->assertSame(['pending_payment', true, null, 0], [$line->status, $line->hotlined, $line->paid_through, \App\Models\WalletEntry::count()]);
+
+        // Nothing that needs a started plan is sent: no suspension, no renewal.
+        try {
+            app(LineService::class)->hotline($line, 'test', 'lost');
+            $this->fail('A line not started cannot be suspended.');
+        } catch (LineProblem $e) {
+            $this->assertStringContainsString('pending_payment', $e->getMessage());
+        }
+        $this->artisan('lines:suspend-expired')->expectsOutputToContain('0 line(s) suspended');
+
+        // The payment (card at the store) starts it: only the hotline comes off (it is on its own plan); 30 days from now.
+        $this->post("/lines/{$line->id}/top-up", ['plan' => $line->plan_id, 'method' => 'card'])->assertSessionHas('ok');
+        $line->refresh();
+        $this->assertSame(['active', false], [$line->status, $line->hotlined]);
+        $this->assertEqualsWithDelta(30, now()->diffInDays($line->paid_through), 0.01);
+        $calls = $line->events()->where('event', 'call')->reorder('id')->pluck('summary')->all();
+        $this->assertSame(['SIM check: eligible (status available), not in BSS inventory', 'Activate on plan 511 with billing code G01POOL500', 'Remove hotline'], $calls);
+        $this->assertSame(['card', 'activation'], [\App\Models\WalletEntry::where('kind', 'credit')->value('method'), \App\Models\WalletEntry::where('kind', 'debit')->value('type')]);
+    }
+
+    public function test_paid_at_activation_on_the_activation_plan_starts_at_once(): void
+    {
+        $this->pwg->update(['settings' => ['activation_plan' => '999'] + $this->pwg->settings]);
+        $this->staff('admin');
+        $c = $this->customer();
+        $this->post("/customers/{$c->id}/lines", ['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => '8901260000000001236',
+            'zip' => '33101', 'paid' => 'cash'])->assertRedirect();
+        $line = Line::sole();
+        $this->assertSame(['active', '511', false], [$line->status, $line->carrierPlan->code, $line->hotlined]);
+        $this->assertSame(['SIM check: eligible (status available), not in BSS inventory', 'Activate on plan 999 with billing code G01POOL500', 'Change plan to 511', 'Remove hotline'],
+            $line->events()->where('event', 'call')->reorder('id')->pluck('summary')->all());
+        $this->assertSame('cash', \App\Models\WalletEntry::where('kind', 'credit')->value('method'));
+    }
+
+    public function test_mark_pending_sets_a_line_back_after_a_dry_run(): void
+    {
+        $line = $this->line();   // paid and started
+        $this->artisan('lines:mark-pending', ['number' => $line->msisdn])->expectsOutputToContain('Dry run: nothing changed')->assertSuccessful();
+        $this->assertSame('active', $line->fresh()->status);
+        $this->artisan('lines:mark-pending', ['number' => $line->msisdn, '--reason' => 'test', '--apply' => true])
+            ->expectsOutputToContain('The account wallet has debits for this line')->expectsOutputToContain('Done')->assertSuccessful();
+        $this->assertSame(['pending_payment', true, null], [$line->fresh()->status, $line->fresh()->hotlined, $line->fresh()->paid_through]);
+        $this->assertSame(1, $line->events()->where('event', 'corrected')->count());
+        $this->artisan('lines:mark-pending', ['number' => '0000000000'])->assertFailed();
     }
 }

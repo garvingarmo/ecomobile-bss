@@ -310,7 +310,7 @@ class CustomerController
         // The new-customer form has the holder's own ZIP as "zip" and the line's service ZIP as "line_zip".
         $in = ['carrier' => $request->input('carrier'), 'plan' => $request->input('plan'), 'iccid' => $digits('iccid'),
             'zip' => $request->has('line_zip') ? ($digits('line_zip') ?: $digits('zip')) : $digits('zip'), 'label' => $request->input('label'), 'imei' => $digits('imei') ?: null,
-            'paid' => $request->boolean('paid')];
+            'paid' => \App\Orders\OrderService::paidMethod($request->input('paid')) !== null, 'paid_method' => \App\Orders\OrderService::paidMethod($request->input('paid'))];
         $imeiAsk = (string) Settings::get('activation.imei');
         $data = Validator::make($in, [
             'carrier' => ['required', Rule::exists('carriers', 'code')],
@@ -319,6 +319,7 @@ class CustomerController
             'zip' => ['required', 'regex:/^\d{5}$/'],
             'label' => ['nullable', 'string', 'max:100'],
             'paid' => ['boolean'],
+            'paid_method' => ['nullable', 'in:cash,card,other'],
             'imei' => $imeiAsk === 'off' ? ['nullable'] : [$imeiAsk === 'required' ? 'required' : 'nullable', 'regex:/^\d{14,16}$/'],
         ], ['iccid.regex' => 'Enter the SIM number (18 to 22 digits).', 'zip.regex' => 'Enter a 5-digit service ZIP code.',
             'imei.regex' => 'Enter the phone\'s IMEI (14 to 16 digits; dial *#06# on the phone).'])->validate();
@@ -392,7 +393,7 @@ class CustomerController
         $paidIn = 0;
         if (! empty($d['paid'])) {
             $paidIn = app(\App\Billing\Payments::class)->forNewLine($customer, $plan, \App\Models\ServiceZip::where('zip', $d['zip'])->value('state') ?? $customer->state,
-                $this->by($request), 'staff', 'line-form:'.uniqid('', true));
+                $this->by($request), 'staff', 'line-form:'.uniqid('', true), $d['paid_method'] ?? null);
         }
         try {
             $line = $lines->activate($customer, Carrier::where('code', $d['carrier'])->sole(), Plan::findOrFail($d['plan']), $d['iccid'],

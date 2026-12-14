@@ -28,7 +28,7 @@ class OrderQueueTest extends StaffTestCase
         $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
         $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
-        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->whereIn('function', ['activate', 'port_in', 'sim_status'])->update(['enabled' => true]);
+        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->whereIn('function', ['activate', 'port_in', 'sim_status', 'restore', 'change_plan', 'billing_code'])->update(['enabled' => true]);
         $this->staff('admin');
     }
 
@@ -104,7 +104,7 @@ class OrderQueueTest extends StaffTestCase
         $ol = OrderLine::sole();
         $this->post('/orders/'.Order::sole()->id."/lines/{$ol->id}/release")->assertSessionHas('ok');
         $this->assertSame('waiting', $ol->fresh()->status);
-        $this->assertSame('active', Line::sole()->status);
+        $this->assertSame('pending_payment', Line::sole()->status);   // activated, held at the carrier until it is started
     }
 
     public function test_csr_cannot_see_the_queue(): void

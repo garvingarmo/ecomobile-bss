@@ -30,7 +30,7 @@ class LineChangesTest extends StaffTestCase
         $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
         $this->pwg = Carrier::where('code', 'pwg')->sole();
         $this->pwg->update(['settings' => ['suspend_plan' => '888'] + ($this->pwg->settings ?? [])]);
-        foreach (['activate', 'sim_status', 'device_check', 'change_sim', 'change_number', 'voicemail', 'network_tools', 'deactivate', 'reactivate'] as $f) {
+        foreach (['activate', 'restore', 'sim_status', 'device_check', 'change_sim', 'change_number', 'voicemail', 'network_tools', 'deactivate', 'reactivate'] as $f) {
             CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => $f], ['changes' => true])->update(['enabled' => true]);
         }
     }
@@ -40,7 +40,9 @@ class LineChangesTest extends StaffTestCase
         $c = Customer::firstOrCreate(['first_name' => 'Test', 'last_name' => 'Holder'],
             ['address1' => '1 Main St', 'city' => 'Miami', 'state' => 'FL', 'zip' => '33101', 'pin' => '4821', 'created_by' => 'test']);
 
-        return app(LineService::class)->activate($c, $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test', paid: false);
+        app(\App\Billing\Wallet::class)->credit($c, 1000, 'payment', 'test', 'staff', null, null, 'cash');
+
+        return app(LineService::class)->activate($c, $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test');
     }
 
     private function sim(string $iccid, string $type = 'physical'): Sim

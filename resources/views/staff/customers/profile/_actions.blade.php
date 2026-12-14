@@ -40,10 +40,13 @@
                         <button class="btn" type="submit">Top up</button>
                                     </form>
                 @else
-                    <form method="post" action="{{ route('staff.lines.top-up', $l) }}" data-confirm="Renew {{ $l->number() }} with this plan?" class="pf-form">@csrf
+                    @if ($l->status === 'pending_payment')
+                        <p class="hint" style="margin:0 0 10px">Not started yet: the line is held at {{ $l->carrier->name }} until paid. The payment starts it{{ $l->carrierPlan && $l->carrierPlan->id !== optional($l->plan->activeMappings()->first(fn ($m) => $m->carrier_id === $l->carrier_id))->carrier_plan_id ? ' (plan change from '.$l->carrierPlan->code.')' : '' }}, then the hotline comes off; the plan period runs from then.</p>
+                    @endif
+                    <form method="post" action="{{ route('staff.lines.top-up', $l) }}" data-confirm="{{ $l->status === 'pending_payment' ? 'Take the payment and start '.$l->number().'?' : 'Renew '.$l->number().' with this plan?' }}" class="pf-form">@csrf
                         <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $l->plan_id)>{{ $p->name }}</option>@endforeach</select>
                         <select name="method" aria-label="Paid by"><option value="cash">Cash</option><option value="card">Card at the store</option><option value="other">Other</option></select>
-                        <button class="btn" type="submit">Top up and renew</button>
+                        <button class="btn" type="submit" data-busy="{{ $l->status === 'pending_payment' ? 'Starting…' : 'Renewing…' }}">{{ match ($l->status) { 'pending_payment' => 'Take payment and start', 'suspended' => 'Top up and restore', default => 'Top up and renew' } }}</button>
                     </form>
                 @endif
             </x-section>

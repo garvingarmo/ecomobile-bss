@@ -89,6 +89,22 @@ porting and the wholesale line.
 | 42 | **E911 address and Wi-Fi Calling on PWG, and the request formats from PWG's API document** (owner, Dec 4 2026). The account's service address is the E911 address (as the dealer portal). It goes with Activate, Purchase and ChangePlan in PWG's `E911ADDRESS` block (STREET1, STREET2, CITY, STATE, ZIP); PWG then adds Wi-Fi Calling when the plan has it. When PWG answers "Failed To Add WFC...", the BSS sends AddWFC (mdn, esn, `e911Address`); without a complete service address the line notes it. The line page has Add Wi-Fi Calling. Checked against PWG's API document (10/23/2023): Activate takes esn, planId, zip, BillingCode, E911ADDRESS (no name, address or IMEI fields: those were ignored); ChangeBillingCode takes `billingcode`; Hotline's `hotlineChargeable` is 0 (free). The Telgoo5 rule "Wi-Fi Calling OFF then ON" is for Telgoo5; on PWG the E911 address goes with the plan, or AddWFC / UpdateE911Address. Line page Wi-Fi Calling (owner, Dec 4 2026): Add (AddWFC), Update E911 address (UpdateE911Address; each line keeps its own E911 address, starting as the service address), Remove (PWG's document has no request: ask PWG; the button says so), Check at the carrier (GetServiceInfo features). |
 | 43 | **AT&T APEX: the BSS runs the prepaid clock** (owner, Dec 5 2026). APEX (AT&T Partner Exchange) is AT&T's business postpaid API, a separate carrier alongside BlueConnects (dealers and customers see only "AT&T"). It has no prepaid concept (no top-up, purchase, expiry, balance or usage): a line keeps its rate plan until changed and AT&T bills the billing account monthly. For APEX lines the BSS keeps the plan period, grace, suspension and deactivation itself, and AT&T only receives rate plan and status changes. Study: docs/apex-api.md; questions for AT&T: docs/apex-checklist.md. |
 
+## Decided Dec 14 2026: activation waits for payment (BSS lines)
+
+- Every line the BSS activates (staff New activation, Activate a line, port-ins) waits, held at the carrier, until
+  it is paid: status **Pending payment**, hotlined, no expiry. PWG: activated on **999 STARTER PLAN** (Carriers → PWG →
+  Settings → Activation plan = 999), hotlined. Without an activation plan the line is activated on its own plan and still
+  waits (PWG holds new lines in Pending Activation).
+- The payment starts it (`LineService::topUpFromWallet` → `restore`): plan change from 999 to the plan, then the hotline
+  off (always, for a new line); the plan period (30 days) runs from then. Refused at the carrier: the money goes back to
+  the wallet and the line keeps waiting.
+- A top-up on a pending line only starts it (no plan is bought); suspension is refused; the expiry check skips it.
+- Staff say how a payment was taken (cash, card at the store, other) or choose "Not paid yet".
+- Unpaid lines are not cancelled automatically: staff decide (Lines → status Pending payment).
+- Dealer portal orders are not part of this change.
+- `lines:mark-pending {number}` (dry run, then `--apply`) sets back a line that was marked active although its plan
+  never started and nothing was paid ((619) 248-0559, Dec 4 2026).
+
 ## Hosting facts
 
 - Dealer portal (production and likeprod): GoDaddy VPS in **Phoenix, Arizona** (checked Dec 3 2026).

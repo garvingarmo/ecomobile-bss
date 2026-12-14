@@ -29,13 +29,13 @@ class CustomerTest extends StaffTestCase
         $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
         $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
-        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->where('function', 'activate')->update(['enabled' => true]);
+        CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->whereIn('function', ['activate', 'restore', 'change_plan', 'billing_code'])->update(['enabled' => true]);
     }
 
     /** The line part of the new-customer form. */
     private function line(string $iccid = '8901260000000001236'): array
     {
-        return ['carrier' => 'pwg', 'plan' => \App\Models\Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => $iccid];
+        return ['carrier' => 'pwg', 'plan' => \App\Models\Plan::where('code', 'ECO-1GB')->value('id'), 'iccid' => $iccid, 'paid' => 'cash'];
     }
 
     public function test_admin_creates_an_account_with_a_generated_pin_then_activates_from_it(): void

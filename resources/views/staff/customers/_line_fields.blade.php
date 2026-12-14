@@ -32,6 +32,13 @@
             <div class="field"><label for="port_authorized_by">Authorized by (optional)</label><input id="port_authorized_by" type="text" name="port_authorized_by" value="{{ old('port_authorized_by') }}" maxlength="120"><div class="hint">Empty: the account holder.</div></div>
         </div>
     </details>
-    <div class="field wide checks"><label><input type="checkbox" name="paid" value="1" @checked(old('paid', '1') === '1')> Top-up paid: start the plan right after activation</label><div class="hint">Off: the line waits on the carrier's activation plan (hotlined) until Top up is pressed on its page.</div></div>
+    <div class="field wide"><label for="paid">Payment</label>
+        <select id="paid" name="paid">
+            <option value="0" @selected(old('paid') === '0')>Not paid yet: the line waits, held at the carrier</option>
+            <option value="cash" @selected(old('paid') === 'cash')>Paid in cash: start the plan right away</option>
+            <option value="card" @selected(old('paid') === 'card')>Paid by card at the store: start the plan right away</option>
+            <option value="other" @selected(old('paid') === 'other')>Paid another way: start the plan right away</option>
+        </select>
+        <div class="hint">Every new line is activated held at the carrier (on its activation plan, e.g. PWG 999). The payment starts it: the plan, then the hotline comes off, and the plan period runs from then.</div></div>
     <div class="field wide"><label for="label">Label (optional)</label><input id="label" type="text" name="label" value="{{ old('label') }}" maxlength="100" placeholder="e.g. Test line"><div class="hint">For staff only.</div></div>
 </div>

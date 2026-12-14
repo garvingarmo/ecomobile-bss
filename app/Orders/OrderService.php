@@ -159,7 +159,9 @@ final class OrderService
         if (! preg_match('/^\d{5}$/', $zip)) {
             throw ValidationException::withMessages(['zip' => 'The service ZIP code is needed for the lines.']);
         }
-        $paid = $request->boolean('paid', true);
+        // BSS screens say how the customer paid (owner, Dec 14 2026: cash, card at the store, other; "0" = not paid yet).
+        $method = self::paidMethod($request->input('paid'));
+        $paid = $method !== null || $request->boolean('paid', true);
         $t5 = app(\App\Telgoo5\Activation::class);
         foreach ($lines as $i => $l) {
             if ($l['plan']->activatesVia() === 'telgoo5' && ! $t5->routesPlan($l['carrier'], $l['plan'])) {
@@ -233,7 +235,7 @@ final class OrderService
                 return $order->fresh(['lines.carrier', 'lines.plan']);
             }
 
-            return $this->activateAll($order, $lines, $customerData, $addTo, $zip, $paid, $by);
+            return $this->activateAll($order, $lines, $customerData, $addTo, $zip, $paid, $by, $method);
         } finally {
             $gate->release();
         }
@@ -260,7 +262,8 @@ final class OrderService
             }
             $order->update(['status' => 'processing', 'draft' => null]);
 
-            return $this->activateAll($order, $lines, $d['customer'] ?? null, $addTo, (string) $d['zip'], (bool) $order->paid, (string) ($d['by'] ?? 'order'));
+            return $this->activateAll($order, $lines, $d['customer'] ?? null, $addTo, (string) $d['zip'], (bool) $order->paid, (string) ($d['by'] ?? 'order'),
+                self::paidMethod($d['form']['paid'] ?? null));
         } finally {
             $gate->release();
         }
@@ -302,7 +305,13 @@ final class OrderService
     }
 
     /** The carrier part of an order, inside the gate: the customer, then each line in turn. */
-    private function activateAll(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by): Order
+    /** How a BSS screen says the customer paid: cash, card (at the store) or other; null when not said (or not paid). */
+    public static function paidMethod(mixed $v): ?string
+    {
+        return in_array($v, ['cash', 'card', 'other'], true) ? $v : null;
+    }
+
+    private function activateAll(Order $order, array $lines, ?array $customerData, ?Customer $addTo, string $zip, bool $paid, string $by, ?string $method = null): Order
     {
         $t5 = app(\App\Telgoo5\Activation::class);
         if ($lines !== [] && $t5->routesPlan($lines[0]['carrier'], $lines[0]['plan'])) {
@@ -320,7 +329,7 @@ final class OrderService
             $paidIn = 0;
             if ($paid) {   // the order's payment for this line goes into the account wallet; its first period is taken when the plan starts
                 $paidIn = app(\App\Billing\Payments::class)->forNewLine($customer, $l['plan'], ServiceZipState::of($zip) ?? $customer->state, $by,
-                    (($order->channel ?? 'bss') === 'bss' ? 'staff' : $order->channel), 'order:'.$order->id.':'.$ol->line_no);
+                    (($order->channel ?? 'bss') === 'bss' ? 'staff' : $order->channel), 'order:'.$order->id.':'.$ol->line_no, $method);
                 $ol->update(['retail_cents' => $paidIn]);
             }
             try {

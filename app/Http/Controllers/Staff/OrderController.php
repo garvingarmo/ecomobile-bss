@@ -94,7 +94,7 @@ class OrderController
         $fields = ['kind' => $customer ? 'add' : 'new', 'status' => 'saved', 'customer_id' => $customer?->id,
             'customer' => $customer ? ['first_name' => $customer->first_name, 'last_name' => $customer->last_name, 'account' => $customer->account_number]
                 : ['first_name' => $data['first_name'] ?? null, 'last_name' => $data['last_name'] ?? null],
-            'line_count' => max(1, min(10, count($lines))), 'retail_cents' => $retail, 'paid' => ($data['paid'] ?? '1') === '1', 'draft' => $data,
+            'line_count' => max(1, min(10, count($lines))), 'retail_cents' => $retail, 'paid' => ($data['paid'] ?? '1') === '1' || \App\Orders\OrderService::paidMethod($data['paid'] ?? null) !== null, 'draft' => $data,
             'created_by' => mb_substr($request->user()->name.' <'.$request->user()->email.'>', 0, 150)];
         $draft = $request->filled('resume') ? Order::where('id', (int) $request->input('resume'))->where('status', 'saved')->first() : null;
         $draft ? $draft->update($fields) : $draft = Order::create($fields);

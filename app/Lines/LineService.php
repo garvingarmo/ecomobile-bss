@@ -87,11 +87,11 @@ class LineService
     /**
      * A new line on a SIM with an EcoMobile plan (staff; test lines first).
      *
-     * With a carrier activation plan (PWG 999, owner Dec 4 2026) the line is activated on it, restricted and hotlined,
-     * and waits for payment (status pending_payment); the top-up then moves it to its plan, which starts the plan period,
-     * and lifts the hotline: the same steps as a return from the suspend plan. $paid: the top-up is paid now, so it
-     * follows at once (owner: activations top up the line itself). Without an activation plan, the line is activated
-     * on its plan directly.
+     * Every new line waits for payment, held at the carrier (owner, Dec 14 2026): on the carrier's activation plan when
+     * it has one (PWG 999 STARTER PLAN, hotlined), otherwise on its own plan (PWG holds new lines in Pending Activation).
+     * Status pending_payment, no expiry. The payment starts it (topUpFromWallet → restore): the plan change from the
+     * activation plan, then the hotline off; the plan period runs from then. $paid: the payment is already in the account
+     * wallet, so the start follows at once (owner: activations top up the line itself).
      */
     public function activate(Customer $customer, Carrier $carrier, Plan $plan, string $iccid, string $zip, string $by, ?string $label = null, ?string $imei = null, bool $paid = true, ?array $port = null, bool $wifiCalling = true): Line
     {
@@ -134,22 +134,22 @@ class LineService
                 e911: $e911, billingCode: $code?->code, state: $state)));
 
         if ($result->ok()) {
+            // Every new line waits, hotlined at the carrier, until it is paid (owner, Dec 14 2026: PWG holds new lines in
+            // Pending Activation; 999 STARTER PLAN is the activation plan). The payment starts it: plan change when on the
+            // activation plan, then the hotline off; the plan period runs from then.
             $msisdn = $result->data['msisdn'] ?? null;
             $waiting = $startPlan->id !== $cp->id;
-            $line->update(['status' => $waiting ? 'pending_payment' : 'active', 'msisdn' => $msisdn, 'carrier_plan_id' => $startPlan->id,
-                'home_billing_code_id' => $code?->id, 'billing_code_id' => $code?->id, 'activated_at' => now(), 'hotlined' => $waiting,
-                'paid_through' => $waiting ? null : $this->periodEnd($plan),
+            $line->update(['status' => 'pending_payment', 'msisdn' => $msisdn, 'carrier_plan_id' => $startPlan->id,
+                'home_billing_code_id' => $code?->id, 'billing_code_id' => $code?->id, 'activated_at' => now(), 'hotlined' => true,
+                'paid_through' => null,
                 'attention' => $msisdn ? null : 'Activated, but the carrier did not send the number: check the call log and enter it.']);
             if ($reservation) {
                 $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
             }
             $wifiCalling ? $this->wifiCalling($line, $result, $by) : $line->update(['wifi_calling' => 'off']);
-            if (! $waiting && $paid) {
-                $this->chargeActivation($line, $plan, $by);
-            }
-            $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : '').($waiting ? ' on the activation plan '.$startPlan->code.', waiting for payment' : ''),
-                ['plan' => $plan->code, 'carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
-            if ($waiting && $paid && $msisdn) {
+            $this->event($line, 'activated', 'Activated'.($msisdn ? ' as '.$line->number() : '').($waiting ? ' on the activation plan '.$startPlan->code : ' on '.$cp->code)
+                .', waiting for payment (held at the carrier)', ['plan' => $plan->code, 'carrier_plan' => $startPlan->code, 'billing_code' => $code?->code], $by);
+            if ($paid && $msisdn) {
                 try {
                     $this->topUpFromWallet($line->fresh(), $plan, $by);
                 } catch (LineProblem) {
@@ -219,7 +219,7 @@ class LineService
 
         if ($result->ok() || $result->unknown()) {
             $line->update(['status' => 'porting', 'carrier_plan_id' => $startPlan->id, 'home_billing_code_id' => $code?->id, 'billing_code_id' => $code?->id,
-                'hotlined' => $startPlan->id !== $cp->id,
+                'hotlined' => true,
                 'attention' => $result->unknown() ? 'No answer to the port-in: the port status check will tell whether it started.' : null]);
             if ($reservation) {
                 $this->inventory->markUsed($reservation, 'line-'.$line->id, $by);
@@ -264,10 +264,9 @@ class LineService
         }
         $cp = $this->carrierPlan($line->plan, $line->carrier);
         $startPlan = $this->activationPlan($line->carrier) ?? $cp;
-        $waiting = $startPlan->id !== $cp->id;
-        $line->update(['status' => $waiting ? 'pending_payment' : 'active', 'carrier_plan_id' => $startPlan->id,
-            'home_billing_code_id' => $cp->billing_code_id, 'billing_code_id' => $cp->billing_code_id, 'activated_at' => now(), 'hotlined' => $waiting,
-            'paid_through' => $waiting ? null : $this->periodEnd($line->plan),
+        $line->update(['status' => 'pending_payment', 'carrier_plan_id' => $startPlan->id,
+            'home_billing_code_id' => $cp->billing_code_id, 'billing_code_id' => $cp->billing_code_id, 'activated_at' => now(), 'hotlined' => true,
+            'paid_through' => null,
             'attention' => 'Activated at '.$line->carrier->name.' (its answer was lost): enter the number from the carrier\'s portal.']);
         $reservation = \App\Models\Sim::where('iccid', $line->iccid)->value('reservation');
         if ($reservation) {
@@ -326,35 +325,17 @@ class LineService
         return $port->fresh()->status;
     }
 
-    /** A line whose plan started at activation (no activation plan): its first period is paid from the account wallet. */
-    private function chargeActivation(Line $line, Plan $plan, string $by): void
-    {
-        if (! $line->customer) {
-            return;
-        }
-        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
-        try {
-            app(\App\Billing\Wallet::class)->debit($line->customer, $price['total'], 'activation', $by, 'system', null, $line->id, $plan->code.' for '.($line->msisdn ? $line->number() : 'new line'));
-        } catch (\App\Billing\InsufficientFunds $e) {
-            $line->update(['attention' => 'Activated, but its first period is not paid in the account wallet ('.$e->getMessage().')']);
-        }
-    }
-
     private function completePort(PortIn $port, string $by): void
     {
         $line = $port->line;
-        $waiting = (bool) $line->hotlined;
+        $waiting = true;   // like every new line: held until paid (owner, Dec 14 2026)
         $port->update(['status' => 'completed', 'completed_at' => now(), 'old_account' => null, 'old_pin' => null]);
-        $line->update(['status' => $waiting ? 'pending_payment' : 'active', 'activated_at' => now(), 'attention' => null,
-            'paid_through' => $waiting ? null : $this->periodEnd($line->plan)]);
+        $line->update(['status' => 'pending_payment', 'hotlined' => true, 'activated_at' => now(), 'attention' => null, 'paid_through' => null]);
         if ($line->customer && $line->customer->status === 'pending') {
             $line->customer->update(['status' => 'active']);
         }
         $this->event($line, 'activated', 'Port-in completed: '.$line->number().' is on the line'.($waiting ? ', waiting for payment' : ''), [], $by);
-        if (! $waiting && $port->pay_on_completion) {
-            $this->chargeActivation($line->fresh(), $line->plan, $by);
-        }
-        if ($waiting && $port->pay_on_completion) {
+        if ($port->pay_on_completion) {
             try {
                 $this->topUpFromWallet($line->fresh(), $line->plan, $by);
             } catch (LineProblem) {
@@ -553,7 +534,7 @@ class LineService
     {
         self::notTelgoo5($line);
         $customer = $line->customer ?? throw new LineProblem('This line has no account.');
-        $type = match (true) { in_array($line->status, ['suspended', 'pending_payment'], true) => 'restore', $plan->id === $line->plan_id => 'renewal', default => 'plan_change' };
+        $type = match (true) { $line->status === 'pending_payment' => 'activation', $line->status === 'suspended' => 'restore', $plan->id === $line->plan_id => 'renewal', default => 'plan_change' };
         $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan, $autopay && $type === 'renewal');
         $wallet = app(\App\Billing\Wallet::class);
         try {
@@ -564,7 +545,7 @@ class LineService
         }
         try {
             $done = $this->topUp($line, $plan, $by);
-            if (in_array($type, ['renewal', 'restore'], true)) {
+            if (in_array($type, ['renewal', 'restore', 'activation'], true)) {
                 $line->refresh();
                 app(\App\Notices\Notices::class)->renewed($line, $price['total'], 'renewed-'.$line->id.'-'.$line->paid_through?->toDateString());
             }
@@ -604,7 +585,7 @@ class LineService
         }
 
         // 3. The hotline off.
-        if ($line->hotlined && $line->carrier->setting('restore_remove_hotline')) {
+        if ($line->hotlined && ($first || $line->carrier->setting('restore_remove_hotline'))) {   // a new line's start always lifts it
             $this->step($line, 'restore', 'Remove hotline', $by, fn (Supplier $s) => $s->restore((string) $line->msisdn));
         }
 

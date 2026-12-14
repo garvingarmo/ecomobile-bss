@@ -41,7 +41,14 @@
                 </div>
                 <template data-line-template>@include('staff.orders._line', ['i' => '__I__', 'l' => [], 'errors' => new \Illuminate\Support\ViewErrorBag])</template>
                 <button type="button" class="btn ghost" data-add-line style="margin-top:12px">Add another line</button>
-                <div class="field wide checks" style="margin-top:16px"><label><input type="hidden" name="paid" value="0"><input type="checkbox" name="paid" value="1" @checked(old('paid', '1') === '1')> Top-up paid: start the plans right after activation</label><div class="hint">Off: the lines wait on the carrier's activation plan (hotlined) until Top up is pressed on each line.</div></div>
+                <div style="margin-top:16px"><div class="field wide"><label for="paid">Payment</label>
+                    <select id="paid" name="paid">
+                        <option value="0" @selected(old('paid') === '0')>Not paid yet: the line waits, held at the carrier</option>
+                        <option value="cash" @selected(old('paid') === 'cash')>Paid in cash: start the plans right away</option>
+                        <option value="card" @selected(old('paid') === 'card')>Paid by card at the store: start the plans right away</option>
+                        <option value="other" @selected(old('paid') === 'other')>Paid another way: start the plans right away</option>
+                    </select>
+                    <div class="hint">Every new line is activated held at the carrier (on its activation plan, e.g. PWG 999). The payment starts it: the plan, then the hotline comes off, and the plan period runs from then.</div></div></div>
                 <div class="form-foot"><span class="order-total" data-total></span><button class="btn ghost" type="submit" name="action" value="save" formnovalidate>Save order</button><button class="btn" type="submit" name="action" value="activate" data-submit-label="Activating… (up to a minute per line)">Activate</button></div>
             </x-section>
         </form>
