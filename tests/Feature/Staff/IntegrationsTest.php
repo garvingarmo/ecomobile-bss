@@ -32,9 +32,12 @@ class IntegrationsTest extends StaffTestCase
 
         $this->get('/settings/integrations/pwg')->assertSee('Set (22 characters)')->assertSee('Not set')->assertSee('SUPPLIER_PWG_TOKEN')
             ->assertSee('Authenticator code')->assertSee('Support email')->assertDontSee('super-secret-token-123')->assertDontSee('321 Communications');
-        // The Maps key is a browser key (it is in every customer form page, limited to bss.ecomobile.com): the Test
-        // button carries it; nothing else does.
-        $this->assertSame(1, substr_count($this->get('/settings/integrations/google_maps')->getContent(), 'AIza-secret-maps-key'));
+        // The Maps key is a browser key (limited to bss.ecomobile.com): the address search script carries it on every staff
+        // page (owner, Dec 14 2026: every address field has suggestions), and the Test button on its own page; nothing else does.
+        $maps = $this->get('/settings/integrations/google_maps')->getContent();
+        $this->assertSame(2, substr_count($maps, 'AIza-secret-maps-key'));
+        $this->assertSame(1, substr_count($maps, 'data-key="AIza-secret-maps-key" data-callback="bssPlaces"'));
+        $this->assertSame(1, substr_count($this->get('/settings/integrations/pwg')->getContent(), 'AIza-secret-maps-key'));   // only in the script
         $this->get('/settings/integrations/nope')->assertNotFound();
     }
 
