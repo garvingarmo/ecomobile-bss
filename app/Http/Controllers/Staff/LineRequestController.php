@@ -13,7 +13,8 @@ use Illuminate\View\View;
 
 /**
  * SIM and eSIM swaps need two people (owner, Dec 9 2026, as Maven): staff ask (with the caller verified), another
- * admin approves, and only then is the swap sent. The requester can withdraw it; an admin can refuse it.
+ * admin approves, and only then is the swap sent (through Telgoo5 for its lines, straight to the carrier for lines the
+ * BSS runs). The requester can withdraw it; an admin can refuse it.
  */
 class LineRequestController
 {
@@ -25,8 +26,8 @@ class LineRequestController
             ['new_sim.required_if' => 'Enter the new SIM number.', 'new_sim.regex' => 'The SIM number is 18 to 22 digits.']);
         $back = redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]);
         abort_unless(\App\Models\CallerVerification::current($line->customer, $request->user()) !== null, 403, 'Verify the caller first.');
-        if (! $line->byTelgoo5()) {
-            return $back->withErrors(['line' => 'SIM swaps for lines the BSS runs come with the carrier connection.']);
+        if (! $line->byTelgoo5() && ! in_array($line->status, ['active', 'hotlined', 'suspended', 'pending_payment'], true)) {
+            return $back->withErrors(['line' => "A {$line->status} line cannot have its SIM swapped."]);
         }
         if (LineRequest::where('line_id', $line->id)->where('status', 'pending')->exists()) {
             return $back->withErrors(['line' => 'A SIM swap is already waiting for approval on this line.']);
@@ -60,8 +61,18 @@ class LineRequestController
         $by = $this->by($request).' (approved; asked by '.$lineRequest->requester?->name.': '.$lineRequest->reason.')';
         $lineRequest->update(['status' => 'failed', 'decided_by' => $request->user()->id, 'decided_at' => now(), 'outcome' => 'sending…']);   // never sent twice
         try {
+            if (! $line->byTelgoo5()) {
+                // A line the BSS runs: straight to the carrier (an eSIM swap with no ICCID takes the next free eSIM in inventory).
+                try {
+                    $r = ['ok' => true, 'message' => app(\App\Lines\LineService::class)->swapSim($line, (string) ($d['new_sim'] ?? ''), $lineRequest->kind === 'esim_swap', $by,
+                        (Bridge::SIM_REASONS[$d['sim_reason'] ?? ''][0] ?? 'SIM swap').': '.$lineRequest->reason)];
+                } catch (\App\Lines\LineProblem $e) {
+                    $r = ['ok' => false, 'message' => $e->getMessage()];
+                }
+            } else {
             $r = $line->msisdn ? $bridge->changeSim((string) $line->msisdn, (string) ($d['new_sim'] ?? ''), $lineRequest->kind === 'esim_swap', (string) ($d['sim_reason'] ?? 'courtesy'), $by, $line)
                 : ['ok' => false, 'message' => 'The line has no number.'];
+            }
         } catch (Unavailable $e) {
             $r = ['ok' => false, 'message' => 'Telgoo5 did not answer; nothing was sent: '.$e->getMessage()];
         }

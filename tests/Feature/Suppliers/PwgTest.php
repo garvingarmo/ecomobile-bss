@@ -327,10 +327,39 @@ XML;
         $this->supplier()->removeWifiCalling('9045550101', '8901260000000001236');
     }
 
-    public function test_disconnect_is_not_built_yet(): void
+    public function test_line_change_requests_follow_pwgs_document(): void
     {
-        $this->expectException(NotConfirmedYet::class);
-        $this->supplier()->deactivate('9045550101');
+        $ok = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="R"><statusCode>SUCCESS</statusCode></response></wholeSaleApi>';
+        $mdn = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="SwapMDNResponse"><NewMDN>4042042340</NewMDN></response></wholeSaleApi>';
+        $hlr = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetQueryHLRResponse"><mdn>9045550101</mdn><sim>8901260000000001236</sim>'
+            .'<IMEI>356938035643809</IMEI><IMSI>310260856401305</IMSI><SIMSTATUS>INUSE</SIMSTATUS><socs><soc>CAMEL</soc></socs><socs><soc>CLW</soc></socs></response></wholeSaleApi>';
+        Http::fake(fn (Request $r) => Http::response(str_contains($r->body(), 'SwapMDN') ? $mdn : (str_contains($r->body(), 'QueryHLR') ? $hlr : $ok)));
+        $pwg = $this->supplier();
+        $a = new \App\Suppliers\Address('1 Main St', null, 'Miami', 'FL', '33101');
+
+        $this->assertSame('8901260000000009999', $pwg->swapSim('9045550101', '8901260000000001236', '8901260000000009999')->data['iccid']);
+        $this->assertSame('4042042340', $pwg->changeNumber('9045550101', '8901260000000001236', '33101')->data['msisdn']);
+        $this->assertTrue($pwg->deactivate('9045550101', '8901260000000001236')->ok());
+        $this->assertTrue($pwg->reconnect('9045550101', '8901260000000001236', '511', '33101', 'G01POOL500', $a)->ok());
+        $this->assertSame(['356938035643809', 'INUSE', ['CAMEL', 'CLW']], array_values(array_intersect_key($pwg->queryHlr('9045550101', '8901260000000001236')->data, array_flip(['imei', 'sim_status', 'features']))));
+        $pwg->resetVoicemail('9045550101', '8901260000000001236');
+        $pwg->voicemailLanguage('9045550101', '8901260000000001236', 'es');
+        $pwg->cancelDeviceLocation('9045550101', '8901260000000001236');
+        $bodies = [];
+        Http::assertSent(function (Request $r) use (&$bodies) {
+            $bodies[] = $r->body();
+
+            return true;
+        });
+        $this->assertStringContainsString('<request type="SwapESN"><mdn>9045550101</mdn><newesn>8901260000000009999</newesn><oldesn>8901260000000001236</oldesn></request>', $bodies[0]);
+        $this->assertStringContainsString('<request type="SwapMDN"><mdn>9045550101</mdn><sim>8901260000000001236</sim><newZip>33101</newZip></request>', $bodies[1]);
+        $this->assertStringContainsString('<request type="Disconnect"><mdn>9045550101</mdn><ESN>8901260000000001236</ESN></request>', $bodies[2]);
+        $this->assertStringContainsString('<request type="Reconnect"><mdn>9045550101</mdn><ESN>8901260000000001236</ESN><plan>511</plan><zip>33101</zip><BillingCode>G01POOL500</BillingCode><E911ADDRESS><STREET1>1 Main St</STREET1><CITY>Miami</CITY><STATE>FL</STATE><ZIP>33101</ZIP></E911ADDRESS></request>', $bodies[3]);
+        $this->assertStringContainsString('<request type="QueryHLR"><mdn>9045550101</mdn><sim>8901260000000001236</sim></request>', $bodies[4]);
+        $this->assertStringContainsString('<request type="ResetVoicemailPassword"><mdn>9045550101</mdn><sim>8901260000000001236</sim></request>', $bodies[5]);
+        $this->assertStringContainsString('<request type="ResetVoicemailLanguage"><mdn>9045550101</mdn><sim>8901260000000001236</sim><language>SPAN</language></request>', $bodies[6]);
+        $this->assertStringContainsString('<request type="CancelDeviceLocation"><mdn>9045550101</mdn><esn>8901260000000001236</esn></request>', $bodies[7]);
+        $this->assertSame(7, SupplierCall::where('state_changing', true)->count());   // QueryHLR is a query
     }
 
     public function test_lookup_command_is_read_only_and_prints_plain_data(): void

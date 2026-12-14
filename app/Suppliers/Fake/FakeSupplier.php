@@ -128,9 +128,45 @@ class FakeSupplier implements Supplier
         return $this->ok(['msisdn' => $msisdn, 'status' => 'active']);
     }
 
-    public function deactivate(string $msisdn): SupplierResult
+    public function deactivate(string $msisdn, ?string $iccid = null): SupplierResult
     {
         return $this->ok(['msisdn' => $msisdn, 'status' => 'deactivated']);
+    }
+
+    public function swapSim(string $msisdn, string $oldIccid, string $newIccid): SupplierResult
+    {
+        return str_ends_with($newIccid, '0000') ? new SupplierResult(Outcome::Failed, (string) Str::uuid(), errorCode: 'SIM', errorMessage: 'SIM NOT AVAILABLE')
+            : $this->ok(['msisdn' => $msisdn, 'iccid' => $newIccid]);
+    }
+
+    public function changeNumber(string $msisdn, string $iccid, string $zip, ?string $imei = null): SupplierResult
+    {
+        return $this->ok(['msisdn' => substr($zip, 0, 3).'555'.substr($msisdn, -4)]);
+    }
+
+    public function reconnect(string $msisdn, string $iccid, string $planCode, string $zip, ?string $billingCode = null, ?Address $e911 = null): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'iccid' => $iccid, 'status' => 'active']);
+    }
+
+    public function queryHlr(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'iccid' => $iccid, 'imei' => '356000000000101', 'imsi' => '310260000000101', 'sim_status' => 'INUSE', 'features' => ['CAMEL', 'VM']]);
+    }
+
+    public function resetVoicemail(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn]);
+    }
+
+    public function voicemailLanguage(string $msisdn, string $iccid, string $language): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn, 'language' => $language]);
+    }
+
+    public function cancelDeviceLocation(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->ok(['msisdn' => $msisdn]);
     }
 
     public function updateE911(string $msisdn, Address $address, ?string $iccid = null): SupplierResult

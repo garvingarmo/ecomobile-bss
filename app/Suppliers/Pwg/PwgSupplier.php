@@ -316,9 +316,67 @@ class PwgSupplier implements Supplier
         return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'status' => 'active']);
     }
 
-    public function deactivate(string $msisdn): SupplierResult
+    /** Disconnect (3.7): mdn, ESN (the SIM). */
+    public function deactivate(string $msisdn, ?string $iccid = null): SupplierResult
     {
-        throw NotConfirmedYet::notBuilt('pwg', 'Disconnect');
+        $raw = $this->client->change('Disconnect', array_filter(['mdn' => $msisdn, 'ESN' => $iccid]));
+
+        return $this->neutral($raw, fn () => ['msisdn' => $msisdn, 'status' => 'deactivated']);
+    }
+
+    /** SwapESN (3.6): mdn, newesn, oldesn. */
+    public function swapSim(string $msisdn, string $oldIccid, string $newIccid): SupplierResult
+    {
+        $raw = $this->client->change('SwapESN', ['mdn' => $msisdn, 'newesn' => $newIccid, 'oldesn' => $oldIccid]);
+
+        return $this->neutral($raw, fn (array $r) => ['msisdn' => $msisdn, 'iccid' => self::first($r, ['esn', 'ESN']) ?? $newIccid]);
+    }
+
+    /** SwapMDN (3.5): mdn, sim, imei (optional), newZip; the answer's NewMDN. */
+    public function changeNumber(string $msisdn, string $iccid, string $zip, ?string $imei = null): SupplierResult
+    {
+        $raw = $this->client->change('SwapMDN', array_filter(['mdn' => $msisdn, 'sim' => $iccid, 'imei' => $imei, 'newZip' => $zip], fn ($v) => $v !== null && $v !== ''));
+
+        return $this->neutral($raw, fn (array $r) => ['msisdn' => preg_replace('/\D/', '', (string) self::first($r, ['NewMDN', 'newMDN', 'newmdn']))]);
+    }
+
+    /** Reconnect (3.8): mdn, ESN, imei, plan, zip, BillingCode, E911ADDRESS. */
+    public function reconnect(string $msisdn, string $iccid, string $planCode, string $zip, ?string $billingCode = null, ?Address $e911 = null): SupplierResult
+    {
+        $raw = $this->client->change('Reconnect', array_filter(['mdn' => $msisdn, 'ESN' => $iccid, 'plan' => $planCode, 'zip' => $zip,
+            'BillingCode' => $billingCode, 'E911ADDRESS' => self::e911Block($e911)], fn ($v) => $v !== null && $v !== '' && $v !== []));
+
+        return $this->neutral($raw, fn (array $r) => ['msisdn' => $msisdn, 'iccid' => self::first($r, ['esn', 'ESN']) ?? $iccid, 'status' => 'active']);
+    }
+
+    /** QueryHLR (3.14), read-only: mdn, sim. */
+    public function queryHlr(string $msisdn, string $iccid): SupplierResult
+    {
+        $raw = $this->client->query('QueryHLR', ['mdn' => $msisdn, 'sim' => $iccid]);
+
+        return $this->neutral($raw, fn (array $r) => ['msisdn' => Client::text($r['mdn'] ?? '') ?: $msisdn, 'iccid' => Client::text($r['sim'] ?? '') ?: $iccid,
+            'imei' => Client::text($r['IMEI'] ?? '') ?: null, 'imsi' => Client::text($r['IMSI'] ?? '') ?: null,
+            'sim_status' => Client::text($r['SIMSTATUS'] ?? '') ?: null,
+            'features' => array_values(array_filter(array_map(fn ($s) => Client::text($s['soc'] ?? ''), self::list($r['socs'] ?? []))))]);
+    }
+
+    /** ResetVoicemailPassword (3.15): mdn, sim. */
+    public function resetVoicemail(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->neutral($this->client->change('ResetVoicemailPassword', ['mdn' => $msisdn, 'sim' => $iccid]), fn () => ['msisdn' => $msisdn]);
+    }
+
+    /** ResetVoicemailLanguage (3.32): mdn, sim, language ENGL / SPAN. */
+    public function voicemailLanguage(string $msisdn, string $iccid, string $language): SupplierResult
+    {
+        return $this->neutral($this->client->change('ResetVoicemailLanguage', ['mdn' => $msisdn, 'sim' => $iccid, 'language' => $language === 'es' ? 'SPAN' : 'ENGL']),
+            fn () => ['msisdn' => $msisdn, 'language' => $language]);
+    }
+
+    /** CancelDeviceLocation (3.23): mdn, esn. */
+    public function cancelDeviceLocation(string $msisdn, string $iccid): SupplierResult
+    {
+        return $this->neutral($this->client->change('CancelDeviceLocation', ['mdn' => $msisdn, 'esn' => $iccid]), fn () => ['msisdn' => $msisdn]);
     }
 
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult

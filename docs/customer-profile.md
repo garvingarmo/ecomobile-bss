@@ -97,3 +97,23 @@ the family plan is also changed in Telgoo5's screens. the same functions for lin
 | Admin (`admin`) | Everything, including settings, plans, editing accounts and IDs, activations |
 
 `php artisan staff:create <email> --role=csr_manager --set-role` changes an existing account's role.
+
+## Line changes for lines the BSS runs (Dec 14 2026)
+
+Lines the BSS runs (not Telgoo5's) are changed straight at the carrier from the profile's Line actions
+(`staff.lines.change`, `LineChangeController` → `LineService`). CSR Manager and admin. Each one needs the carrier
+function switched on under Carriers → PWG → Functions.
+
+| Action | Carrier function | PWG request |
+|---|---|---|
+| SIM / eSIM swap (asked by one, approved by another CSR Manager) | change_sim (+ sim_status for the SIM check) | SwapESN |
+| Number change (new number in a ZIP's area) | change_number | SwapMDN |
+| Device swap (device check, then the IMEI is kept) | device_check | QueryDevice |
+| Voicemail password reset / language | voicemail | ResetVoicemailPassword / ResetVoicemailLanguage |
+| Network reset / network lookup (read only) | network_tools | CancelDeviceLocation / QueryHLR |
+| Cancel line (authenticator code) | deactivate | Disconnect |
+| Reconnect (within the plan's number retention days; plan price + reactivation fee from the wallet) | reactivate | Reconnect |
+
+- eSIM swap with no ICCID takes the next free eSIM of the carrier from inventory; the new QR is then under eSIM QR.
+  The new SIM is reserved, marked used on success (sent to Check if the carrier refuses); the old SIM is voided.
+- Reconnect: the wallet is debited first and given back if the carrier refuses.

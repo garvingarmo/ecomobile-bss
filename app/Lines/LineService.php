@@ -730,6 +730,254 @@ class LineService
         $line->update(['billing_code_id' => $codeId]);
     }
 
+    // ---- Line changes for lines the BSS runs (owner, Dec 14 2026: PWG line functions) ----
+
+    /**
+     * SIM or eSIM swap (after a CSR Manager approved the request): the number stays, the line moves to the new SIM.
+     * An eSIM swap with no ICCID takes the next free eSIM of the carrier from inventory; its QR is then on the profile.
+     * The new SIM is reserved first and marked used when the carrier confirms; the old one is voided in inventory.
+     */
+    public function swapSim(Line $line, ?string $newIccid, bool $esim, string $by, string $why): string
+    {
+        self::notTelgoo5($line);
+        $this->inServiceOrSuspended($line);
+        $carrier = $line->carrier;
+        $ref = 'line-'.$line->id;
+        $newIccid = preg_replace('/\D/', '', (string) $newIccid);
+        $reservation = null;
+        if ($newIccid === '') {
+            if (! $esim) {
+                throw new LineProblem('Enter the new SIM number (ICCID).');
+            }
+            $r = $this->inventory->reserveNextEsim($carrier->code, $ref, $by);
+            if (! $r->ok) {
+                throw new LineProblem($r->reason === 'pool_empty' ? "No free {$carrier->name} eSIM left in inventory." : "No eSIM could be taken from inventory ({$r->reason}): try again.");
+            }
+            [$newIccid, $reservation] = [$r->sim->iccid, $r->reservation];
+        } else {
+            if ($newIccid === $line->iccid) {
+                throw new LineProblem('That is the SIM the line already has.');
+            }
+            if (Line::where('iccid', $newIccid)->where('id', '!=', $line->id)->whereNotIn('status', ['failed', 'deactivated'])->exists()) {
+                throw new LineProblem("SIM {$newIccid} is already on another line.");
+            }
+            $check = $this->simCheck($carrier, $newIccid);
+            $this->event($line, 'call', 'SIM check for the swap: '.$check, ['iccid' => $newIccid], $by);
+            if ($this->inventory->find($newIccid) !== null) {
+                $r = $this->inventory->reserve($newIccid, $ref, $by);
+                if (! $r->ok) {
+                    throw new LineProblem("SIM {$newIccid} is not available in inventory ({$r->reason}).");
+                }
+                $reservation = $r->reservation;
+            }
+        }
+
+        $old = $line->iccid;
+        try {
+            $this->step($line, 'change_sim', 'SIM swap to …'.substr($newIccid, -6), $by,
+                fn (Supplier $s) => $s->swapSim((string) $line->msisdn, $old, $newIccid));
+        } catch (LineProblem $e) {
+            if ($reservation) {
+                $this->inventory->markCheck($reservation, 'SIM swap for '.$ref.' not done: '.mb_substr($e->getMessage(), 0, 150), $by);
+            }
+            throw $e;
+        }
+        if ($reservation) {
+            $this->inventory->markUsed($reservation, $ref, $by);
+        }
+        \App\Models\Sim::where('iccid', $old)->where('status', \App\Inventory\SimStatus::Used)
+            ->update(['status' => \App\Inventory\SimStatus::Void, 'note' => mb_substr("Swapped off {$ref}: {$why}", 0, 255)]);
+        $isEsim = \App\Models\Sim::where('iccid', $newIccid)->value('type') === 'esim' || ($esim && $reservation !== null);
+        $line->update(['iccid' => $newIccid, 'is_esim' => $isEsim, 'attention' => null]);
+        $this->event($line, 'sim_swapped', ($isEsim ? 'eSIM' : 'SIM').' swap: now on …'.substr($newIccid, -6).' (was …'.substr($old, -6).')',
+            ['old_iccid' => $old, 'new_iccid' => $newIccid, 'reason' => $why], $by);
+
+        return ($isEsim ? 'eSIM' : 'SIM')." swap done: the line is now on {$newIccid}".($isEsim ? '; the eSIM QR is on the profile (eSIM QR).' : '.');
+    }
+
+    /** A new number for the line in the ZIP's area (the old number is given up). Returns the new number. */
+    public function changeNumber(Line $line, string $zip, string $by, string $why): string
+    {
+        self::notTelgoo5($line);
+        $this->inServiceOrSuspended($line);
+        if (! preg_match('/^\d{5}$/', $zip)) {
+            throw new LineProblem('Enter a 5-digit ZIP for the new number.');
+        }
+        $old = (string) $line->msisdn;
+        $r = $this->step($line, 'change_number', 'Number change in ZIP '.$zip, $by,
+            fn (Supplier $s) => $s->changeNumber($old, $line->iccid, $zip, $line->imei ?: null));
+        $new = preg_replace('/\D/', '', (string) ($r->data['msisdn'] ?? ''));
+        if (strlen($new) !== 10) {
+            $line->update(['attention' => 'Number changed at the carrier, but the new number did not come back: check the line at the carrier and enter it.']);
+            $this->event($line, 'alert', 'Number change: no new number in the answer', ['old_msisdn' => $old, 'transaction_id' => $r->transactionId], $by);
+            throw new LineProblem('The carrier changed the number but did not send the new one: check the line at the carrier.');
+        }
+        if (Line::where('msisdn', $new)->where('id', '!=', $line->id)->exists()) {
+            $line->update(['attention' => "New number {$new} is on another BSS line record: check both."]);
+            throw new LineProblem("The new number {$new} is on another BSS line record: check both.");
+        }
+        $line->update(['msisdn' => $new, 'zip' => $zip, 'attention' => null]);
+        $this->event($line, 'number_changed', 'Number changed from '.\App\Support\Fmt::phone($old).' to '.$line->number(), ['old_msisdn' => $old, 'new_msisdn' => $new, 'zip' => $zip, 'reason' => $why], $by);
+
+        return 'New number: '.$line->number().'.';
+    }
+
+    /** A new phone on the line: the carrier's device check first (refused or unsupported stops), then the IMEI is kept. */
+    public function changeDevice(Line $line, string $imei, string $by): string
+    {
+        self::notTelgoo5($line);
+        $imei = preg_replace('/\D/', '', $imei);
+        if (strlen($imei) < 14 || strlen($imei) > 16) {
+            throw new LineProblem('Enter the 15-digit IMEI (dial *#06# on the phone).');
+        }
+        $d = $this->deviceCheck($line->carrier, $imei);
+        if (($d['supported'] ?? true) === false) {
+            throw new LineProblem('This phone does not work on the network'.(! empty($d['reason']) ? ': '.$d['reason'] : '').'.');
+        }
+        $model = trim(($d['make'] ?? '').' '.($d['model'] ?? '')) ?: null;
+        $old = $line->imei;
+        $line->update(['imei' => $imei, 'make_model' => $model ? mb_substr($model, 0, 100) : $line->make_model]);
+        $this->event($line, 'device_changed', 'New phone'.($model ? ": {$model}" : '').' (IMEI …'.substr($imei, -4).')', ['old_imei' => $old, 'new_imei' => $imei,
+            'esim' => $d['esim'] ?? null, 'wifi_calling' => $d['wifi_calling'] ?? null], $by);
+
+        return 'New phone recorded'.($model ? ": {$model}" : '').(($d['esim'] ?? null) === true ? ' (eSIM capable)' : '').'.';
+    }
+
+    public function resetVoicemail(Line $line, string $by): string
+    {
+        self::notTelgoo5($line);
+        $this->step($line, 'voicemail', 'Voicemail password reset', $by, fn (Supplier $s) => $s->resetVoicemail((string) $line->msisdn, $line->iccid));
+        $line->update(['attention' => null]);
+        $this->event($line, 'voicemail', 'Voicemail password reset', [], $by);
+
+        return 'Voicemail password reset: the customer sets a new one when they next call voicemail.';
+    }
+
+    public function voicemailLanguage(Line $line, string $language, string $by): string
+    {
+        self::notTelgoo5($line);
+        $language = $language === 'es' ? 'es' : 'en';
+        $name = $language === 'es' ? 'Spanish' : 'English';
+        $this->step($line, 'voicemail', 'Voicemail language '.$name, $by, fn (Supplier $s) => $s->voicemailLanguage((string) $line->msisdn, $line->iccid, $language));
+        $line->update(['attention' => null]);
+        $this->event($line, 'voicemail', 'Voicemail language set to '.$name, [], $by);
+
+        return "Voicemail language set to {$name}.";
+    }
+
+    /** Network reset: the carrier forgets where the phone is registered; the customer restarts the phone. */
+    public function networkReset(Line $line, string $by): string
+    {
+        self::notTelgoo5($line);
+        $this->step($line, 'network_tools', 'Network reset', $by, fn (Supplier $s) => $s->cancelDeviceLocation((string) $line->msisdn, $line->iccid));
+        $line->update(['attention' => null]);
+        $this->event($line, 'network_reset', 'Network reset (device location cleared)', [], $by);
+
+        return 'Network reset sent: ask the customer to turn the phone off and on.';
+    }
+
+    /** What the network holds for the line (read-only): IMEI, IMSI, SIM status and features. */
+    public function queryHlr(Line $line, string $by): array
+    {
+        self::notTelgoo5($line);
+        $r = $this->step($line, 'network_tools', 'Network lookup (HLR)', $by, fn (Supplier $s) => $s->queryHlr((string) $line->msisdn, $line->iccid));
+
+        return $r->data;
+    }
+
+    /** Cancels the line at the carrier (Disconnect). The number can come back within the plan's number retention days. */
+    public function cancel(Line $line, string $by, string $why): string
+    {
+        self::notTelgoo5($line);
+        if (! in_array($line->status, ['active', 'hotlined', 'suspended', 'pending_payment'], true)) {
+            throw new LineProblem("A {$line->status} line cannot be cancelled.");
+        }
+        $this->step($line, 'deactivate', 'Disconnect', $by, fn (Supplier $s) => $s->deactivate((string) $line->msisdn, $line->iccid));
+        $line->update(['status' => 'deactivated', 'attention' => null]);
+        $days = $line->plan?->lifecycle()['number_retention_days']['value'] ?? 0;
+        $this->event($line, 'deactivated', 'Line cancelled: '.$why.($days ? " (number kept {$days} days)" : ''), ['reason' => $why], $by);
+
+        return 'Line cancelled at the carrier.'.($days ? " The number can be reconnected until ".now()->addDays($days)->format('M j, Y').'.' : '');
+    }
+
+    /** When a cancelled line was disconnected (its latest cancel event), or null. */
+    public function deactivatedAt(Line $line): ?\Illuminate\Support\Carbon
+    {
+        $at = LineEvent::where('line_id', $line->id)->where('event', 'deactivated')->latest('id')->value('created_at');
+
+        return $at ? \Illuminate\Support\Carbon::parse($at) : null;
+    }
+
+    /** The last day a cancelled line can be reconnected (plan's number retention days), or null when it cannot. */
+    public function reconnectUntil(Line $line): ?\Illuminate\Support\Carbon
+    {
+        $at = $line->status === 'deactivated' ? $this->deactivatedAt($line) : null;
+        $days = $line->plan?->lifecycle()['number_retention_days']['value'] ?? 0;
+
+        return $at && $days > 0 ? $at->copy()->addDays($days) : null;
+    }
+
+    /**
+     * Reconnects a cancelled line within the retention window, on $plan: the plan's price and the reactivation fee are
+     * debited from the wallet first and given back if the carrier refuses.
+     */
+    public function reconnect(Line $line, Plan $plan, string $by, string $channel = 'staff'): string
+    {
+        self::notTelgoo5($line);
+        $until = $this->reconnectUntil($line);
+        if ($line->status !== 'deactivated') {
+            throw new LineProblem("A {$line->status} line does not need a reconnect.");
+        }
+        if ($until === null || $until->isPast()) {
+            throw new LineProblem('The number is past its retention window: it cannot be reconnected.');
+        }
+        $customer = $line->customer ?? throw new LineProblem('This line has no account.');
+        $cp = $this->carrierPlan($plan, $line->carrier);
+        $this->ready($line->carrier, 'reactivate');
+        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan, false)['total'];
+        $fee = (int) ($plan->lifecycle()['reactivation_fee_cents']['value'] ?? 0);
+        $wallet = app(\App\Billing\Wallet::class);
+        if ($wallet->balance($customer) < $price + $fee) {
+            throw new LineProblem('The wallet has '.\App\Support\Fmt::money($wallet->balance($customer)).'; the reconnect needs '.\App\Support\Fmt::money($price + $fee)
+                .($fee > 0 ? ' (plan '.\App\Support\Fmt::money($price).' + reactivation fee '.\App\Support\Fmt::money($fee).')' : '').'. Add a payment first.');
+        }
+        try {
+            $wallet->debit($customer, $price, 'restore', $by, $channel, null, $line->id, 'Reconnect: '.$plan->code.' for '.$line->number());
+        } catch (\App\Billing\InsufficientFunds $e) {
+            throw new LineProblem($e->getMessage().' Add a payment first.');
+        }
+        if ($fee > 0) {
+            try {
+                $wallet->debit($customer, $fee, 'fee', $by, $channel, null, $line->id, 'Reactivation fee for '.$line->number());
+            } catch (\App\Billing\InsufficientFunds $e) {
+                $wallet->credit($customer, $price, 'reversal', $by, $channel, null, $line->id, null, 'Reconnect not done: fee not covered');
+                throw new LineProblem($e->getMessage().' Add a payment first.');
+            }
+        }
+        try {
+            $state = ServiceZip::where('zip', $line->zip)->value('state') ?? $customer->state;
+            $this->step($line, 'reactivate', 'Reconnect on plan '.$cp->code, $by, fn (Supplier $s) => $s->reconnect((string) $line->msisdn, $line->iccid,
+                $cp->code, (string) $line->zip, $cp->billingCode?->code, $this->lineE911($line)));
+        } catch (Throwable $e) {
+            $wallet->credit($customer, $price + $fee, 'reversal', $by, $channel, null, $line->id, null, 'Reconnect not done: '.mb_substr($e->getMessage(), 0, 150));
+            throw $e instanceof LineProblem ? $e : new LineProblem($e->getMessage(), 0, $e);
+        }
+        $line->update(['status' => 'active', 'hotlined' => false, 'plan_id' => $plan->id, 'carrier_plan_id' => $cp->id,
+            'home_billing_code_id' => $cp->billing_code_id, 'billing_code_id' => $cp->billing_code_id,
+            'paid_through' => $this->periodEnd($plan), 'suspended_at' => null, 'attention' => null]);
+        $this->event($line, 'reconnected', 'Reconnected on '.$plan->name.' until '.$line->paid_through->format('M j, Y'),
+            ['carrier_plan' => $cp->code, 'price' => $price, 'fee' => $fee], $by);
+
+        return 'Reconnected on '.$plan->name.' until '.$line->paid_through->format('M j, Y').'.';
+    }
+
+    private function inServiceOrSuspended(Line $line): void
+    {
+        if (! in_array($line->status, ['active', 'hotlined', 'suspended', 'pending_payment'], true) || ! $line->msisdn) {
+            throw new LineProblem("A {$line->status} line cannot be changed this way.");
+        }
+    }
+
     /** One carrier call that must succeed; otherwise the line keeps the reason and the flow stops. */
     private function step(Line $line, string $function, string $what, string $by, callable $fn): SupplierResult
     {

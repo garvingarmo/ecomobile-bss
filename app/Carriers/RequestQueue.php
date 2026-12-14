@@ -262,7 +262,7 @@ class RequestQueue
             'changeBillingCode' => $s->changeBillingCode($a['msisdn'], $a['billing_code']),
             'suspend' => $s->suspend($a['msisdn']),
             'restore' => $s->restore($a['msisdn']),
-            'deactivate' => $s->deactivate($a['msisdn']),
+            'deactivate' => $s->deactivate($a['msisdn'], $a['iccid'] ?? null),
             'updateE911' => $s->updateE911($a['msisdn'], self::address($a['address']), $a['iccid'] ?? null),
             'adjustBalance' => $s->adjustBalance($a['msisdn'], $a['iccid'], $a['unit'], (int) $a['amount']),
             default => throw new InvalidArgumentException("No call for {$method}."),

@@ -91,9 +91,44 @@ class ThreeTwoOneSupplier implements Supplier
         throw NotConfirmedYet::for('321', 'RestoreSubscriber');
     }
 
-    public function deactivate(string $msisdn): SupplierResult
+    public function deactivate(string $msisdn, ?string $iccid = null): SupplierResult
     {
         throw NotConfirmedYet::for('321', 'DeActivateSubscriber');
+    }
+
+    public function swapSim(string $msisdn, string $oldIccid, string $newIccid): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'ChangeSIM');
+    }
+
+    public function changeNumber(string $msisdn, string $iccid, string $zip, ?string $imei = null): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'ChangeMDN');
+    }
+
+    public function reconnect(string $msisdn, string $iccid, string $planCode, string $zip, ?string $billingCode = null, ?\App\Suppliers\Address $e911 = null): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'ReactivateSubscriber');
+    }
+
+    public function queryHlr(string $msisdn, string $iccid): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'QueryNetwork');
+    }
+
+    public function resetVoicemail(string $msisdn, string $iccid): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'ResetVMPassword');
+    }
+
+    public function voicemailLanguage(string $msisdn, string $iccid, string $language): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'voicemail language');
+    }
+
+    public function cancelDeviceLocation(string $msisdn, string $iccid): SupplierResult
+    {
+        throw NotConfirmedYet::for('321', 'CancelDeviceLocation');
     }
 
     public function updateE911(string $msisdn, Address $address, ?string $iccid = null): SupplierResult

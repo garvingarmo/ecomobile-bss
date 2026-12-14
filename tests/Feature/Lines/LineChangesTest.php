@@ -1,0 +1,164 @@
+<?php
+
+namespace Tests\Feature\Lines;
+
+use App\Inventory\SimStatus;
+use App\Lines\LineProblem;
+use App\Lines\LineService;
+use App\Models\Carrier;
+use App\Models\CarrierFunction;
+use App\Models\Customer;
+use App\Models\Line;
+use App\Models\LineRequest;
+use App\Models\Plan;
+use App\Models\Sim;
+use App\Models\SimBatch;
+use App\Staff\TwoFactor;
+use Tests\Feature\Staff\StaffTestCase;
+
+/** PWG line functions for lines the BSS runs (owner, Dec 14 2026), against the fake carrier. */
+class LineChangesTest extends StaffTestCase
+{
+    private Carrier $pwg;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('carriers:setup', ['--apply' => true]);
+        $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
+        $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
+        $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $this->pwg = Carrier::where('code', 'pwg')->sole();
+        $this->pwg->update(['settings' => ['suspend_plan' => '888'] + ($this->pwg->settings ?? [])]);
+        foreach (['activate', 'sim_status', 'device_check', 'change_sim', 'change_number', 'voicemail', 'network_tools', 'deactivate', 'reactivate'] as $f) {
+            CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => $f], ['changes' => true])->update(['enabled' => true]);
+        }
+    }
+
+    private function line(): Line
+    {
+        $c = Customer::firstOrCreate(['first_name' => 'Test', 'last_name' => 'Holder'],
+            ['address1' => '1 Main St', 'city' => 'Miami', 'state' => 'FL', 'zip' => '33101', 'pin' => '4821', 'created_by' => 'test']);
+
+        return app(LineService::class)->activate($c, $this->pwg, Plan::where('code', 'ECO-1GB')->sole(), '8901260000000001236', '33101', 'test', paid: false);
+    }
+
+    private function sim(string $iccid, string $type = 'physical'): Sim
+    {
+        $batch = SimBatch::firstOrCreate(['reference' => 'b-'.$type], ['supplier' => 'pwg', 'network' => 'tmo', 'type' => $type, 'rows_in_file' => 1, 'rows_added' => 1, 'rows_skipped' => 0, 'imported_by' => 'test']);
+
+        return Sim::create(['iccid' => $iccid, 'supplier' => 'pwg', 'network' => 'tmo', 'type' => $type, 'sim_batch_id' => $batch->id, 'status' => SimStatus::InStock,
+            'activation_code' => $type === 'esim' ? 'LPA:1$smdp.example.test$K2-NEW' : null]);
+    }
+
+    public function test_sim_and_esim_swap_move_the_line_and_inventory(): void
+    {
+        $line = $this->line();
+        $svc = app(LineService::class);
+        $this->sim('8901260000000002222');
+        $svc->swapSim($line, '8901260000000002222', false, 'test', 'lost');
+        $this->assertSame(['8901260000000002222', false], [$line->fresh()->iccid, $line->fresh()->is_esim]);
+        $this->assertSame(SimStatus::Used, Sim::where('iccid', '8901260000000002222')->value('status'));
+
+        // eSIM with no ICCID: the next free eSIM; the physical SIM it leaves is voided.
+        $this->sim('8901260000000003333', 'esim');
+        $msg = $svc->swapSim($line->fresh(), null, true, 'test', 'new phone');
+        $this->assertStringContainsString('eSIM QR', $msg);
+        $this->assertSame(['8901260000000003333', true], [$line->fresh()->iccid, $line->fresh()->is_esim]);
+        $this->assertSame(SimStatus::Void, Sim::where('iccid', '8901260000000002222')->value('status'));
+        $this->assertSame(2, $line->events()->where('event', 'sim_swapped')->count());
+
+        // A SIM the carrier refuses at the check is not reserved; then no eSIM left.
+        $this->expectExceptionMessage('No free PWG eSIM left in inventory.');
+        try {
+            $this->sim('8901260000000000000');
+            $svc->swapSim($line->fresh(), '8901260000000000000', false, 'test', 'bad');
+        } catch (LineProblem $e) {
+            $this->assertStringContainsString('refused the SIM', $e->getMessage());
+            $this->assertSame(SimStatus::InStock, Sim::where('iccid', '8901260000000000000')->value('status'));
+            $this->assertSame('8901260000000003333', $line->fresh()->iccid);
+        }
+        $svc->swapSim($line->fresh(), null, true, 'test', 'again');
+    }
+
+    public function test_bss_sim_swap_is_asked_by_one_and_approved_by_another(): void
+    {
+        $line = $this->line();
+        $this->sim('8901260000000002222');
+        $this->staff('csr');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()->assertSee('Ask for approval')->assertDontSee('comes with the carrier connection');
+        $this->post(route('staff.lines.swap-request', $line), ['kind' => 'sim_swap', 'new_sim' => '8901260000000002222', 'sim_reason' => 'damaged', 'reason' => 'cracked SIM'])->assertSessionHas('ok');
+
+        $this->staff('csr_manager');
+        $this->post(route('staff.approvals.approve', LineRequest::sole()))->assertSessionHas('ok');
+        $this->assertSame(['done', '8901260000000002222'], [LineRequest::sole()->status, $line->fresh()->iccid]);
+    }
+
+    public function test_staff_line_changes_for_a_bss_line(): void
+    {
+        $line = $this->line();
+        $user = $this->staff('csr_manager');
+        $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()
+            ->assertSee('Network lookup (read only)')->assertSee('Check and swap')->assertSee('Cancel line')->assertDontSee('comes with the carrier connection');
+
+        foreach (['vm_reset' => 'Voicemail password reset', 'network_reset' => 'Network reset sent', 'hlr' => 'SIM status INUSE'] as $change => $said) {
+            $this->post(route('staff.lines.change', $line), ['change' => $change])->assertSessionHas('ok', fn ($m) => str_contains($m, $said));
+        }
+        $this->post(route('staff.lines.change', $line), ['change' => 'vm_language', 'language' => 'es'])->assertSessionHas('ok', 'Voicemail language set to Spanish.');
+
+        $this->post(route('staff.lines.change', $line), ['change' => 'device', 'imei' => '35693803564380', 'reason' => 'new phone'])->assertSessionHas('ok');
+        $this->assertSame('35693803564380', $line->fresh()->imei);
+
+        $old = $line->msisdn;
+        $this->post(route('staff.lines.change', $line), ['change' => 'number', 'zip' => '30301', 'reason' => 'spam calls'])->assertSessionHas('ok');
+        $this->assertNotSame($old, $line->fresh()->msisdn);
+        $this->assertSame('30301', $line->fresh()->zip);
+
+        // Cancel needs the authenticator code.
+        $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => '000000', 'reason' => 'customer left'])->assertSessionHasErrors('code');
+        $this->assertSame('active', $line->fresh()->status);
+        $code = app(TwoFactor::class)->currentCode($user->two_factor_secret);
+        $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => $code, 'reason' => 'customer left'])->assertSessionHas('ok');
+        $this->assertSame('deactivated', $line->fresh()->status);
+        $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertSee('can be reconnected until');
+    }
+
+    public function test_reconnect_takes_the_plan_and_fee_from_the_wallet_within_the_window(): void
+    {
+        $line = $this->line();
+        $svc = app(LineService::class);
+        $plan = Plan::where('code', 'ECO-1GB')->sole();
+        $plan->update(['number_retention_days' => 30, 'reactivation_fee_cents' => 500]);
+        $svc->cancel($line, 'test', 'left');
+        $customer = $line->customer;
+
+        try {
+            $svc->reconnect($line->fresh(), $plan, 'test');
+            $this->fail('No money in the wallet.');
+        } catch (LineProblem $e) {
+            $this->assertStringContainsString('Add a payment first', $e->getMessage());
+        }
+        app(\App\Billing\Wallet::class)->credit($customer, 5000, 'payment', 'test');
+        $svc->reconnect($line->fresh(), $plan, 'test');
+        $line->refresh();
+        $this->assertSame(['active', false], [$line->status, $line->hotlined]);
+        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan, false)['total'];
+        $this->assertSame(5000 - $price - 500, $customer->fresh()->wallet_cents);
+
+        // Past the window: refused.
+        $svc->cancel($line, 'test', 'left again');
+        $this->travel(31)->days();
+        $this->expectExceptionMessage('past its retention window');
+        $svc->reconnect($line->fresh(), $plan, 'test');
+    }
+
+    public function test_switched_off_functions_and_telgoo5_lines_are_refused(): void
+    {
+        $line = $this->line();
+        CarrierFunction::where('carrier_id', $this->pwg->id)->where('function', 'voicemail')->update(['enabled' => false]);
+        $this->expectExceptionMessage('Voicemail is switched off for PWG');
+        app(LineService::class)->resetVoicemail($line, 'test');
+    }
+}

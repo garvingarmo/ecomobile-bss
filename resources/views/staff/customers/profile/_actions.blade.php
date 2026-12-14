@@ -1,7 +1,8 @@
 {{--
     Line actions, the same cards for every line (owner, Dec 9 2026): a line flagged as run by Telgoo5 sends them to Telgoo5,
     any other line to the BSS. CSR Managers (and admins) change lines; CSR staff can ask for a SIM / eSIM swap (another admin approves).
-    Expects $l (the line), $t5Line, $c, $esim. Line changes: CSR Manager and admin.
+    Expects $l (the line), $t5Line, $c, $esim. Line changes: CSR Manager and admin. BSS lines post to staff.lines.change
+    (LineChangeController); SIM / eSIM swaps go through the two-person request for both kinds of line.
 --}}
 @php
     $manager = auth()->user()->hasRole('csr_manager');
@@ -16,6 +17,8 @@
         : \App\Http\Controllers\Staff\LineController::plans($l->carrier_id);
     $currentPlanCode = $t5Line ? ($l->t5_data['plan_code'] ?? null) : null;
     $pendingSwap = \App\Models\LineRequest::with('requester')->where('line_id', $l->id)->where('status', 'pending')->first();
+    $bssReady = ! $t5Line && $n && $inService;   // a line the BSS runs, in service: changes go straight to the carrier
+    $reconnectUntil = ! $t5Line && $l->status === 'deactivated' ? app(\App\Lines\LineService::class)->reconnectUntil($l) : null;
     $reasonField = '<input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">';
 @endphp
 <div class="full">
@@ -109,8 +112,20 @@
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Send</button>
                     </form>
+                @elseif ($bssReady)
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Send this to the carrier for {{ $l->number() }}?" class="pf-form">@csrf
+                        <select name="change" aria-label="What">
+                            <option value="vm_reset">Voicemail password reset</option>
+                            <option value="vm_language">Voicemail language</option>
+                            <option value="network_reset">Network reset</option>
+                            <option value="hlr">Network lookup (read only)</option>
+                        </select>
+                        <select name="language" aria-label="Voicemail language"><option value="en">English</option><option value="es">Spanish</option></select>
+                        <button class="btn ghost" type="submit">Send</button>
+                    </form>
+                    <p class="muted" style="margin:6px 0 0;font-size:12px">The language is used only for "Voicemail language".</p>
                 @else
-                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                    <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
             </x-section>
 
@@ -124,8 +139,16 @@
                         <button class="btn ghost" type="submit">Swap device</button>
                         @error('imei')<div class="err">{{ $message }}</div>@enderror
                     </form>
+                @elseif ($bssReady)
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Check the new phone and put it on {{ $l->number() }}?" class="pf-form">@csrf
+                        <input type="hidden" name="change" value="device">
+                        <input type="text" name="imei" inputmode="numeric" maxlength="16" required placeholder="New IMEI (dial *#06#)" aria-label="New IMEI">
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Check and swap</button>
+                        @error('imei')<div class="err">{{ $message }}</div>@enderror
+                    </form>
                 @else
-                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                    <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
             </x-section>
 
@@ -163,7 +186,7 @@
                         <div class="form-foot"><button class="btn" type="submit">Send port-in</button></div>
                     </form>
                 @else
-                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: the number is brought in when the line is activated (Port in on the activation form).' }}</p>
                 @endif
             </x-section>
 
@@ -175,8 +198,16 @@
                         {!! $reasonField !!}
                         <button class="btn ghost" type="submit">Change number</button>
                     </form>
+                @elseif ($bssReady)
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Give {{ $l->number() }} a NEW phone number? The current number is lost." class="pf-form">@csrf
+                        <input type="hidden" name="change" value="number">
+                        <input type="text" name="zip" inputmode="numeric" maxlength="5" required value="{{ $l->zip }}" placeholder="ZIP for the new number" aria-label="ZIP">
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Change number</button>
+                        @error('zip')<div class="err">{{ $message }}</div>@enderror
+                    </form>
                 @else
-                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                    <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
             </x-section>
         @endif
@@ -189,17 +220,17 @@
                 @elseif ($manager)
                     <a class="btn sm" href="{{ route('staff.approvals') }}">Approvals</a>
                 @endif
-            @elseif ($t5Line && $n && $inService)
+            @elseif (($t5Line && $n && $inService) || $bssReady)
                 <form method="post" action="{{ route('staff.lines.swap-request', $l) }}" class="pf-form">@csrf
                     <select name="kind" aria-label="SIM or eSIM"><option value="sim_swap">New physical SIM</option><option value="esim_swap">New eSIM</option></select>
-                    <input type="text" name="new_sim" inputmode="numeric" maxlength="22" placeholder="New SIM number (physical)" aria-label="New SIM number">
+                    <input type="text" name="new_sim" inputmode="numeric" maxlength="22" placeholder="{{ $t5Line ? 'New SIM number (physical)' : 'New SIM number (eSIM: empty takes the next free one)' }}" aria-label="New SIM number">
                     <select name="sim_reason" aria-label="Why">@foreach (\App\Telgoo5\Bridge::SIM_REASONS as $k => [$label])<option value="{{ $k }}">{{ $label }}</option>@endforeach</select>
                     {!! $reasonField !!}
                     <button class="btn ghost" type="submit">Ask for approval</button>
                     @error('new_sim')<div class="err">{{ $message }}</div>@enderror
                 </form>
             @else
-                <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                <p class="empty" style="margin:0">Only a line in service.</p>
             @endif
         </x-section>
 
@@ -219,7 +250,7 @@
                 @endif
             </x-section>
 
-            <x-section title="Cancel line" lead="Disconnects the line at the carrier. The customer loses service and, after the carrier's hold, the number. Authenticator code needed.">
+            <x-section title="Cancel line" lead="Disconnects the line at the carrier. The customer loses service; the number can be reconnected within the plan's retention days. Authenticator code needed.">
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="pf-form">@csrf
                         <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="cancel">
@@ -227,8 +258,29 @@
                         {!! $reasonField !!}
                         <button class="btn danger" type="submit">Cancel line</button>
                     </form>
+                @elseif ($bssReady)
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="CANCEL {{ $l->number() }} at the carrier? The customer loses service." class="pf-form">@csrf
+                        <input type="hidden" name="change" value="cancel">
+                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        {!! $reasonField !!}
+                        <button class="btn danger" type="submit">Cancel line</button>
+                        @error('code')<div class="err">{{ $message }}</div>@enderror
+                    </form>
+                @elseif ($reconnectUntil && $reconnectUntil->isFuture())
+                    @php
+                        $reFee = (int) ($l->plan?->lifecycle()['reactivation_fee_cents']['value'] ?? 0);
+                    @endphp
+                    <p style="margin:0 0 8px">Cancelled. The number can be reconnected until <b>{{ $reconnectUntil->format('M j, Y') }}</b>: the plan price{{ $reFee ? ' and the reactivation fee ('.Fmt::money($reFee).')' : '' }} come from the account wallet.</p>
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Reconnect {{ $l->number() }}? The wallet is charged." class="pf-form">@csrf
+                        <input type="hidden" name="change" value="reconnect">
+                        <select name="plan" aria-label="Plan">@foreach ($plans as $p)<option value="{{ $p->id }}" @selected($p->id === $l->plan_id)>{{ $p->name }}</option>@endforeach</select>
+                        {!! $reasonField !!}
+                        <button class="btn" type="submit">Reconnect</button>
+                    </form>
+                @elseif (! $t5Line && $l->status === 'deactivated')
+                    <p class="empty" style="margin:0">Cancelled; past the number's retention window, so it cannot be reconnected.</p>
                 @else
-                    <p class="empty" style="margin:0">{{ $t5Line ? 'Only a line in service.' : 'For lines the BSS runs: comes with the carrier connection.' }}</p>
+                    <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
             </x-section>
         @endif
