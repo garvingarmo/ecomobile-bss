@@ -25,8 +25,12 @@
             <a class="crumb" href="{{ route('staff.customers') }}">← Customers</a>
             {{-- the caller check, top right of the header (owner, Dec 13 2026) --}}
             @if ($v)
-                <div class="pf-caller">
-                    <span>✓ Caller {{ $v->method === 'skipped' ? 'not verified (viewing with a recorded reason)' : 'verified · '.(\App\Models\CallerVerification::METHODS[$v->method] ?? $v->method) }} · until {{ $v->expires_at->format('g:i a') }}</span>
+                @php
+                    $how = $v->method === 'skipped' ? 'Not verified' : (\App\Models\CallerVerification::METHODS[$v->method] ?? $v->method);
+                @endphp
+                <div @class(['pf-caller', 'skipped' => $v->method === 'skipped'])
+                    title="{{ $v->method === 'skipped' ? 'Caller not verified: viewing with a recorded reason' : 'Caller verified: '.$how }}, until {{ $v->expires_at->format('g:i a') }}">
+                    <span>{{ $v->method === 'skipped' ? '!' : '✓' }} {{ $how }} · until {{ $v->expires_at->format('g:i a') }}</span>
                     <form method="post" action="{{ route('staff.profile.verify.end', $c) }}">@csrf<button class="btn ghost sm" type="submit">End</button></form>
                 </div>
             @endif
