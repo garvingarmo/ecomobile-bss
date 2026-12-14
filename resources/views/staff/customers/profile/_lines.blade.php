@@ -122,7 +122,6 @@
                 <div class="feat"><span>International calling (NetworkIP)</span><span class="muted">{{ $ild ? Fmt::label($ild->status) : ($netip['message'] ?? 'Not set up') }}</span></div>
                 <div class="feat"><span>Hotline</span><span class="muted">{{ $l->hotlined ? 'On' : 'Off' }}</span></div>
             </div>
-            <p class="hint" style="margin-top:10px">Feature changes, HLR query, voicemail reset and cancel network come in the next update.</p>
         </x-section>
 
         <x-section title="Recent line history">

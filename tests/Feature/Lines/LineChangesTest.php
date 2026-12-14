@@ -103,6 +103,7 @@ class LineChangesTest extends StaffTestCase
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()
             ->assertSee('Network lookup (read only)')->assertSee('Check and swap')->assertSee('Cancel line')->assertDontSee('comes with the carrier connection');
 
+        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('Network lookup (read only)')->assertSee('Check and swap')->assertSee('Ask on the customer');
         foreach (['vm_reset' => 'Voicemail password reset', 'network_reset' => 'Network reset sent', 'hlr' => 'SIM status INUSE'] as $change => $said) {
             $this->post(route('staff.lines.change', $line), ['change' => $change])->assertSessionHas('ok', fn ($m) => str_contains($m, $said));
         }

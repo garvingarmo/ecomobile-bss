@@ -165,6 +165,10 @@
         @endif
     @endif
 
+    @if ($manager && ! $line->byTelgoo5())
+        @include('staff.lines._changes', ['l' => $line])
+    @endif
+
     @if ($admin && $line->msisdn === null && $line->status === 'active')
         <x-section title="Phone number" lead="The carrier did not send the number at activation. Enter it from the call log or the carrier's portal.">
             <form method="post" action="{{ route('staff.lines.number', $line) }}" class="inline-form">
