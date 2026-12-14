@@ -166,6 +166,9 @@ class FakeSupplier implements Supplier
         if (str_ends_with($iccid, '1001') || str_ends_with($iccid, '1236')) {
             return $this->failed('ESIM', 'No eSIM profile found for this ICCID');
         }
+        if (str_ends_with($iccid, '8614')) {   // as PWG for an eSIM already on a phone
+            return $this->failed('8011', 'eSIM Profile already completed and mapped.');
+        }
 
         return $this->ok(['esim' => true, 'activation_code' => 'LPA:1$smdp.example.test$K2-'.substr($iccid, -6), 'matching_id' => 'K2-'.substr($iccid, -6), 'state' => 'RELEASED']);
     }

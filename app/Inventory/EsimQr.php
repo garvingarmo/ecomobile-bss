@@ -70,6 +70,11 @@ final class EsimQr
         if ($r->unknown()) {
             throw new InvalidArgumentException($none.$carrier->name.' did not answer: try again in a moment.');
         }
+        if (! $r->ok() && ($r->errorCode === '8011' || str_contains(strtolower((string) $r->errorMessage), 'already completed'))) {
+            // PWG 8011 (owner's line, Dec 14 2026): the eSIM is already installed on a phone, so its QR is not given again
+            throw new InvalidArgumentException('This eSIM is already installed on a phone ('.$carrier->name.': "'.rtrim((string) $r->errorMessage, '.').'"), so its QR cannot be shown again. '
+                .'For a new phone or a reinstall, use an eSIM swap (SIM / eSIM swap: New eSIM).');
+        }
         if (! $r->ok()) {
             throw new InvalidArgumentException($none.$carrier->name.' refused: '.rtrim((string) ($r->errorMessage ?? $r->errorCode ?? 'no reason given'), '.')
                 .($r->errorCode ? ' ('.$r->errorCode.')' : '').'. A physical SIM has no eSIM profile.');

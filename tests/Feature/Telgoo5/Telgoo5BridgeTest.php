@@ -904,10 +904,21 @@ class Telgoo5BridgeTest extends StaffTestCase
         $line = $this->bssLine(['managed_by' => 'bss']);   // ICCID …1001: a physical SIM at the fake PWG
         $line->customer->update(['managed_by' => 'bss']);
         $this->staff('admin');
-        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking'])->assertSessionHasErrors('line');
-        $this->assertStringContainsString('"eSIM profile / QR" is switched off for PWG', session('errors')->first('line'));
+        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking'])->assertSessionHasErrors(['line' =>
+            'This SIM is not in BSS inventory, so its eSIM code comes from the carrier, but "eSIM profile / QR" is switched off for PWG (Carriers → PWG → Functions).']);
         \App\Models\CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->where('function', 'esim_profile')->update(['enabled' => true]);
-        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking']);
-        $this->assertStringContainsString('PWG refused: No eSIM profile found for this ICCID (ESIM). A physical SIM has no eSIM profile.', session('errors')->first('line'));
+        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking'])->assertSessionHasErrors(['line' =>
+            'This SIM is not in BSS inventory, so its eSIM code comes from the carrier, but PWG refused: No eSIM profile found for this ICCID (ESIM). A physical SIM has no eSIM profile.']);
+    }
+
+    public function test_an_esim_already_on_a_phone_is_explained(): void
+    {
+        $line = $this->bssLine(['managed_by' => 'bss', 'iccid' => '8901240467150738614', 'is_esim' => true]);
+        $line->customer->update(['managed_by' => 'bss']);
+        \App\Models\CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->where('function', 'esim_profile')->update(['enabled' => true]);
+        $this->staff('admin');
+        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking'])->assertSessionHasErrors(['line' => 'This eSIM is already installed on a phone '
+            .'(PWG: "eSIM Profile already completed and mapped"), so its QR cannot be shown again. For a new phone or a reinstall, use an eSIM swap (SIM / eSIM swap: New eSIM).']);
+        $this->assertSame(0, \App\Models\SensitiveAccess::count());
     }
 }
