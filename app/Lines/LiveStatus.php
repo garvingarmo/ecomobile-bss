@@ -56,11 +56,13 @@ final class LiveStatus
             ],
             'Plan and balances' => [
                 'Plan' => trim(($info['plan_code'] ?? '').' · '.($info['plan_name'] ?? ''), ' ·') ?: null,
+                'Billing code at the carrier' => $info['billing_code'] ?? null,
+                'Rate plan' => $info['rate_plan'] ?? null,
                 'Plan valid to' => $info['plan_valid_to'] ?? null,
                 'Bill cycle day' => $info['bill_cycle_day'] ?? null,
-                'Talk balance' => $bal['talk'] ?? null,
-                'Text balance' => $bal['text'] ?? null,
-                'Data balance' => $bal['data'] ?? null,
+                'Talk balance' => isset($bal['talk']) && is_numeric($bal['talk']) ? number_format((float) $bal['talk']).' min' : ($bal['talk'] ?? null),
+                'Text balance' => isset($bal['text']) && is_numeric($bal['text']) ? number_format((float) $bal['text']).' texts' : ($bal['text'] ?? null),
+                'Data balance' => isset($bal['data']) && is_numeric($bal['data']) ? self::amount('BYTE', (string) $bal['data']) : ($bal['data'] ?? null),
             ],
             'Data usage' => [
                 'Type' => $usage['type'] ?? null,
@@ -78,6 +80,10 @@ final class LiveStatus
             ],
         ];
         $sections = array_filter(array_map(fn ($f) => array_filter($f, fn ($v) => $v !== null && $v !== ''), $sections));
+        $queued = count(array_filter((array) ($info['purchases'] ?? []), fn ($p) => self::queued($p)));
+        if ($queued > 0) {
+            $sections['Plan and balances']['Queued plans'] = $queued.' (bought, not started yet: they start when the current plan ends)';
+        }
         $features = array_values(array_unique(array_merge((array) ($info['features'] ?? []), (array) ($hlr['features'] ?? []))));
         sort($features);
 
@@ -100,6 +106,14 @@ final class LiveStatus
             'SMS', 'MESSAGE', 'MESSAGES', 'UNIT', 'UNITS', 'EVENT' => number_format($n).' texts',
             default => number_format($n).' '.strtolower($uom),
         };
+    }
+
+    /** A purchase not started yet (PWG sends its dates as 0000-00-00). */
+    public static function queued(array $p): bool
+    {
+        $b = $p['balances'][0] ?? null;
+
+        return $b !== null && (empty($b['to']) || str_starts_with((string) $b['to'], '0000'));
     }
 
     private static function bytes(float $b): string

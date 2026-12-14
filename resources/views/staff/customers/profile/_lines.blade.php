@@ -85,7 +85,7 @@
                                         <tr>
                                             <td>{{ $i === 0 ? $p['name'] : '' }}</td><td class="code">{{ $i === 0 ? $p['code'] : '' }}</td>
                                             <td>{{ $b['balance'] !== '' ? \App\Lines\LiveStatus::amount($b['uom'], $b['balance']) : '–' }}</td>
-                                            <td class="muted">{{ $b['from'] ? \Illuminate\Support\Str::before($b['from'], ' ') : '' }}{{ $b['to'] ? ' → '.\Illuminate\Support\Str::before($b['to'], ' ') : '' }}</td>
+                                            <td class="muted">@if (\App\Lines\LiveStatus::queued($p))Queued, not started @else{{ $b['from'] ? \Illuminate\Support\Str::before($b['from'], ' ') : '' }}{{ $b['to'] ? ' → '.\Illuminate\Support\Str::before($b['to'], ' ') : '' }}@endif</td>
                                         </tr>
                                     @endforeach
                                 @endforeach

@@ -224,6 +224,11 @@ XML;
             array_slice($result->get('purchases'), 0, 1));
         $this->assertSame('1 min', \App\Lines\LiveStatus::amount('SECOND', '60'));
         $this->assertSame('2.00 GB', \App\Lines\LiveStatus::amount('MB', '2048'));
+        $this->assertSame('29.30 GB', \App\Lines\LiveStatus::amount('BYTE', '31457280000'));   // PWG's DATA, as on its portal
+        $this->assertSame('20,000 texts', \App\Lines\LiveStatus::amount('EVENT', '20000'));
+        $this->assertTrue(\App\Lines\LiveStatus::queued(['balances' => [['to' => '0000-00-00 00:00:00']]]));
+        $this->assertFalse(\App\Lines\LiveStatus::queued(['balances' => [['to' => '2027-01-13 02:52:14']]]));
+        $this->assertSame(['Prepaid Services', null], [$result->get('rate_plan'), $result->get('billing_code')]);
         Http::assertSent(fn (Request $r) => (string) simplexml_load_string($r->body())->request->mdn === '9045550101');
     }
 

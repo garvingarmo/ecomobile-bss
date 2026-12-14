@@ -78,6 +78,8 @@ class PwgSupplier implements Supplier
                 'carrier_status' => Client::text($r['status'] ?? '') ?: null,
                 'ocs_status' => Client::text($detail['SUBSCRIBERSTATE'] ?? '') ?: null,
                 'hotline_number' => Client::text($detail['HOTLINENUMBER'] ?? '') ?: null,
+                'billing_code' => Client::text($detail['BILLINGCODE'] ?? '') ?: null,
+                'rate_plan' => is_array($r['plan'] ?? null) ? (Client::text($r['plan']['plan'] ?? '') ?: null) : null,
                 'purchases' => array_map(fn ($p) => [
                     'name' => Client::text($p['TARIFFNAME'] ?? ''), 'code' => Client::text($p['PLANCODE'] ?? ''), 'id' => Client::text($p['PURCHASEID'] ?? ''),
                     'balances' => array_map(fn ($b) => ['uom' => Client::text($b['UOM'] ?? ''), 'balance' => Client::text($b['BALANCE'] ?? ''),
