@@ -326,4 +326,21 @@ class LineChangesTest extends StaffTestCase
         $this->assertSame(['Data used' => '0.0 MB of 29.30 GB (0%)', 'Talk used' => '0 min of 20,000 min (0%)'], \App\Lines\LiveStatus::used($line, $fresh));
         $this->assertSame([], \App\Lines\LiveStatus::used($line, [['code' => 'NOPE', 'balances' => [['uom' => 'BYTE', 'balance' => '1', 'to' => $to]]]]));
     }
+
+    public function test_high_speed_data_used_from_the_usage_answer(): void
+    {
+        $this->assertSame('12.5 GB of 50 GB (25%) · Active', \App\Lines\LiveStatus::highSpeed(['limit' => '50 GB ', 'used' => '12.5 GB ', 'usage_status' => 'ACTIVE']));
+        $this->assertSame('500 MB of 500 MB (100%) · Blocked', \App\Lines\LiveStatus::highSpeed(['limit' => '500 MB ', 'used' => '500 MB ', 'usage_status' => 'BLOCKED']));
+        $this->assertSame('0 B of 1 GB (0%) · Active', \App\Lines\LiveStatus::highSpeed(['limit' => '1 GB', 'used' => '0 B', 'usage_status' => 'ACTIVE']));
+        $this->assertSame('300 MB of 1 GB (29%)', \App\Lines\LiveStatus::highSpeed(['limit' => '1 GB', 'used' => '300 MB']));
+        $this->assertNull(\App\Lines\LiveStatus::highSpeed([]));
+
+        // On the Lines tab (the fake carrier's usage: 0 B of 1 GB, Active).
+        $line = $this->line();
+        $this->staff('csr_manager');
+        $this->linePage($line);
+        $this->post(route('staff.profile.live', [$line->customer, $line]));
+        $this->get(route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]))
+            ->assertSee('High-speed data used')->assertSee('0 B of 1 GB (0%) · Active');
+    }
 }

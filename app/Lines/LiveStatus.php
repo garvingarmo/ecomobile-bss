@@ -84,6 +84,9 @@ final class LiveStatus
         foreach (self::used($line, (array) ($info['purchases'] ?? [])) as $k => $v) {
             $sections['Plan and balances'][$k] = $v;
         }
+        if (($hs = self::highSpeed($usage)) !== null) {
+            $sections['Plan and balances']['High-speed data used'] = $hs;
+        }
         $queued = count(array_filter((array) ($info['purchases'] ?? []), fn ($p) => self::queued($p)));
         if ($queued > 0) {
             $sections['Plan and balances']['Queued plans'] = $queued.' (bought, not started yet: they start when the current plan ends)';
@@ -166,6 +169,36 @@ final class LiveStatus
         }
 
         return $out;
+    }
+
+    /**
+     * High-speed data used against its limit, as the carrier's usage answer gives it (PWG QueryUsage: LIMIT "1 GB ",
+     * USED "0 B ", USAGESTATUS), e.g. "12.4 GB of 50 GB (25%) · Active". Null when the carrier sent no limit.
+     */
+    public static function highSpeed(array $usage): ?string
+    {
+        $limit = trim((string) ($usage['limit'] ?? ''));
+        if ($limit === '') {
+            return null;
+        }
+        $used = trim((string) ($usage['used'] ?? '')) ?: '0 B';
+        $l = self::toBytes($limit);
+        $u = self::toBytes($used);
+        $pct = $l !== null && $u !== null && $l > 0 ? ' ('.(int) round(min($u, $l) / $l * 100).'%)' : '';
+        $status = trim((string) ($usage['usage_status'] ?? ''));
+
+        return $used.' of '.$limit.$pct.($status !== '' ? ' · '.ucfirst(strtolower($status)) : '');
+    }
+
+    /** "1 GB", "500 MB", "0 B", "12.5 KB" as bytes (1,024 steps, as PWG counts), or null. */
+    public static function toBytes(string $v): ?float
+    {
+        if (! preg_match('/^\s*([\d.,]+)\s*([KMGT]?B)\s*$/i', $v, $m)) {
+            return null;
+        }
+        $n = (float) str_replace(',', '', $m[1]);
+
+        return $n * (1024 ** (int) strpos('BKMGT', strtoupper($m[2])[0] === 'B' ? 'B' : strtoupper($m[2])[0]));
     }
 
     /** A purchase not started yet (PWG sends its dates as 0000-00-00). */
