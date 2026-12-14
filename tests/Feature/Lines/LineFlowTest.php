@@ -215,12 +215,16 @@ class LineFlowTest extends StaffTestCase
 
         $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'update'])->assertSessionHasErrors('street1');
         $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'update', 'street1' => '9 Ocean Dr', 'city' => 'Miami Beach', 'state' => 'fl', 'zip' => '33139'])
-            ->assertSessionHas('ok', 'E911 address updated.');
+            ->assertSessionHas('ok', 'E911 address updated to 9 Ocean Dr, Miami Beach, FL 33139.');
         $this->assertSame(['9 Ocean Dr', 'FL', 'on'], [$line->fresh()->e911['street1'], $line->fresh()->e911['state'], $line->fresh()->wifi_calling]);
 
         $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'remove'])->assertSessionHas('ok');
         $this->assertSame('off', $line->fresh()->wifi_calling);
-        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'add'])->assertSessionHas('ok');   // uses the line's own E911 address
+        // Adding always asks for the address, filled in from the line's E911 address (owner, Dec 14 2026)
+        $this->linePage($line)->assertSee('Add Wi-Fi Calling: the E911 address')->assertSee('value="9 Ocean Dr"', false)->assertDontSee('name="action" value="remove"', false);
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'add'])->assertSessionHasErrors('street1');
+        $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'add', 'street1' => '9 Ocean Dr', 'city' => 'Miami Beach', 'state' => 'FL', 'zip' => '33139'])
+            ->assertSessionHas('ok', 'Wi-Fi Calling added with the E911 address 9 Ocean Dr, Miami Beach, FL 33139.');
         $this->assertSame(['on', '9 Ocean Dr'], [$line->fresh()->wifi_calling, $line->fresh()->e911['street1']]);
         $this->assertStringContainsString('9 Ocean Dr', $line->events()->where('summary', 'like', 'Add Wi-Fi Calling%')->value('summary'));
 

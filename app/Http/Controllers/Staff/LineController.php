@@ -117,16 +117,16 @@ class LineController
                 ['address1' => 'street1', 'address2' => 'street2', 'city' => 'city', 'state' => 'state', 'zip' => 'zip']);
             $address = new \App\Suppliers\Address($a['street1'], ($a['street2'] ?? null) ?: null, $a['city'], $a['state'], $a['zip']);
         }
-        if ($action === 'update' && $address === null) {
-            return back()->withErrors(['street1' => 'Enter the new E911 address.']);
+        if (in_array($action, ['add', 'update'], true) && $address === null) {   // owner, Dec 14 2026: always asked
+            return back()->withErrors(['street1' => 'Enter the E911 address (where the customer is when calling 911 over Wi-Fi).']);
         }
 
         return $this->run(function () use ($action, $line, $lines, $request, $address) {
             $by = $this->by($request);
 
             return match ($action) {
-                'add' => tap('Wi-Fi Calling added.', fn () => $lines->addWifiCalling($line, $by, $address)),
-                'update' => tap('E911 address updated.', fn () => $lines->updateE911($line, $by, $address)),
+                'add' => tap('Wi-Fi Calling added with the E911 address '.$address->oneLine().'.', fn () => $lines->addWifiCalling($line, $by, $address)),
+                'update' => tap('E911 address updated to '.$address->oneLine().'.', fn () => $lines->updateE911($line, $by, $address)),
                 'remove' => tap('Wi-Fi Calling removed.', fn () => $lines->removeWifiCalling($line, $by)),
                 'check' => $lines->checkWifiCalling($line, $by),
             };
