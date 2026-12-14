@@ -28,8 +28,4 @@
         <div class="field"><label for="pin">Account PIN ({{ (int) \App\Support\Settings::get('activation.pin_length') }} digits)</label><input id="pin" type="password" inputmode="numeric" name="pin" maxlength="8" required autocomplete="new-password"><div class="hint">Protects port-outs and support calls. Not one digit repeated or a run like 1234.</div>@error('pin')<div class="err">{{ $message }}</div>@enderror</div>
     </div>
 @endif
-@if ($F::ask('address') !== 'off' && config('services.google_maps.key'))
-    @push('scripts')
-    <script src="{{ asset('js/eco-places.js') }}?v={{ @filemtime(public_path('js/eco-places.js')) }}" data-key="{{ config('services.google_maps.key') }}" data-callback="bssPlaces" async defer></script>
-    @endpush
-@endif
+{{-- Address search: loaded on every staff page by the layout (owner, Dec 14 2026). --}}

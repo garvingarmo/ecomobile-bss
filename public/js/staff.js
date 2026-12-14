@@ -3,8 +3,8 @@
  * needs no 'unsafe-inline' for scripts).
  * - data-confirm="Question?" on a form asks before it is sent.
  * - a posting form's button shows "Working…" with a spinner once sent (data-busy sets the words, data-no-busy opts out).
- * - bssPlaces: the address search on the customer form (Google Places through eco-places.js, as in the dealer
- *   portal): picking a suggestion fills street, city, state and ZIP.
+ * - bssPlaces: the address search on every address form (Google Places through eco-places.js, as in the dealer
+ *   portal): any …address1 / …street1 field; picking a suggestion fills the form's apt, city, state and ZIP.
  * - form[data-maps-test]: the Google Maps Test button (Settings > Integrations). The key only works from these pages,
  *   so the browser runs one address search and the form sends the result (never the key) back.
  */
@@ -103,28 +103,50 @@
     };
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pfTabs); } else { pfTabs(); }
 
-    window.bssPlaces = function () {
-        if (!window.google || !google.maps || !google.maps.places) { return; }
-        var input = document.getElementById('address1');
-        if (!input) { return; }
+    // Address search on every address form (owner, Dec 14 2026: any address field has Google's suggestions). A street
+    // field is any input named …address1 or …street1 (address1, billing_address1, port_street1, lines[0][port][street1]);
+    // picking a suggestion fills the same form's …address2/…street2, …city, …state and …zip. Bound on first focus, so
+    // forms added later (order lines) work too. eco-places.js loads Google once per page and calls bssPlaces.
+    var STREET = /(address1|street1)(\]?)$/;
+    var placesReady = false;
+    var bindPlaces = function (input) {
+        if (!placesReady || input.getAttribute('data-places-bound') || !window.google || !google.maps || !google.maps.places) { return; }
+        input.setAttribute('data-places-bound', '1');
+        var form = input.form || document;
+        var name = input.getAttribute('name');
+        var field = function (part) {
+            var other = name.replace(STREET, function (m, word, close) {
+                return (part === '2' ? word.replace('1', '2') : part) + close;
+            });
+            return form.querySelector('[name="' + other.replace(/"/g, '\\"') + '"]');
+        };
         var ac = new google.maps.places.Autocomplete(input, {types: ['address'], componentRestrictions: {country: ['us', 'pr']}});
         // Chrome ignores autocomplete="off" on addresses: an unknown value keeps its own fill away from this field.
         var noFill = function () { if (input.getAttribute('autocomplete') !== 'bss-nofill') { input.setAttribute('autocomplete', 'bss-nofill'); } };
         noFill();
         if (window.MutationObserver) { new MutationObserver(noFill).observe(input, {attributes: true, attributeFilter: ['autocomplete']}); }
-        var el = function (id) { return document.getElementById(id); };
         ac.addListener('place_changed', function () {
             var part = {}, place = ac.getPlace() || {};
             (place.address_components || []).forEach(function (c) { c.types.forEach(function (t) { part[t] = c; }); });
             var g = function (t, short) { return part[t] ? (short ? part[t].short_name : part[t].long_name) : ''; };
+            var put = function (el, v) { if (el && v) { el.value = v; el.dispatchEvent(new Event('change', {bubbles: true})); } };
             input.value = [g('street_number'), g('route')].filter(Boolean).join(' ') || input.value;
-            if (g('subpremise') && el('address2') && !el('address2').value) { el('address2').value = g('subpremise'); }
-            el('city').value = g('locality') || g('sublocality') || g('neighborhood') || g('postal_town') || el('city').value;
-            var st = g('administrative_area_level_1', true) || (g('country', true) === 'PR' ? 'PR' : '');
-            if (st) { el('state').value = st; }
-            el('zip').value = g('postal_code') || el('zip').value;
+            var apt = field('2');
+            if (g('subpremise') && apt && !apt.value) { apt.value = g('subpremise'); }
+            put(field('city'), g('locality') || g('sublocality') || g('neighborhood') || g('postal_town'));
+            put(field('state'), g('administrative_area_level_1', true) || (g('country', true) === 'PR' ? 'PR' : ''));
+            put(field('zip'), g('postal_code'));
         });
     };
+    window.bssPlaces = function () {
+        placesReady = true;
+        var active = document.activeElement;
+        if (active && active.name && STREET.test(active.name)) { bindPlaces(active); }
+    };
+    document.addEventListener('focusin', function (e) {
+        var el = e.target;
+        if (el && el.tagName === 'INPUT' && el.name && STREET.test(el.name)) { bindPlaces(el); }
+    });
 
     document.addEventListener('submit', function (e) {
         var form = e.target;

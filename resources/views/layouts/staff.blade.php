@@ -62,5 +62,11 @@
     <div class="foot">EcoMobile BSS · staff only · every look at SIM codes and full answers is recorded</div>
 </div>
 @stack('scripts')
+@auth
+    @if (config('services.google_maps.key'))
+        {{-- Address search on every address form (staff.js bssPlaces): Google is loaded once, after the page --}}
+        <script src="{{ asset('js/eco-places.js') }}?v={{ @filemtime(public_path('js/eco-places.js')) }}" data-key="{{ config('services.google_maps.key') }}" data-callback="bssPlaces" async defer></script>
+    @endif
+@endauth
 </body>
 </html>
