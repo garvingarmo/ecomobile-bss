@@ -9,18 +9,20 @@
     $why = '<input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">';
 @endphp
 @if ($ready)
-    <x-section title="Voicemail and network" lead="Voicemail reset: the customer sets a new voicemail password. Network reset: the customer then restarts the phone. Network lookup only reads what the network holds for the line.">
-        <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Send this to the carrier for {{ $l->number() }}?" class="inline-form">@csrf
-            <select name="change" aria-label="What">
-                <option value="hlr">Network lookup (read only)</option>
-                <option value="vm_reset">Voicemail password reset</option>
-                <option value="vm_language">Voicemail language</option>
-                <option value="network_reset">Network reset</option>
-            </select>
-            <select name="language" aria-label="Voicemail language"><option value="en">English</option><option value="es">Spanish</option></select>
-            <button class="btn ghost" type="submit">Send</button>
-        </form>
-        <p class="hint" style="margin-top:8px">The language is used only for "Voicemail language".</p>
+    <x-section title="Network" lead="Network lookup reads what the network holds for the line (changes nothing). Network reset clears where the phone is registered; the customer then restarts the phone.">
+        <div class="inline-form">
+            <form method="post" action="{{ route('staff.lines.change', $l) }}">@csrf<input type="hidden" name="change" value="hlr"><button class="btn ghost" type="submit">Network lookup</button></form>
+            <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Send a network reset for {{ $l->number() }}? The customer then restarts the phone.">@csrf<input type="hidden" name="change" value="network_reset"><button class="btn ghost" type="submit">Network reset</button></form>
+        </div>
+    </x-section>
+
+    <x-section title="Voicemail" lead="Password reset: the customer sets a new voicemail password the next time they call voicemail.">
+        <div class="inline-form">
+            <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Reset the voicemail password for {{ $l->number() }}?">@csrf<input type="hidden" name="change" value="vm_reset"><button class="btn ghost" type="submit">Reset voicemail password</button></form>
+            <form method="post" action="{{ route('staff.lines.change', $l) }}" class="inline-form" data-confirm="Change the voicemail language for {{ $l->number() }}?">@csrf<input type="hidden" name="change" value="vm_language">
+                <select name="language" aria-label="Voicemail language"><option value="en">English</option><option value="es">Spanish</option></select>
+                <button class="btn ghost" type="submit">Set language</button></form>
+        </div>
     </x-section>
 
     <x-section title="Device swap" lead="A new phone on the line; the number and SIM stay. The carrier checks the phone first.">

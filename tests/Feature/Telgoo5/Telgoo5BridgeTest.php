@@ -570,7 +570,7 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
         $this->travel(3)->minutes();
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()
-            ->assertSee('Renew / change plan')->assertSee('Device swap')->assertSee('Voicemail and network')->assertSee('Cancel line')->assertSee('Ask for approval');
+            ->assertSee('Renew / change plan')->assertSee('Device swap')->assertSee('Reset voicemail password')->assertSee('Network reset')->assertSee('Cancel line')->assertSee('Ask for approval');
 
         $this->post(route('staff.telgoo5.line-change'), ['number' => '3055550101', 'change' => 'device', 'imei' => '35693803564380', 'device_reason' => 'upgrade', 'reason' => 'new phone'])->assertSessionHas('ok');
         $this->assertSame(['A1001', '35693803564380', 'FREE'], [$this->sent('device_swap')[0]['enrollment_id'], $this->sent('device_swap')[0]['new_device_id'], $this->sent('device_swap')[0]['change_device_reason_status']]);

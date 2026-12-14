@@ -104,26 +104,37 @@
                 @endif
             </x-section>
 
-            <x-section title="Voicemail and network" lead="Voicemail reset: the customer sets a new voicemail password. Network reset: refreshes the line at the carrier (the customer restarts the phone).">
+            <x-section title="Network" lead="Network reset clears where the phone is registered; the customer then restarts the phone.{{ $t5Line ? '' : ' Network lookup reads what the network holds for the line (changes nothing).' }}">
                 @if ($t5Line && $n && $inService)
-                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Send this reset for {{ $l->number() }}?" class="pf-form">@csrf
-                        <input type="hidden" name="number" value="{{ $n }}">
-                        <select name="change" aria-label="Reset"><option value="vm_reset">Voicemail reset</option><option value="network_reset">Network reset</option></select>
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Send a network reset for {{ $l->number() }}?" class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="network_reset">
                         {!! $reasonField !!}
-                        <button class="btn ghost" type="submit">Send</button>
+                        <button class="btn ghost" type="submit">Network reset</button>
                     </form>
                 @elseif ($bssReady)
-                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Send this to the carrier for {{ $l->number() }}?" class="pf-form">@csrf
-                        <select name="change" aria-label="What">
-                            <option value="vm_reset">Voicemail password reset</option>
-                            <option value="vm_language">Voicemail language</option>
-                            <option value="network_reset">Network reset</option>
-                            <option value="hlr">Network lookup (read only)</option>
-                        </select>
-                        <select name="language" aria-label="Voicemail language"><option value="en">English</option><option value="es">Spanish</option></select>
-                        <button class="btn ghost" type="submit">Send</button>
+                    <div class="pf-form">
+                        <form method="post" action="{{ route('staff.lines.change', $l) }}">@csrf<input type="hidden" name="change" value="hlr"><button class="btn ghost" type="submit">Network lookup</button></form>
+                        <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Send a network reset for {{ $l->number() }}? The customer then restarts the phone.">@csrf<input type="hidden" name="change" value="network_reset"><button class="btn ghost" type="submit">Network reset</button></form>
+                    </div>
+                @else
+                    <p class="empty" style="margin:0">Only a line in service.</p>
+                @endif
+            </x-section>
+
+            <x-section title="Voicemail" lead="Password reset: the customer sets a new voicemail password the next time they call voicemail.">
+                @if ($t5Line && $n && $inService)
+                    <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Reset the voicemail password for {{ $l->number() }}?" class="pf-form">@csrf
+                        <input type="hidden" name="number" value="{{ $n }}"><input type="hidden" name="change" value="vm_reset">
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Reset voicemail password</button>
                     </form>
-                    <p class="muted" style="margin:6px 0 0;font-size:12px">The language is used only for "Voicemail language".</p>
+                @elseif ($bssReady)
+                    <div class="pf-form">
+                        <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Reset the voicemail password for {{ $l->number() }}?">@csrf<input type="hidden" name="change" value="vm_reset"><button class="btn ghost" type="submit">Reset voicemail password</button></form>
+                        <form method="post" action="{{ route('staff.lines.change', $l) }}" class="pf-form" data-confirm="Change the voicemail language for {{ $l->number() }}?">@csrf<input type="hidden" name="change" value="vm_language">
+                            <select name="language" aria-label="Voicemail language"><option value="en">English</option><option value="es">Spanish</option></select>
+                            <button class="btn ghost" type="submit">Set language</button></form>
+                    </div>
                 @else
                     <p class="empty" style="margin:0">Only a line in service.</p>
                 @endif
