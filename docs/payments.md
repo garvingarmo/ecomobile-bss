@@ -34,4 +34,12 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
    renew from the wallet if asked; a top-up add-on (add_topup CREDIT_CARD, saved card or typed). A saved card Telgoo5
    gives no payment token for cannot be charged from the BSS (the form says so). CSR Manager, verified caller. Was: add_card / saved_card_list / update_card / remove_card, add_topup, set_autopay / cancel_autopay
    with the Payflow tokens (same gateway account as Telgoo5), the BSS card list kept in step with Telgoo5's.
-4. ⬜ Direct accounts: charges, autopay, refunds straight to the gateway; payment log and receipts.
+4. ✅ Direct accounts (owner, Dec 14 2026). Add a card: Stripe when "Card payments through Stripe" is on (Stripe Elements:
+   the BSS makes the Stripe customer and a SetupIntent; Stripe's field and script are allowed on that page only; the
+   page sends the SetupIntent ID, confirmed with Stripe before the pm_/cus_ tokens are kept), else Payflow's form.
+   Charge a card (`App\Payments\CardCharges`, Billing tab): Stripe PaymentIntent off session / Payflow sale by
+   reference, each recorded in `card_charges` with our reference (never sent twice; idempotency key / request ID),
+   paid into the account wallet; declined or unclear = nothing credited. The Payflow card's reference moves to the
+   newest approved sale (references last about a year). Refund (CSR Manager): taken from the wallet, then refunded to
+   the card (Stripe refund / Payflow credit); if the processor refuses, the wallet gets it back (reversal).
+5. ⬜ BSS autopay for direct accounts (charge the main card before the plan expires), receipts.

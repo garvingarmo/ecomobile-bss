@@ -45,7 +45,13 @@ class SecurityHeaders
         if (str_contains((string) $h->get('Content-Type'), 'text/html')) {
             // a page whose form posts to a payment gateway (the card form) names it; nothing else may
             $extra = (string) $request->attributes->get('csp.form-action', '');
-            $h->set('Content-Security-Policy', preg_match('#^https://[a-z0-9.-]+$#', $extra) ? str_replace("form-action 'self'", "form-action 'self' ".$extra, self::CSP) : self::CSP);
+            $csp = preg_match('#^https://[a-z0-9.-]+$#', $extra) ? str_replace("form-action 'self'", "form-action 'self' ".$extra, self::CSP) : self::CSP;
+            // the Stripe card page: Stripe's script, its secure card field (frames) and its API, as Stripe documents for Elements
+            if ($request->attributes->get('csp.stripe')) {
+                $csp = str_replace(["script-src 'self'", 'frame-src ', "connect-src 'self'"],
+                    ["script-src 'self' https://js.stripe.com", 'frame-src https://js.stripe.com https://hooks.stripe.com ', "connect-src 'self' https://api.stripe.com"], $csp);
+            }
+            $h->set('Content-Security-Policy', $csp);
         }
 
         return $response;

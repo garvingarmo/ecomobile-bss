@@ -73,6 +73,20 @@ class Payflow
         return ['ok' => $result === '0', 'result' => $result, 'message' => $data['RESPMSG'] ?? ('HTTP '.$r->status()), 'data' => $data];
     }
 
+    /** Charges a card on file again: a sale by reference (ORIGID = the card's PNREF). The request ID stops a double charge. */
+    public function saleByReference(string $pnref, int $cents, string $comment, string $key): array
+    {
+        return $this->send(['TRXTYPE' => 'S', 'TENDER' => 'C', 'ORIGID' => $pnref, 'AMT' => number_format($cents / 100, 2, '.', ''), 'CURRENCY' => 'USD',
+            'COMMENT1' => mb_substr($comment, 0, 128), 'VERBOSITY' => 'HIGH'], substr(hash('sha256', 'sale-'.$key), 0, 32));
+    }
+
+    /** Refunds (part of) a sale: a credit against its PNREF. */
+    public function credit(string $salePnref, int $cents, string $key): array
+    {
+        return $this->send(['TRXTYPE' => 'C', 'TENDER' => 'C', 'ORIGID' => $salePnref, 'AMT' => number_format($cents / 100, 2, '.', ''), 'VERBOSITY' => 'HIGH'],
+            substr(hash('sha256', 'credit-'.$key), 0, 32));
+    }
+
     /**
      * Read-only login check: a $0 authorization with no card. Payflow checks the login first (RESULT 1 = login refused,
      * 26 = vendor not known); any other answer (e.g. 23 invalid account number) means the login was accepted. No card,

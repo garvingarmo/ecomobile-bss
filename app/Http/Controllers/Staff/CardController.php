@@ -30,6 +30,17 @@ class CardController
 
             return view('staff.customers.card-new-t5', ['customer' => $customer, 'holder' => $holder, 'mailing' => $customer->addresses()->where('kind', 'mailing')->first()]);
         }
+        // accounts the BSS runs: Stripe when it is on, else Payflow (docs/payments.md)
+        if (\App\Payments\StripeCards::usable()) {
+            $st = app(\App\Payments\StripeCards::class)->start($customer, $request->user()->id, $this->by($request));
+            if (! $st['ok']) {
+                return redirect()->route('staff.customers.show', [$customer, 'tab' => 'billing'])->withErrors(['card' => $st['message']]);
+            }
+            $request->attributes->set('csp.stripe', true);   // Stripe's script and secure field (SecurityHeaders)
+
+            return view('staff.customers.card-new-stripe', ['customer' => $customer, 'stripe' => $st, 'key' => (string) config('services.stripe.publishable_key'),
+                'mode' => app(\App\Payments\Stripe::class)->mode() ?? 'test']);
+        }
         $s = $cards->start($customer, $request->user()->id, $this->by($request));
         if (! $s['ok']) {
             return redirect()->route('staff.customers.show', [$customer, 'tab' => 'billing'])->withErrors(['card' => $s['message']]);
@@ -84,6 +95,41 @@ class CardController
             'body' => 'Card added in Telgoo5: '.ucfirst($type).' •'.$l4.' exp '.str_pad((string) $request->input('expiration_month'), 2, '0', STR_PAD_LEFT).'/'.substr((string) $request->input('expiration_year'), -2).'.']);
 
         return redirect()->route('staff.customers.show', [$customer, 'tab' => 'billing'])->with('ok', 'Card saved in Telgoo5: '.ucfirst($type).' •'.$l4.'.');
+    }
+
+    /** Stripe saved the card (the page's script says so): confirmed with Stripe, then kept. */
+    public function stripeDone(Request $request, \App\Payments\StripeCards $cards): RedirectResponse
+    {
+        $d = $request->validate(['intent' => ['required', 'string', 'max:80']]);
+        $o = $cards->finish($d['intent'], (int) $request->user()->id);
+        if (! $o['customer_id']) {
+            return redirect()->route('staff.customers')->withErrors(['card' => $o['message']]);
+        }
+
+        return redirect()->route('staff.customers.show', [$o['customer_id'], 'tab' => 'billing'])->with($o['ok'] ? 'ok' : 'warn', $o['message']);
+    }
+
+    /** Charges a card on file of an account the BSS runs into its wallet (Stripe or Payflow). */
+    public function charge(Request $request, Customer $customer, \App\Payments\CardCharges $charges): RedirectResponse
+    {
+        $this->mustBeVerified($request, $customer);
+        $d = $request->validate(['card' => ['required', 'integer'], 'amount' => ['required', 'numeric', 'min:1', 'max:500'], 'note' => ['nullable', 'string', 'max:200'], 'ref' => ['required', 'string', 'max:60']]);
+        $card = CustomerCard::findOrFail((int) $d['card']);
+        $this->mine($customer, $card);
+        $r = $charges->charge($card, (int) round((float) $d['amount'] * 100), 'chg-'.$customer->id.'-'.preg_replace('/[^A-Za-z0-9-]/', '', $d['ref']), $this->by($request), $d['note'] ?? null);
+        $request->session()->put('card_charge_ref', (string) \Illuminate\Support\Str::uuid());   // a new form, a new charge
+
+        return redirect()->route('staff.customers.show', [$customer, 'tab' => 'billing'])->with($r['ok'] ? 'ok' : 'warn', $r['message']);
+    }
+
+    public function refund(Request $request, Customer $customer, \App\Models\CardCharge $charge, \App\Payments\CardCharges $charges): RedirectResponse
+    {
+        abort_unless($charge->customer_id === $customer->id, 404);
+        $this->mustBeVerified($request, $customer);
+        $d = $request->validate(['amount' => ['required', 'numeric', 'min:0.01'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $r = $charges->refund($charge, (int) round((float) $d['amount'] * 100), $this->by($request), $d['reason']);
+
+        return redirect()->route('staff.customers.show', [$customer, 'tab' => 'billing'])->with($r['ok'] ? 'ok' : 'warn', $r['message']);
     }
 
     /** Payflow sends the browser back here (no staff session: a cross-site post). The outcome is confirmed with Payflow. */

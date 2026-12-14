@@ -97,6 +97,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/notifications', [\App\Http\Controllers\Staff\ProfileController::class, 'notifications'])->whereNumber('customer')->name('staff.profile.notifications');
         Route::get('/customers/{customer}/cards/new', [\App\Http\Controllers\Staff\CardController::class, 'create'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.cards.new');
         Route::post('/customers/{customer}/cards/telgoo5', [\App\Http\Controllers\Staff\CardController::class, 'storeT5'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.cards.t5.store');
+        Route::post('/cards/stripe-done', [\App\Http\Controllers\Staff\CardController::class, 'stripeDone'])->middleware('throttle:10,1')->name('staff.cards.stripe-done');
+        Route::post('/customers/{customer}/charge', [\App\Http\Controllers\Staff\CardController::class, 'charge'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.cards.charge');
         Route::get('/cards/done/{id}', [\App\Http\Controllers\Staff\CardController::class, 'done'])->where('id', '[a-z0-9]+')->name('staff.cards.done');
         Route::post('/customers/{customer}/cards/{card}/primary', [\App\Http\Controllers\Staff\CardController::class, 'primary'])->whereNumber(['customer', 'card'])->name('staff.cards.primary');
         Route::post('/customers/{customer}/resync', [\App\Http\Controllers\Staff\ProfileController::class, 'resync'])->whereNumber('customer')->middleware('throttle:6,1')->name('staff.profile.resync');
@@ -110,6 +112,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/telgoo5/autopay', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'autopayOn'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.autopay-on');
         Route::post('/customers/{customer}/telgoo5/autopay/cancel', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'autopayOff'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.autopay-off');
         Route::post('/customers/{customer}/telgoo5/pay', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'pay'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.pay');
+        Route::post('/customers/{customer}/charges/{charge}/refund', [\App\Http\Controllers\Staff\CardController::class, 'refund'])->whereNumber(['customer', 'charge'])->middleware('throttle:10,1')->name('staff.cards.refund');
         Route::post('/customers/{customer}/cards/{card}/remove', [\App\Http\Controllers\Staff\CardController::class, 'remove'])->whereNumber(['customer', 'card'])->name('staff.cards.remove');
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');
         Route::post('/customers/{customer}/lines/move-in', [\App\Http\Controllers\Staff\AccountLinesController::class, 'moveIn'])->whereNumber('customer')->middleware('throttle:20,1')->name('staff.account-lines.in');

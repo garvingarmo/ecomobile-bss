@@ -31,10 +31,11 @@ class Stripe
     }
 
     /** @return array{ok: bool, status: ?int, data: array, error: ?string} */
-    public function request(string $method, string $path, array $params = []): array
+    public function request(string $method, string $path, array $params = [], ?string $idempotencyKey = null): array
     {
         try {
             $r = Http::withToken((string) config('services.stripe.secret_key'))->asForm()->acceptJson()
+                ->withHeaders($idempotencyKey ? ['Idempotency-Key' => $idempotencyKey] : [])
                 ->timeout((int) config('services.stripe.timeout', 30))->connectTimeout(10)
                 ->send(strtoupper($method), self::BASE.$path, strtoupper($method) === 'GET' ? ['query' => $params] : ['form_params' => $params]);
         } catch (ConnectionException $e) {
@@ -44,6 +45,37 @@ class Stripe
 
         return ['ok' => $r->successful(), 'status' => $r->status(), 'data' => $data,
             'error' => $r->successful() ? null : (string) ($data['error']['message'] ?? 'HTTP '.$r->status())];
+    }
+
+    /** A Stripe customer for an EcoMobile account (cards are attached to it). */
+    public function createCustomer(string $name, ?string $email, string $account): array
+    {
+        return $this->request('POST', '/customers', array_filter(['name' => $name, 'email' => $email, 'description' => 'EcoMobile account '.$account,
+            'metadata' => ['account' => $account]]), 'cus-'.$account);
+    }
+
+    /** A SetupIntent: the card typed into Stripe's own field is saved for later charges (off session), nothing charged. */
+    public function createSetupIntent(string $customer, string $account): array
+    {
+        return $this->request('POST', '/setup_intents', ['customer' => $customer, 'usage' => 'off_session', 'payment_method_types' => ['card'],
+            'metadata' => ['account' => $account]]);
+    }
+
+    public function setupIntent(string $id): array
+    {
+        return $this->request('GET', '/setup_intents/'.rawurlencode($id), ['expand' => ['payment_method']]);
+    }
+
+    /** Charges a saved card now (PaymentIntent, confirmed off session). The idempotency key stops a double charge. */
+    public function charge(string $customer, string $paymentMethod, int $cents, string $description, string $key): array
+    {
+        return $this->request('POST', '/payment_intents', ['amount' => $cents, 'currency' => 'usd', 'customer' => $customer, 'payment_method' => $paymentMethod,
+            'off_session' => 'true', 'confirm' => 'true', 'description' => $description, 'metadata' => ['reference' => $key]], 'pi-'.$key);
+    }
+
+    public function refund(string $paymentIntent, int $cents, string $key): array
+    {
+        return $this->request('POST', '/refunds', ['payment_intent' => $paymentIntent, 'amount' => $cents], 're-'.$key);
     }
 
     /** Read-only: the account's balance (Stripe accepts the key) and whether the key is live or test. */

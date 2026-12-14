@@ -73,6 +73,42 @@
             </table></div>
         @endif
     </x-section>
+    @unless ($viaT5)
+        @php
+            $chargeable = $bssCards->filter(fn ($k) => in_array($k->gateway, ['stripe', 'payflow'], true) && \App\Payments\CardCharges::enabledFor($k->gateway));
+            $charges = \App\Models\CardCharge::with('card')->where('customer_id', $c->id)->latest('id')->limit(20)->get();
+        @endphp
+        @if ($bssCards->isNotEmpty())
+            <x-section title="Charge a card" lead="Charged now and added to the account wallet; renewals and plan changes are then paid from the wallet.">
+                @if ($chargeable->isEmpty())
+                    <p class="empty" style="margin:0">Card payments are off for these cards' processor (Settings > Integrations > Stripe / Payflow Pro: "Card payments through …").</p>
+                @else
+                    <form method="post" action="{{ route('staff.cards.charge', $c) }}" class="pf-form" data-confirm="Charge this card now?">@csrf
+                        <input type="hidden" name="ref" value="{{ session('card_charge_ref') ?? \Illuminate\Support\Str::uuid() }}">
+                        <select name="card" aria-label="Card">@foreach ($chargeable as $k)<option value="{{ $k->id }}" @selected($k->is_primary)>{{ $k->label() }}{{ $k->expires() ? ' · '.$k->expires() : '' }}{{ $k->is_primary ? ' · main' : '' }}</option>@endforeach</select>
+                        <input type="number" name="amount" step="0.01" min="1" max="500" required placeholder="Amount $" aria-label="Amount" style="max-width:130px">
+                        <input type="text" name="note" maxlength="200" placeholder="Note (optional)" aria-label="Note">
+                        <button class="btn" type="submit">Charge card</button>
+                    </form>
+                @endif
+            </x-section>
+        @endif
+        @if ($charges->isNotEmpty())
+            <x-section title="Card charges" flush>
+                <div class="table-scroll"><table>
+                    <thead><tr><th>When</th><th>Card</th><th style="text-align:right">Amount</th><th>Result</th><th>Reference</th><th></th></tr></thead>
+                    <tbody>@foreach ($charges as $ch)
+                        <tr><td>{{ Fmt::dateTime($ch->created_at) }}<span class="sub">{{ \Illuminate\Support\Str::before($ch->by, ' <') }}</span></td>
+                            <td>{{ $ch->card?->label() }}<span class="sub">{{ \App\Models\CustomerCard::GATEWAYS[$ch->gateway] ?? $ch->gateway }}</span></td>
+                            <td style="text-align:right">{{ Fmt::money($ch->amount_cents) }}@if ($ch->refunded_cents)<span class="sub">refunded {{ Fmt::money($ch->refunded_cents) }}</span>@endif</td>
+                            <td><x-status :value="$ch->status" />@if ($ch->status !== 'succeeded')<span class="sub">{{ $ch->message }}</span>@endif</td>
+                            <td class="code">{{ $ch->gateway_ref ?? '–' }}</td>
+                            <td>@if ($canRemove && $ch->refundable() > 0)<form method="post" action="{{ route('staff.cards.refund', [$c, $ch]) }}" class="inline-form" data-confirm="Refund this amount to the card? It is taken from the wallet.">@csrf<input class="sm" type="number" name="amount" step="0.01" min="0.01" max="{{ $ch->refundable() / 100 }}" value="{{ number_format($ch->refundable() / 100, 2, '.', '') }}" style="max-width:90px" aria-label="Refund amount"><input class="sm" type="text" name="reason" required minlength="3" placeholder="Reason" style="max-width:120px"><button class="btn ghost sm">Refund</button></form>@endif</td></tr>
+                    @endforeach</tbody>
+                </table></div>
+            </x-section>
+        @endif
+    @endunless
     @php
         $t5Lines = $lines->filter(fn ($l) => $l->byTelgoo5());
         $cardLine = $t5Lines->first(fn ($l) => isset($l->t5_data['cards']));
