@@ -303,4 +303,27 @@ class LineChangesTest extends StaffTestCase
             ->assertSee('Check this phone')->assertSee('value="356000000000101"', false)->assertSee('the one the network saw', false);
         $this->assertSame('35693803564380', $line->fresh()->imei);   // the line's own IMEI is not changed
     }
+
+    /** Owner, Dec 14 2026: used = the plan's allowance less what PWG says is left (plan 511, as on (619) 248-0559). */
+    public function test_live_status_shows_what_was_used_of_the_plan(): void
+    {
+        $line = $this->line();
+        $to = now()->addDays(20)->format('Y-m-d H:i:s');
+        $purchases = [['name' => '1GB-Talk Text Data (30 Day)', 'code' => '511', 'id' => '1', 'balances' => [
+            ['uom' => 'BYTE', 'balance' => (string) (31457280000 - 1288490189), 'from' => '2026-12-14 02:52:14', 'to' => $to],   // 1.2 GB used
+            ['uom' => 'EVENT', 'balance' => '19950', 'from' => '2026-12-14 02:52:14', 'to' => $to],
+            ['uom' => 'SECOND', 'balance' => '1170000', 'from' => '2026-12-14 02:52:14', 'to' => $to]]],   // 500 minutes used
+            ['name' => 'queued', 'code' => '511', 'id' => '2', 'balances' => [['uom' => 'BYTE', 'balance' => '1', 'from' => '0000-00-00 00:00:00', 'to' => '0000-00-00 00:00:00']]]];
+        $this->assertSame([
+            'Data used' => '1.20 GB of 29.30 GB (4%)',
+            'Texts used' => '50 texts of 20,000 texts (0%)',
+            'Talk used' => '500 min of 20,000 min (3%)',
+        ], \App\Lines\LiveStatus::used($line, $purchases));
+
+        // Fresh plan (PWG's exact figures): nothing used, so the allowance reading matches PWG.
+        $fresh = [['name' => 'x', 'code' => '511', 'id' => '1', 'balances' => [['uom' => 'BYTE', 'balance' => '31457280000', 'from' => null, 'to' => $to],
+            ['uom' => 'SECOND', 'balance' => '1200000', 'from' => null, 'to' => $to]]]];
+        $this->assertSame(['Data used' => '0.0 MB of 29.30 GB (0%)', 'Talk used' => '0 min of 20,000 min (0%)'], \App\Lines\LiveStatus::used($line, $fresh));
+        $this->assertSame([], \App\Lines\LiveStatus::used($line, [['code' => 'NOPE', 'balances' => [['uom' => 'BYTE', 'balance' => '1', 'to' => $to]]]]));
+    }
 }

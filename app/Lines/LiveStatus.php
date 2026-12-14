@@ -81,6 +81,9 @@ final class LiveStatus
             ],
         ];
         $sections = array_filter(array_map(fn ($f) => array_filter($f, fn ($v) => $v !== null && $v !== ''), $sections));
+        foreach (self::used($line, (array) ($info['purchases'] ?? [])) as $k => $v) {
+            $sections['Plan and balances'][$k] = $v;
+        }
         $queued = count(array_filter((array) ($info['purchases'] ?? []), fn ($p) => self::queued($p)));
         if ($queued > 0) {
             $sections['Plan and balances']['Queued plans'] = $queued.' (bought, not started yet: they start when the current plan ends)';
@@ -125,6 +128,44 @@ final class LiveStatus
             'SMS', 'MESSAGE', 'MESSAGES', 'UNIT', 'UNITS', 'EVENT' => number_format($n).' texts',
             default => number_format($n).' '.strtolower($uom),
         };
+    }
+
+    /**
+     * Used = the running plan's full allowance less what is left (owner, Dec 14 2026). PWG sends only what is left; the
+     * allowance is the carrier plan's (Carriers → PWG → Plans). Checked on plan 511: its 30,000 MB was loaded as
+     * 31,457,280,000 bytes (30,000 × 1,048,576), its 20,000 minutes as 1,200,000 seconds, its 20,000 texts as 20,000.
+     *
+     * @return array<string, string>
+     */
+    public static function used(Line $line, array $purchases): array
+    {
+        $now = now()->format('Y-m-d H:i:s');
+        $running = collect($purchases)->first(fn ($p) => ! self::queued($p) && collect($p['balances'] ?? [])->contains(fn ($b) => (string) ($b['to'] ?? '') > $now));
+        $cp = $running ? \App\Models\CarrierPlan::where('carrier_id', $line->carrier_id)->where('code', $running['code'] ?? '')->first() : null;
+        if ($cp === null) {
+            return [];
+        }
+        $mb = (int) $cp->data_mb;
+        $full = [
+            'BYTE' => $cp->unlimited_data || $mb <= 0 ? null : $mb * 1048576,
+            'SECOND' => $cp->unlimited_talk || ! $cp->talk_minutes ? null : (int) $cp->talk_minutes * 60,
+            'EVENT' => $cp->unlimited_text || ! $cp->texts ? null : (int) $cp->texts,
+        ];
+        $label = ['BYTE' => 'Data used', 'SECOND' => 'Talk used', 'EVENT' => 'Texts used'];
+        $out = [];
+        foreach ($running['balances'] ?? [] as $b) {
+            $uom = strtoupper((string) ($b['uom'] ?? ''));
+            if (! isset($full[$uom]) || $full[$uom] === null || ! is_numeric($b['balance'] ?? null)) {
+                continue;
+            }
+            $left = (float) $b['balance'];
+            $used = max(0, $full[$uom] - $left);
+            $pct = $full[$uom] > 0 ? (int) round($used / $full[$uom] * 100) : 0;
+            $out[$label[$uom]] = self::amount($uom, (string) $used).' of '.self::amount($uom, (string) $full[$uom]).' ('.$pct.'%)'
+                .($left > $full[$uom] ? ' · more left than the plan gives (a balance was added)' : '');
+        }
+
+        return $out;
     }
 
     /** A purchase not started yet (PWG sends its dates as 0000-00-00). */
