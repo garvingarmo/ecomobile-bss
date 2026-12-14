@@ -536,6 +536,9 @@ class LineService
 
         $line->update(['attention' => null]);
         $this->event($line, 'suspended', 'Suspended: '.$why, ['carrier_plan' => $suspendPlan->code, 'billing_code' => $line->billingCode?->code], $by);
+        if ($why === 'plan expired unpaid') {
+            app(\App\Notices\Notices::class)->suspended($line);
+        }
     }
 
     /**
@@ -560,7 +563,13 @@ class LineService
             throw new LineProblem($e->getMessage().' Add a payment first.');
         }
         try {
-            return $this->topUp($line, $plan, $by);
+            $done = $this->topUp($line, $plan, $by);
+            if (in_array($type, ['renewal', 'restore'], true)) {
+                $line->refresh();
+                app(\App\Notices\Notices::class)->renewed($line, $price['total'], 'renewed-'.$line->id.'-'.$line->paid_through?->toDateString());
+            }
+
+            return $done;
         } catch (Throwable $e) {
             $wallet->credit($customer, $price['total'], 'reversal', $by, $channel, null, $line->id, null, 'Not done at the carrier: '.mb_substr($e->getMessage(), 0, 150));
             throw $e instanceof LineProblem ? $e : new LineProblem($e->getMessage(), 0, $e);

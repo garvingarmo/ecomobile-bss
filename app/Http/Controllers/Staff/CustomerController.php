@@ -225,7 +225,13 @@ class CustomerController
             ->map(fn ($n) => ['at' => $n->created_at, 'kind' => 'note', 'what' => 'Note · '.(\App\Models\CustomerNote::TYPES[$n->type] ?? $n->type).($n->voided_at ? ' (voided)' : ''),
                 'text' => \Illuminate\Support\Str::limit($n->body, 160), 'line' => $n->line_id ? ($lineNo[$n->line_id] ?? null) : null, 'by' => $n->by]);
 
-        return $events->concat($wallet)->concat($notes)->sortByDesc('at')->values()->take(300);
+        // receipts and notices sent to the customer (App\Notices\Notices): one line per channel, with what happened
+        $notices = \App\Models\CustomerNotice::where('customer_id', $customer->id)->latest('id')->limit(100)->get()
+            ->map(fn ($n) => ['at' => $n->created_at, 'kind' => 'notice', 'what' => 'Notice · '.(\App\Models\CustomerNotice::EVENTS[$n->event] ?? $n->event).' · '.strtoupper($n->channel),
+                'text' => ['sent' => 'Sent', 'skipped' => 'Not sent', 'failed' => 'Failed', 'waiting' => 'Waiting'][$n->status].($n->to ? ' to '.$n->to : '').($n->reason ? ' · '.$n->reason : '').' · '.\Illuminate\Support\Str::limit(str_replace("\n", ' · ', $n->body), 140),
+                'line' => $n->line_id ? ($lineNo[$n->line_id] ?? null) : null, 'by' => 'EcoMobile notices']);
+
+        return $events->concat($wallet)->concat($notes)->concat($notices)->sortByDesc('at')->values()->take(300);
     }
 
     /** Who looked: caller verifications (and looks without one), PIN and eSIM reveals. */

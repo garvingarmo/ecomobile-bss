@@ -13,6 +13,7 @@ final class SettingsRegistry
         'plans' => 'Plans and lifecycle',
         'activation' => 'Activation',
         'carriers' => 'Carriers',
+        'notices' => 'Customer notifications',
     ];
 
     /** key => [group, label, type (int|bool|choice|money: cents, entered in dollars), default, min, max, help, choices (for choice)] */
@@ -40,6 +41,11 @@ final class SettingsRegistry
             'After deactivation, the customer can still reactivate the same number for this many days. Then the number is released.'],
         'plans.reactivation_fee_cents' => ['plans', 'Reactivation fee ($)', 'money', 0, 0, 100000,
             'Charged when a deactivated line is reactivated within the window. 0 = free.'],
+        // Customer notifications (owner, Dec 14 2026; reminders belong here, not in plans and lifecycle: Dec 4 2026)
+        'notices.email' => ['notices', 'Send customer emails', 'bool', true, null, null,
+            'Receipts and notices by email to customers of accounts the BSS runs (each account\'s own "Transactional email" setting still applies). Off: written to the log, not sent. Customers run by Telgoo5 get Telgoo5\'s.'],
+        'notices.reminder_days' => ['notices', 'Renewal reminder (days before expiry)', 'int', 3, 0, 14,
+            'This many days before a prepaid plan ends, the customer gets a reminder saying how it will be paid (autopay, balance, or pay now). 0 = no reminders.'],
         'plans.autopay_hours_before' => ['plans', 'Autopay charges the card (hours before expiry)', 'int', 24, 1, 168,
             'Accounts the BSS runs with autopay on: this long before a plan expires, the main card is charged for what the wallet is short of; the line then renews from the wallet at expiry. A declined card is tried again once a day until then.'],
         // Postpaid (owner, Dec 4 2026: two lifecycles): bill due → grace (line works) → suspended → deactivated → reactivate → released.

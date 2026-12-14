@@ -29,6 +29,7 @@ class CardCharges
     /** @return array{ok: bool, message: string, charge?: CardCharge} */
     public function charge(CustomerCard $card, int $cents, string $reference, string $by, ?string $note = null): array
     {
+        $card = $card->fresh() ?? $card;   // as stored (status, token)
         if ($card->status !== 'active' || ! in_array($card->gateway, ['stripe', 'payflow'], true)) {
             return ['ok' => false, 'message' => 'This card cannot be charged from the BSS.'];
         }
@@ -71,6 +72,7 @@ class CardCharges
             $card->update(['token' => $ref]);   // Payflow references last about a year: the newest approved sale keeps the card usable
         }
         CustomerNote::create(['customer_id' => $customer->id, 'type' => 'billing', 'by' => $charge->by, 'body' => 'Card charged '.$this->money($cents).' on '.$card->label().' into the wallet ('.$ref.').']);
+        app(\App\Notices\Notices::class)->payment($customer, $cents, $card->label(), 'charge-'.$charge->id, $ref ?: null);
 
         return ['ok' => true, 'message' => $this->money($cents).' charged to '.$card->label().' and added to the wallet.', 'charge' => $charge];
     }
@@ -102,6 +104,7 @@ class CardCharges
             return ['ok' => false, 'message' => 'The card processor did not refund it: '.$msg];
         }
         $charge->increment('refunded_cents', $cents);
+        app(\App\Notices\Notices::class)->refund($customer, $charge, $cents, 'refund-'.$charge->id.'-'.$charge->refunded_cents);
         CustomerNote::create(['customer_id' => $customer->id, 'type' => 'billing', 'by' => $by,
             'body' => 'Refunded '.$this->money($cents).' to '.$charge->card->label().' ('.$reason.'), taken from the wallet.']);
 

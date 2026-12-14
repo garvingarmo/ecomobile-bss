@@ -25,6 +25,9 @@ Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')
 // Staff accounts with no sign-in for the days set in Settings → Security are switched off (owner, Dec 4 2026).
 Schedule::command('staff:disable-unused')->dailyAt('03:17')->name('staff-disable-unused')->withoutOverlapping();
 
+// Renewal reminders to customers of accounts the BSS runs (owner, Dec 14 2026): once per line per plan period.
+Schedule::command('notices:reminders')->dailyAt('10:13')->name('notices-reminders')->withoutOverlapping();
+
 // BSS autopay (owner, Dec 14 2026): main cards charged before plans expire, for accounts the BSS runs; renewals then pay from the wallet.
 Schedule::command('autopay:run')->hourlyAt(7)->name('autopay-run')->withoutOverlapping();
 

@@ -51,3 +51,21 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
    can charge). Telgoo5 accounts keep Telgoo5's autopay. The plan's autopay discount (card) comes off the price before
    tax for autopay renewals (RenewalPrice::autopays: autopay on, a chargeable card, same plan renewed): the autopay
    charge and the wallet debit at expiry both use it. Not yet: customer receipts.
+
+## Customer receipts and notices (owner, Dec 14 2026)
+
+`App\Notices\Notices`: accounts the BSS runs only (Telgoo5 notifies the customers it runs). Email now; SMS is written and
+logged as "waiting" until an SMS provider is set up (owner: email now, SMS later). Each notice is logged per channel in
+`customer_notices` with a key (never sent twice) and shows on the profile's History tab.
+
+| Notice | When |
+|---|---|
+| Payment receipt | a card charge (`CardCharges`) or a payment staff take (Billing > Add a payment) |
+| Refund receipt | a refund to the card |
+| Renewal reminder | `notices:reminders` daily 10:13, Settings > Customer notifications "days before expiry" (default 3; 0 = off); says whether autopay, the balance, or the customer pays; once per line per plan period |
+| Renewed | a renewal (or restore) paid from the wallet |
+| Autopay card declined | `autopay:run`, once a day |
+| Line suspended | a line suspended for an unpaid plan |
+
+Settings > Customer notifications: "Send customer emails" (off: logged, not sent). Each account's "Transactional email" /
+"Transactional SMS" still applies. Email template: `resources/views/emails/notice.blade.php` (EcoMobile look; no internal names).

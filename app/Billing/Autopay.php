@@ -61,6 +61,7 @@ class Autopay
                 }
             } else {
                 $out['declined']++;
+                app(\App\Notices\Notices::class)->autopayFailed($c, $card, $needed, $due->first());
                 $this->flag($due, 'Autopay: '.$card->label().' not charged on '.now()->format('M j').' ('.mb_substr($r['message'], 0, 120).'). Tried again tomorrow; the line renews only if the wallet holds the price at expiry.', $by);
             }
         }

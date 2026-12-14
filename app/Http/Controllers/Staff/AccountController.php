@@ -22,7 +22,8 @@ class AccountController
         $d = $request->validate(['amount' => ['required', 'numeric', 'min:0.01', 'max:5000'], 'method' => ['required', Rule::in(['cash', 'card', 'other'])],
             'note' => ['nullable', 'string', 'max:200']]);
         $cents = (int) round($d['amount'] * 100);
-        $wallet->credit($customer, $cents, 'payment', $this->by($request), 'staff', null, null, $d['method'], $d['note'] ?? null);
+        $entry = $wallet->credit($customer, $cents, 'payment', $this->by($request), 'staff', null, null, $d['method'], $d['note'] ?? null);
+        app(\App\Notices\Notices::class)->payment($customer, $cents, ['cash' => 'Cash', 'card' => 'Card at the store', 'other' => 'Other'][$d['method']], 'wallet-'.$entry->id);
 
         return back()->with('ok', 'Payment of $'.number_format($cents / 100, 2).' added. Wallet: $'.number_format($customer->fresh()->wallet_cents / 100, 2).'.');
     }
