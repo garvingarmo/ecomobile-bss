@@ -146,6 +146,9 @@ class PwgSupplier implements Supplier
             return ['supported' => $supported, 'esim' => $esim !== '' && ! str_contains($esim, 'NOT') && $esim !== 'NO',
                 'wifi_calling' => $v('WIFICOMPATIBLE') === 'YES' || $v('VOWIFI') === 'YES', 'volte' => $volte,
                 'make' => Client::text($r['MANUFACTURER'] ?? ''), 'model' => Client::text($r['MARKETINGNAME'] ?? $r['MODEL'] ?? ''), 'technology' => $tech,
+                // everything PWG says about the phone, for the Lines tab's phone check (owner, Dec 14 2026)
+                'details' => collect($r)->reject(fn ($v, $k) => is_array($v) || in_array($k, ['statusCode', 'description', 'session'], true))
+                    ->map(fn ($v) => Client::text($v))->filter(fn ($v) => $v !== '')->all(),
                 'reason' => $supported ? null : ($techOk ? 'This phone does not support VoLTE calling on the network.' : 'This phone does not work on the network ('.($tech ?: 'unknown technology').').')];
         });
     }

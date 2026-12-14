@@ -204,7 +204,10 @@ class FakeSupplier implements Supplier
         }
 
         return $this->ok(['supported' => true, 'esim' => ! str_ends_with($imei, '1111'), 'wifi_calling' => true, 'volte' => true,
-            'make' => 'APPLE', 'model' => 'IPHONE 13', 'technology' => '5G', 'reason' => null]);
+            'make' => 'APPLE', 'model' => 'IPHONE 13', 'technology' => '5G', 'reason' => null,
+            'details' => ['NAME' => 'APPLE IPHONE 13 (A2482)', 'COMPATIBILITY' => 'VOICE DEVICE FULLY COMPATIBLE', 'NETWORKTECHNOLOGY' => '5G', 'TMOBILEAPPROVED' => 'YES',
+                'VOLTECOMPATIBLE' => 'YES', 'VOLTEEMERGENCYCALLING' => 'YES', 'WIFICOMPATIBLE' => 'YES', 'ESIM' => 'AVAILABLE', 'VONRCOMPATIBLE' => 'NO',
+                'SIMSIZE' => 'NANO', 'OSNAME' => 'IOS', 'YEARRELEASED' => '2021', 'BANDS' => 'LTE FDD BAND 2,LTE FDD BAND 4,LTE FDD BAND 12,NR BAND N41,NR BAND N71']]);
     }
 
     /** Numbers ending 0000: not eligible; 9999: no answer. */

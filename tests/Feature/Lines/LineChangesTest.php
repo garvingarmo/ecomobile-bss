@@ -276,4 +276,17 @@ class LineChangesTest extends StaffTestCase
         }
         $this->assertSame($date, $line->fresh()->paid_through->format('Y-m-d'));
     }
+
+    public function test_phone_check_on_the_lines_tab_shows_what_the_network_knows(): void
+    {
+        $line = $this->line();
+        $this->staff('csr_manager');
+        $this->linePage($line)->assertSee('Phone check')->assertSee('Check phone');
+        $this->post(route('staff.lines.change', $line), ['change' => 'device_check', 'imei' => '35693803564380'])->assertRedirectContains('#lc-network')
+            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], 'APPLE IPHONE 13 (IMEI …4380): works on the network'));
+        $this->linePage($line)->assertSee('Voice device fully compatible')->assertSee('911 over VoLTE')->assertSee('Bands (5)')->assertSee('NR BAND N71');
+        $this->assertNull($line->fresh()->imei);   // read only: the line is not changed
+        $this->post(route('staff.lines.change', $line), ['change' => 'device_check', 'imei' => '35693803560000'])
+            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], '3G only'));
+    }
 }

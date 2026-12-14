@@ -10,4 +10,12 @@
         <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Send a network reset for {{ $l->number() }}? The customer then restarts the phone." data-busy="Resetting…">@csrf<input type="hidden" name="change" value="network_reset"><button class="btn ghost" type="submit">Reset network</button></form>
     </div>
     @include('staff.lines._result', ['box' => 'network', 'only' => ['network_reset']])
+    <div class="lc-row">
+        <div class="lc-row-label"><b>Phone check</b><span>What the network knows about a phone by its IMEI: compatibility, VoLTE and 911, Wi-Fi Calling, eSIM, 5G, bands. Changes nothing.</span></div>
+        <form method="post" action="{{ route('staff.lines.change', $l) }}" class="lc-choice" data-busy="Checking…">@csrf<input type="hidden" name="change" value="device_check">
+            <input type="text" name="imei" inputmode="numeric" maxlength="16" required value="{{ old('change') === 'device_check' ? old('imei') : $l->imei }}" placeholder="IMEI (dial *#06#)" aria-label="IMEI" style="max-width:190px">
+            <button class="btn ghost" type="submit">Check phone</button>
+        </form>
+    </div>
+    @include('staff.lines._result', ['box' => 'network', 'only' => ['device_check']])
 </div>

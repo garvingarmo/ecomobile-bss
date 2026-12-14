@@ -397,6 +397,20 @@ XML;
         $this->assertSame(1, SupplierCall::where('operation', 'AdjustBalance')->count());
     }
 
+    public function test_query_device_keeps_everything_pwg_says_about_the_phone(): void
+    {
+        Http::fake([self::URL => Http::response('<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="QueryDeviceResponse">'
+            .'<MODEL>IPHONE 6S (A1633)</MODEL><MANUFACTURER>APPLE</MANUFACTURER><MARKETINGNAME>IPHONE 6S</MARKETINGNAME><NAME>APPLE IPHONE 6S (A1633)</NAME><VOLTECOMPATIBLE>YES</VOLTECOMPATIBLE>'
+            .'<WIFICOMPATIBLE>YES</WIFICOMPATIBLE><NETWORKCOMPATIBLE></NETWORKCOMPATIBLE><NETWORKTECHNOLOGY>LTE</NETWORKTECHNOLOGY><VOLTEEMERGENCYCALLING>YES</VOLTEEMERGENCYCALLING>'
+            .'<ESIM>NOT AVAILABLE</ESIM><BANDS>LTE FDD BAND 2,LTE FDD BAND 4</BANDS><COMPATIBILITY>VOICE DEVICE FULLY COMPATIBLE</COMPATIBILITY><statusCode>SUCCESS</statusCode></response></wholeSaleApi>')]);
+        $r = $this->supplier()->queryDevice('354954073769235');
+        $this->assertSame([true, false], [$r->get('supported'), $r->get('esim')]);
+        $d = $r->get('details');
+        $this->assertSame(['APPLE IPHONE 6S (A1633)', 'VOICE DEVICE FULLY COMPATIBLE', 'LTE FDD BAND 2,LTE FDD BAND 4'], [$d['NAME'], $d['COMPATIBILITY'], $d['BANDS']]);
+        $this->assertArrayNotHasKey('NETWORKCOMPATIBLE', $d);   // empty fields left out
+        $this->assertArrayNotHasKey('statusCode', $d);
+    }
+
     public function test_query_usage_reads_the_data_allowance(): void
     {
         Http::fake([self::URL => Http::response('<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetQueryUsageResponse">'

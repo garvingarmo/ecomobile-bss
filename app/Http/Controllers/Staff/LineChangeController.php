@@ -18,11 +18,11 @@ use Illuminate\Validation\Rule;
  */
 class LineChangeController
 {
-    public const CHANGES = ['vm_reset', 'vm_language', 'network_reset', 'hlr', 'device', 'number', 'cancel', 'reconnect', 'adjust', 'expiry'];
+    public const CHANGES = ['vm_reset', 'vm_language', 'network_reset', 'hlr', 'device', 'number', 'cancel', 'reconnect', 'adjust', 'expiry', 'device_check'];
 
     /** The box on the page each change belongs to (its answer is shown there). */
     private const BOX = ['vm_reset' => 'voicemail', 'vm_language' => 'voicemail', 'network_reset' => 'network', 'hlr' => 'network',
-        'device' => 'device', 'number' => 'number', 'cancel' => 'cancel', 'reconnect' => 'cancel', 'adjust' => 'balance', 'expiry' => 'balance'];
+        'device' => 'device', 'number' => 'number', 'cancel' => 'cancel', 'reconnect' => 'cancel', 'adjust' => 'balance', 'expiry' => 'balance', 'device_check' => 'network'];
 
     public function change(Request $request, Line $line, LineService $lines, TwoFactor $twoFactor): RedirectResponse
     {
@@ -32,7 +32,7 @@ class LineChangeController
             $d = $request->validate([
                 'change' => ['required', Rule::in(self::CHANGES)],
                 'language' => ['nullable', 'required_if:change,vm_language', Rule::in(['en', 'es'])],
-                'imei' => ['nullable', 'required_if:change,device', 'regex:/^\d{14,16}$/'],
+                'imei' => ['nullable', 'required_if:change,device,device_check', 'regex:/^\d{14,16}$/'],
                 'zip' => ['nullable', 'required_if:change,number', 'regex:/^\d{5}$/'],
                 'plan' => ['nullable', 'required_if:change,reconnect', 'integer'],
                 'code' => $twoFactor->actionCodeNeeded($request->user()) ? ['nullable', 'required_if:change,cancel,adjust,expiry', 'string'] : ['nullable', 'string'],
@@ -66,12 +66,14 @@ class LineChangeController
 
         $box = self::BOX[$d['change']];
         $hlr = null;
+        $device = null;
         try {
             $msg = match ($d['change']) {
                 'vm_reset' => $lines->resetVoicemail($line, $by),
                 'vm_language' => $lines->voicemailLanguage($line, $d['language'], $by),
                 'network_reset' => $lines->networkReset($line, $by),
                 'hlr' => ($hlr = $lines->queryHlr($line, $by)) !== [] ? 'Network lookup done.' : 'The network sent nothing back.',
+                'device_check' => self::deviceSays($device = $lines->deviceCheck($line->carrier, $d['imei']), $d['imei']),
                 'device' => $lines->changeDevice($line, $d['imei'], $by.($why !== '' ? " ({$why})" : '')),
                 'number' => $lines->changeNumber($line, $d['zip'], $by, $why),
                 'cancel' => $lines->cancel($line, $by, $why),
@@ -79,13 +81,21 @@ class LineChangeController
                 'expiry' => $lines->adjustExpiry($line, \Illuminate\Support\Carbon::parse($d['expiry_date'].' '.now()->format('H:i:s')), $by, $why),
                 'reconnect' => $lines->reconnect($line, $this->plan($line, (int) $d['plan']), $by.' ('.$why.')'),
             };
-            $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'at' => now()->toIso8601String()];
+            $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'device' => $device, 'at' => now()->toIso8601String()];
         } catch (LineProblem $e) {
             $result = ['line' => $line->id, 'box' => $box, 'change' => $d['change'], 'tone' => 'bad', 'text' => $e->getMessage(), 'hlr' => null, 'at' => now()->toIso8601String()];
         }
 
         // The answer is shown in the box that was used, and the page opens at it.
         return redirect()->to(url()->previous().'#lc-'.$box)->with('line_change', $result);
+    }
+
+    /** The phone check in one line: supported or why not, and the phone's name. */
+    private static function deviceSays(array $d, string $imei): string
+    {
+        $name = trim(($d['make'] ?? '').' '.($d['model'] ?? '')) ?: 'This phone';
+
+        return $name.' (IMEI …'.substr($imei, -4).'): '.(($d['supported'] ?? false) ? 'works on the network.' : ($d['reason'] ?? 'not supported.'));
     }
 
     private function plan(Line $line, int $id): Plan
