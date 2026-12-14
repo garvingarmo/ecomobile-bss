@@ -220,7 +220,7 @@ XML;
         $this->assertSame(['VM', 'NOROAM'], $result->get('features'));
         // Both states, as on PWG's portal: the network's (T-Mobile) and the OCS (billing) one.
         $this->assertSame(['ACTIVE', 'RESTRICTED', null], [$result->get('carrier_status'), $result->get('ocs_status'), $result->get('hotline_number')]);
-        $this->assertSame([['name' => 'Activation Plan 2', 'code' => '1910', 'id' => '128927', 'balances' => [['uom' => 'SECOND', 'balance' => '60', 'from' => '2015-05-13 23:55:08', 'to' => '2015-06-12 23:55:08']]]],
+        $this->assertSame([['name' => 'Activation Plan 2', 'code' => '1910', 'id' => '128927', 'balances' => [['uom' => 'SECOND', 'balance' => '60', 'subscription' => '128927', 'from' => '2015-05-13 23:55:08', 'to' => '2015-06-12 23:55:08']]]],
             array_slice($result->get('purchases'), 0, 1));
         $this->assertSame('1 min', \App\Lines\LiveStatus::amount('SECOND', '60'));
         $this->assertSame('2.00 GB', \App\Lines\LiveStatus::amount('MB', '2048'));
@@ -336,6 +336,40 @@ XML;
         $this->expectException(NotConfirmedYet::class);
         $this->expectExceptionMessage('ask PWG');
         $this->supplier()->removeWifiCalling('9045550101', '8901260000000001236');
+    }
+
+    public function test_adjust_balance_finds_the_running_subscription_then_sends_the_change(): void
+    {
+        $to = now()->addDays(20)->format('Y-m-d H:i:s');
+        $info = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="GetServiceInfoResponse"><mdn>6192480559</mdn><status>Active</status><BALANCEDETAIL>'
+            .'<PURCHASE><BALANCES><UOM>BYTE</UOM><BALANCE>31457280000</BALANCE><VALIDTO>'.$to.'</VALIDTO><VALIDFROM>2026-12-14 02:52:14</VALIDFROM><SUBSCRIPTIONID>2251799891962177</SUBSCRIPTIONID></BALANCES>'
+            .'<BALANCES><UOM>SECOND</UOM><BALANCE>1200000</BALANCE><VALIDTO>'.$to.'</VALIDTO><VALIDFROM>2026-12-14 02:52:14</VALIDFROM><SUBSCRIPTIONID>2251799891962177</SUBSCRIPTIONID></BALANCES>'
+            .'<PLANCODE>511</PLANCODE><PURCHASEID>2251799891962177</PURCHASEID><TARIFFNAME>1GB</TARIFFNAME></PURCHASE>'
+            .'<PURCHASE><BALANCES><UOM>SECOND</UOM><BALANCE>1200000</BALANCE><VALIDTO>0000-00-00 00:00:00</VALIDTO><VALIDFROM>0000-00-00 00:00:00</VALIDFROM><SUBSCRIPTIONID>999</SUBSCRIPTIONID></BALANCES>'
+            .'<PLANCODE>511</PLANCODE><PURCHASEID>999</PURCHASEID><TARIFFNAME>1GB</TARIFFNAME></PURCHASE><SUBSCRIBERSTATE>ACTIVE</SUBSCRIBERSTATE></BALANCEDETAIL></response></wholeSaleApi>';
+        $ok = '<?xml version="1.0"?><wholeSaleApi xmlns="http://www.oss.vcarecorporation.com/oss"><response status="success" type="WirelessAdjustBalanceResponse"><MDN>6192480559</MDN></response></wholeSaleApi>';
+        Http::fake(fn (Request $r) => Http::response(str_contains($r->body(), 'AdjustBalance') ? $ok : $info));
+
+        $r = $this->supplier()->adjustBalance('6192480559', '8901240467150573121', 'minutes', -10);
+        $this->assertTrue($r->ok());
+        $this->assertSame(19990, $r->get('remaining'));   // 20,000 minutes less 10
+        $bodies = [];
+        Http::assertSent(function (Request $q) use (&$bodies) {
+            $bodies[] = $q->body();
+
+            return true;
+        });
+        $this->assertStringContainsString('<request type="GetServiceInfo">', $bodies[0]);
+        // the running subscription (not the queued one), in seconds
+        $this->assertStringContainsString('<request type="AdjustBalance"><mdn>6192480559</mdn><subscriptionId>2251799891962177</subscriptionId><uom>SECOND</uom><amount>-600</amount></request>', $bodies[1]);
+
+        $this->supplier()->adjustBalance('6192480559', '8901240467150573121', 'data_mb', 1024);
+        Http::assertSent(fn (Request $q) => str_contains($q->body(), '<uom>BYTE</uom><amount>1073741824</amount>'));
+
+        // No running plan holds texts here: refused without sending a change.
+        $before = SupplierCall::where('operation', 'AdjustBalance')->count();
+        $none = $this->supplier()->adjustBalance('6192480559', '8901240467150573121', 'messages', 5);
+        $this->assertSame(['NO-ACTIVE-PLAN', $before], [$none->errorCode, SupplierCall::where('operation', 'AdjustBalance')->count()]);
     }
 
     public function test_query_usage_reads_the_data_allowance(): void

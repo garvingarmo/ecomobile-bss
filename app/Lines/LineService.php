@@ -846,6 +846,31 @@ class LineService
         return "Voicemail language set to {$name}.";
     }
 
+    public const ADJUST_UNITS = ['minutes' => 'minutes', 'messages' => 'texts', 'data_mb' => 'MB of data'];
+
+    /**
+     * Adds (positive) or removes (negative) talk minutes, texts or data (MB) on the line's running plan at the carrier
+     * (owner, Dec 14 2026). The BSS's own plan and expiry do not change. CSR Manager, authenticator code, reason.
+     */
+    public function adjustBalance(Line $line, string $unit, int $amount, string $by, string $why): string
+    {
+        self::notTelgoo5($line);
+        if (! isset(self::ADJUST_UNITS[$unit]) || $amount === 0) {
+            throw new LineProblem('Choose what to change and an amount other than 0.');
+        }
+        if (! in_array($line->status, ['active', 'hotlined'], true) || ! $line->msisdn) {
+            throw new LineProblem('Balances can only be changed on a line in service (its plan running).');
+        }
+        $what = ($amount > 0 ? 'Add ' : 'Remove ').number_format(abs($amount)).' '.self::ADJUST_UNITS[$unit];
+        $r = $this->step($line, 'adjust_balance', $what, $by, fn (Supplier $s) => $s->adjustBalance((string) $line->msisdn, $line->iccid, $unit, $amount));
+        $line->update(['attention' => null]);
+        $left = $r->data['remaining'] ?? null;
+        $this->event($line, 'balance_adjusted', $what.($left !== null ? ' (about '.number_format((int) $left).' '.self::ADJUST_UNITS[$unit].' left)' : '').': '.$why,
+            ['unit' => $unit, 'amount' => $amount, 'remaining' => $left, 'reason' => $why], $by);
+
+        return $what.' done'.($left !== null ? ': about '.number_format((int) $left).' '.self::ADJUST_UNITS[$unit].' left.' : '.');
+    }
+
     /** Network reset: the carrier forgets where the phone is registered; the customer restarts the phone. */
     public function networkReset(Line $line, string $by): string
     {

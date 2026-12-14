@@ -105,6 +105,21 @@
                 @include('staff.lines._wifi', ['line' => $l])
             @endif
 
+            @if ($bssReady)
+                <x-section id="lc-balance" title="Adjust balance" lead="Adds or removes talk minutes, texts or data on the plan running at the carrier. The BSS's plan and expiry do not change. Authenticator code needed.">
+                    <form method="post" action="{{ route('staff.lines.change', $l) }}" data-confirm="Change the balance of {{ $l->number() }} at {{ $l->carrier->name }}?" data-busy="Sending…" class="pf-form">@csrf
+                        <input type="hidden" name="change" value="adjust">
+                        <select name="direction" aria-label="Add or remove"><option value="add" @selected(old('direction') !== 'remove')>Add</option><option value="remove" @selected(old('direction') === 'remove')>Remove</option></select>
+                        <input type="number" name="amount" min="1" max="100000" step="1" required value="{{ old('change') === 'adjust' ? old('amount') : '' }}" placeholder="Amount" aria-label="Amount" style="max-width:120px">
+                        <select name="unit" aria-label="What">@foreach (\App\Lines\LineService::ADJUST_UNITS as $k => $label)<option value="{{ $k }}" @selected(old('unit') === $k)>{{ $label }}</option>@endforeach</select>
+                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="Authenticator code" aria-label="Authenticator code">
+                        {!! $reasonField !!}
+                        <button class="btn ghost" type="submit">Send</button>
+                    </form>
+                    @include('staff.lines._result', ['box' => 'balance'])
+                </x-section>
+            @endif
+
             <x-section id="lc-network" title="Network" :lead="$t5Line ? 'Network reset clears where the phone is registered; the customer then restarts the phone.' : null">
                 @if ($t5Line && $n && $inService)
                     <form method="post" action="{{ route('staff.telgoo5.line-change') }}" data-confirm="Send a network reset for {{ $l->number() }}?" class="pf-form">@csrf

@@ -82,7 +82,7 @@ class PwgSupplier implements Supplier
                 'rate_plan' => is_array($r['plan'] ?? null) ? (Client::text($r['plan']['plan'] ?? '') ?: null) : null,
                 'purchases' => array_map(fn ($p) => [
                     'name' => Client::text($p['TARIFFNAME'] ?? ''), 'code' => Client::text($p['PLANCODE'] ?? ''), 'id' => Client::text($p['PURCHASEID'] ?? ''),
-                    'balances' => array_map(fn ($b) => ['uom' => Client::text($b['UOM'] ?? ''), 'balance' => Client::text($b['BALANCE'] ?? ''),
+                    'balances' => array_map(fn ($b) => ['uom' => Client::text($b['UOM'] ?? ''), 'balance' => Client::text($b['BALANCE'] ?? ''), 'subscription' => Client::text($b['SUBSCRIPTIONID'] ?? '') ?: null,
                         'from' => Client::text($b['VALIDFROM'] ?? '') ?: null, 'to' => Client::text($b['VALIDTO'] ?? '') ?: null], self::list($p['BALANCES'] ?? [])),
                 ], $purchases),
                 'e911' => is_array($e911) && Client::text($e911['street1'] ?? '') !== '' ? trim(implode(', ', array_filter([Client::text($e911['street1'] ?? ''), Client::text($e911['street2'] ?? ''),
@@ -403,9 +403,42 @@ class PwgSupplier implements Supplier
         return $this->neutral($this->client->change('CancelDeviceLocation', ['mdn' => $msisdn, 'esn' => $iccid]), fn () => ['msisdn' => $msisdn]);
     }
 
+    /** The BSS unit and PWG's: uom and how many of PWG's units one BSS unit is. */
+    private const ADJUST_UNITS = ['minutes' => ['SECOND', 60], 'messages' => ['EVENT', 1], 'data_mb' => ['BYTE', 1048576]];
+
+    /**
+     * AdjustBalance (single subscription): mdn, subscriptionId, uom, amount (negative removes). The subscription is the
+     * active purchase holding that balance, read from GetServiceInfo just before (PWG: "active subscription ID only").
+     * data: remaining (in the BSS unit, when known), adjustment.
+     */
     public function adjustBalance(string $msisdn, string $iccid, string $unit, int $amount): SupplierResult
     {
-        throw NotConfirmedYet::notBuilt('pwg', 'AdjustBalance');
+        [$uom, $per] = self::ADJUST_UNITS[$unit] ?? throw new \InvalidArgumentException("Unknown unit {$unit}.");
+        $info = $this->lineInquiry($msisdn);
+        if (! $info->ok()) {
+            return $info;
+        }
+        $sub = null;
+        $now = (string) now()->format('Y-m-d H:i:s');
+        foreach ((array) $info->get('purchases') as $p) {
+            foreach ((array) ($p['balances'] ?? []) as $b) {
+                if (strtoupper((string) $b['uom']) === $uom && ! str_starts_with((string) $b['to'], '0000') && (string) $b['to'] > $now) {
+                    $sub = ['id' => self::subscriptionOf($p, $b), 'balance' => (float) $b['balance']];
+                }
+            }
+        }
+        if ($sub === null || $sub['id'] === '') {
+            return new SupplierResult(Outcome::Failed, $info->transactionId, errorCode: 'NO-ACTIVE-PLAN',
+                errorMessage: 'No active plan at the carrier holds this balance (a balance can only be changed on a running plan)');
+        }
+        $raw = $this->client->change('AdjustBalance', ['mdn' => $msisdn, 'subscriptionId' => $sub['id'], 'uom' => $uom, 'amount' => (string) ($amount * $per)]);
+
+        return $this->neutral($raw, fn () => ['remaining' => (int) floor(max(0, $sub['balance'] + $amount * $per) / $per), 'adjustment' => $amount]);
+    }
+
+    private static function subscriptionOf(array $purchase, array $balance): string
+    {
+        return (string) ($balance['subscription'] ?? $purchase['id'] ?? '');
     }
 
     /** @param  callable(array<string, mixed>): array<string, mixed>  $map */

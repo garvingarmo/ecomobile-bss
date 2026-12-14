@@ -183,4 +183,24 @@ class LineChangesTest extends StaffTestCase
         }
         $this->assertSame(6, CarrierFunction::where('carrier_id', $this->pwg->id)->whereIn('function', ['change_sim', 'change_number', 'voicemail', 'network_tools', 'deactivate', 'reactivate'])->where('enabled', true)->count());
     }
+
+    public function test_staff_adjust_a_balance_with_the_authenticator_code(): void
+    {
+        CarrierFunction::firstOrCreate(['carrier_id' => $this->pwg->id, 'function' => 'adjust_balance'], ['changes' => true])->update(['enabled' => true]);
+        $line = $this->line();
+        $user = $this->staff('csr_manager');
+        $this->linePage($line)->assertSee('Adjust balance');
+        $form = ['change' => 'adjust', 'direction' => 'add', 'amount' => 100, 'unit' => 'minutes', 'reason' => 'goodwill credit'];
+        $this->post(route('staff.lines.change', $line), $form + ['code' => '000000'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'bad' && $r['box'] === 'balance');
+        $this->assertSame(0, $line->events()->where('event', 'balance_adjusted')->count());
+        $code = app(TwoFactor::class)->currentCode($user->two_factor_secret);
+        $this->post(route('staff.lines.change', $line), $form + ['code' => $code])->assertRedirectContains('#lc-balance')
+            ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], 'Add 100 minutes done'));
+        $this->assertStringContainsString('goodwill credit', $line->events()->where('event', 'balance_adjusted')->value('summary'));
+
+        // Not on a line whose plan has not started.
+        $line->update(['status' => 'pending_payment']);
+        $this->expectExceptionMessage('only be changed on a line in service');
+        app(LineService::class)->adjustBalance($line->fresh(), 'minutes', 10, 'test', 'test');
+    }
 }
