@@ -41,6 +41,7 @@ final class IntegrationTester
                 'stripe' => app(\App\Payments\Stripe::class)->test(),
                 'payflow' => app(\App\Payments\Payflow::class)->test(),
                 'twilio' => app(\App\Sms\Twilio::class)->test(),
+                'sendgrid' => \App\Mail\MailSetup::test(),
                 'bc' => $this->blueconnects(),
                 'api_clients' => $this->apiClients(),
                 default => ['tone' => 'neutral', 'title' => 'No test', 'detail' => 'This integration has no test.'],

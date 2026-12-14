@@ -80,6 +80,14 @@ return [
         'timeout' => (int) env('PAYFLOW_TIMEOUT', 45),
     ],
 
+    // Email to customers (owner, Dec 14 2026): SendGrid, as the dealer portal. From address and name are entered in
+    // Settings > Integrations > SendGrid (no addresses in code). redirect_to: every email goes there instead (testing).
+    'sendgrid' => [
+        'api_key' => env('SENDGRID_API_KEY'),
+        'enabled' => (bool) env('SENDGRID_ENABLED', false),
+        'redirect_to' => env('MAIL_REDIRECT_TO'),
+    ],
+
     // SMS to customers (owner, Dec 14 2026): Twilio; PWG lines may later go through PWG's own SMS request (spec pending).
     'twilio' => [
         'account_sid' => env('TWILIO_ACCOUNT_SID'),

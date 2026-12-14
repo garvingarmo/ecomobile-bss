@@ -150,6 +150,9 @@ class IntegrationController
                 'choice' => ['nullable', Rule::in(array_keys($choices))],
                 'url' => ['nullable', 'url:https', 'max:255'],
                 'digits8' => ['nullable', 'regex:/^\d{8}$/'],
+                'email' => ['nullable', 'email:rfc', 'max:150'],
+                // names and numbers (e.g. "EcoMobile Portal", +18558258875): no quotes, angle brackets or backslashes
+                'text' => ['nullable', 'string', 'max:255', 'regex:/^[^<>"\'\\\\]*$/'],
                 default => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._:-]*$/'],
             };
         }

@@ -126,6 +126,15 @@ final class Integrations
                     'enabled' => ['services.payflow.enabled', 'Card payments through Payflow Pro', 'bool', 'PAYFLOW_ENABLED', null, 'Off: Payflow is not used for payments (the Test still works).'],
                     'timeout' => ['services.payflow.timeout', 'Timeout (seconds)', 'int', 'PAYFLOW_TIMEOUT', null, null]],
             ],
+            'sendgrid' => [
+                'name' => 'SendGrid', 'kind' => 'Email',
+                'used_for' => 'Email to customers of accounts the BSS runs (receipts, renewal reminders, line notices, the eSIM QR), through SendGrid as the dealer portal sends its email. The from address must be a verified sender or on an authenticated domain in SendGrid.',
+                'secrets' => ['SENDGRID_API_KEY' => ['services.sendgrid.api_key', 'API key (SG.…, with Mail Send)']],
+                'plain' => ['from_address' => ['mail.from.address', 'From address', 'email', 'MAIL_FROM_ADDRESS', null, 'The address customers see and reply to, on EcoMobile\'s domain.'],
+                    'from_name' => ['mail.from.name', 'From name', 'text', 'MAIL_FROM_NAME', null, 'e.g. EcoMobile'],
+                    'enabled' => ['services.sendgrid.enabled', 'Send email', 'bool', 'SENDGRID_ENABLED', null, 'Off: email is written to the server log, not sent.'],
+                    'redirect_to' => ['services.sendgrid.redirect_to', 'Test inbox (optional)', 'email', 'MAIL_REDIRECT_TO', null, 'When set, every email goes to this address instead of the customer (testing). Empty on the live server.']],
+            ],
             'twilio' => [
                 'name' => 'Twilio', 'kind' => 'SMS',
                 'used_for' => 'Text messages to customers of accounts the BSS runs: receipts, renewal reminders and line notices (Settings > Customer notifications). Each account\'s "Transactional SMS" setting applies; Twilio handles STOP / HELP replies.',

@@ -67,6 +67,12 @@ logged as "waiting" until an SMS provider is set up (owner: email now, SMS later
 | Autopay card declined | `autopay:run`, once a day |
 | Line suspended | a line suspended for an unpaid plan |
 
+Email (owner, Dec 14 2026): **SendGrid**, as the dealer portal (Settings > Integrations > SendGrid: API key with Mail
+Send, from address, from name, "Send email", optional test inbox that receives every email). `App\Mail\MailSetup`
+switches Laravel to SendGrid's SMTP relay (smtp.sendgrid.net:587, user "apikey") only when it is on with a key and a
+real from address; otherwise mail goes to the server log and notices say "not set up yet". The Test reads the key's
+permissions (GET /v3/scopes), sends nothing. The from address must be a verified sender / authenticated domain.
+
 SMS (owner, Dec 14 2026): **Twilio** (Settings > Integrations > Twilio: account SID, auth token, sending number or
 Messaging Service SID, "Send customer SMS"; Test reads the account, sends nothing) through `App\Sms\Sms`; to +1 and 10
 digits (the line's number, else the account phone). Off or not set up: SMS notices stay "waiting" (not sent later: a

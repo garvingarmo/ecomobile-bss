@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Settings → Integrations: plain settings saved on the page override .env (never secrets).
         \App\Integrations\Integrations::apply();
+        // Email through SendGrid when it is switched on (Settings > Integrations > SendGrid), else the log
+        \App\Mail\MailSetup::apply();
 
         // Fmt:: in Blade views (money, data, dates, allowances, status colours).
         \Illuminate\Foundation\AliasLoader::getInstance()->alias('Fmt', \App\Support\Fmt::class);

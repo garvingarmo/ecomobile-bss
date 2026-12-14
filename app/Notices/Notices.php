@@ -97,6 +97,8 @@ class Notices
             $text = implode("\n", array_merge($lines, array_map(fn ($k, $v) => $k.': '.$v, array_keys($facts), $facts)));
             if (! \App\Support\Settings::get('notices.email')) {
                 $log('email', $c->email, 'skipped', 'Customer emails are off (Settings > Customer notifications)', $text);
+            } elseif (config('mail.default') === 'log') {
+                $log('email', $c->email, 'skipped', 'Email is not set up yet (Settings > Integrations > SendGrid): not sent', $text);
             } elseif (! $c->notify_txn_email) {
                 $log('email', null, 'skipped', 'Transactional email is off for this account', $text);
             } elseif (! filter_var((string) $c->email, FILTER_VALIDATE_EMAIL)) {
