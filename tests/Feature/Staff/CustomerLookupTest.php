@@ -45,7 +45,7 @@ class CustomerLookupTest extends StaffTestCase
 
         $this->get($to)->assertRedirect(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
         $this->post(route('staff.profile.verify', $line->customer_id), ['method' => 'skipped', 'reason' => 'test look']);
-        $this->get(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Maria Lopez')->assertSee('(305) 555-0190')->assertSee('Line page')->assertSee('Live status');
+        $this->get(route('staff.customers.show', [$line->customer_id, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Maria Lopez')->assertSee('(305) 555-0190')->assertDontSee('Line page')->assertSee('Live status')->assertSee('1 line on this account');
         $this->get(route('staff.customers', ['q' => 'nobody here']))->assertOk()->assertSee('Nothing found');
     }
 
@@ -78,7 +78,7 @@ class CustomerLookupTest extends StaffTestCase
         $this->assertMatchesRegularExpression('/^\d{7}$/', $line->customer->account_number);
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines', 'line' => $line->id]))->assertOk()->assertSee('Jose Diaz')
-            ->assertSee('Run by Telgoo5')->assertSee('sent to Telgoo5')->assertSee('MDN change')->assertSee('EcoMobile 5GB');
+            ->assertSee('Run by Telgoo5')->assertSee('sent to Telgoo5')->assertSee('Number change')->assertSee('EcoMobile 5GB');
         $this->get(route('staff.telgoo5.lookup', ['q' => '6196777775']))->assertOk()->assertSee('Jose Diaz')->assertSee('2.00 GB');   // Telgoo5's own fields
 
         $this->post(route('staff.telgoo5.line-change'), ['number' => '6196777775', 'change' => 'wifi_on', 'reason' => 'customer asked'])->assertSessionHas('ok', 'Wi-Fi Calling is on.');

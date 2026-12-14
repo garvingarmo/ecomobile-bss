@@ -31,7 +31,9 @@
         }
     @endphp
 
-    @if ($lines->count() > 1)
+    {{-- every line of the account, switchable (owner, Dec 14 2026); the chosen line's details and actions follow --}}
+    <div class="block-label" style="margin:0 0 8px">{{ $lines->count() === 1 ? '1 line' : $lines->count().' lines' }} on this account</div>
+    @if ($lines->isNotEmpty())
         <div class="pf-lines" role="list">
             @foreach ($lines as $o)
                 <a role="listitem" href="{{ route('staff.customers.show', [$c, 'tab' => 'lines', 'line' => $o->id]) }}" @class(['pf-linepick', 'on' => $o->id === $l->id])>
@@ -55,7 +57,6 @@
 
             <div class="ln-actions">
                 <form method="post" action="{{ route('staff.profile.live', [$c, $l]) }}">@csrf<button class="btn" type="submit">Live status</button></form>
-                <a class="btn ghost" href="{{ route('staff.lines.show', $l) }}">Line page</a>
                 @if ($t5Line && $l->msisdn)<a class="btn ghost" href="{{ route('staff.telgoo5.lookup', ['q' => $l->msisdn]) }}">Telgoo5 fields</a>@endif
                 @if ($esim)
                     <form method="post" action="{{ route('staff.lines.esim', $l) }}" target="_blank">@csrf
@@ -91,6 +92,10 @@
                     'Plan expires' => $l->paid_through ? Fmt::dateTime($l->paid_through) : null,
                     'Plan grace' => $graceEnds ? 'Until '.Fmt::date($graceEnds).' ('.$grace.' days)' : null,
                     'Billing code' => $l->billingCode?->code,
+                    'Plan at the carrier' => $t5Line ? null : ($l->carrierPlan ? $l->carrierPlan->code.' · '.$l->carrierPlan->name.($l->carrierPlan->code === (string) $l->carrier->setting('suspend_plan') ? ' (suspend plan)' : '') : null),
+                    'Home billing code' => $t5Line ? null : ($l->homeBillingCode ? $l->homeBillingCode->code.' (comes back on a top-up of the same plan)' : null),
+                    'Hotlined' => $t5Line ? null : ($l->hotlined ? 'Yes' : 'No'),
+                    'Suspended since' => ! $t5Line && $l->suspended_at ? Fmt::dateTime($l->suspended_at).' · grace '.$grace.' days' : null,
                     'EcoMobile enrollment ID' => $l->enrollment_id,
                     'Telgoo5 enrollment ID' => $l->t5_enrollment_id,
                     'Telgoo5 account number' => $t5Line ? ($holder['account_no'] ?? $c->t5_account_number) : null,
@@ -98,6 +103,14 @@
                     'Activated' => $l->activated_at ? Fmt::dateTime($l->activated_at) : null,
                 ]" />
             </div>
+
+            @if (! $t5Line && $admin && $l->msisdn === null && $l->status === 'active')
+                <form method="post" action="{{ route('staff.lines.number', $l) }}" class="pf-form" style="margin-top:12px">@csrf
+                    <span class="muted">The carrier did not send the number at activation:</span>
+                    <input type="text" inputmode="numeric" name="msisdn" maxlength="14" placeholder="10 digits" aria-label="Phone number" required>
+                    <button class="btn" type="submit">Save number</button>
+                </form>
+            @endif
 
             @if ($admin)
                 <details class="edit-block" style="margin-top:12px"><summary class="edit-summary">Edit line details</summary>
@@ -115,7 +128,7 @@
             @endif
         </x-section>
 
-        <x-section title="Features" lead="What is on the line now.">
+        <x-section class="full" title="Features" lead="What is on the line now.">
             <div class="feat-list">
                 <div class="feat"><span>Wi-Fi Calling</span><span class="muted">{{ $l->wifi_calling ? Fmt::label($l->wifi_calling) : 'Off' }}</span></div>
                 <div class="feat"><span>911 address</span><span class="muted">{{ $l->e911Text() ?? 'The physical address' }}</span></div>
@@ -124,23 +137,33 @@
             </div>
         </x-section>
 
-        <x-section title="Recent line history">
-            @php
-                $ev = $l->events()->limit(8)->get();
-            @endphp
-            @if ($ev->isEmpty())<p class="empty" style="margin:0">Nothing yet.</p>@else
-                <ul class="tl">
-                    @foreach ($ev as $e)
-                        <li><div class="tl-top"><b>{{ \Illuminate\Support\Str::headline($e->event) }}</b><span>{{ Fmt::dateTime($e->created_at) }}</span></div><div class="tl-text">{{ $e->summary }}</div></li>
-                    @endforeach
-                </ul>
-                <a href="{{ route('staff.customers.show', [$c, 'tab' => 'history']) }}">All history →</a>
-            @endif
-        </x-section>
+        @if ($t5Line)
+            <x-section title="Recent line history">
+                @php
+                    $ev = $l->events()->limit(8)->get();
+                @endphp
+                @if ($ev->isEmpty())<p class="empty" style="margin:0">Nothing yet.</p>@else
+                    <ul class="tl">
+                        @foreach ($ev as $e)
+                            <li><div class="tl-top"><b>{{ \Illuminate\Support\Str::headline($e->event) }}</b><span>{{ Fmt::dateTime($e->created_at) }}</span></div><div class="tl-text">{{ $e->summary }}</div></li>
+                        @endforeach
+                    </ul>
+                    <a href="{{ route('staff.customers.show', [$c, 'tab' => 'history']) }}">All history →</a>
+                @endif
+            </x-section>
+        @endif
+
+        @if (! $t5Line && $port)
+            @include('staff.lines._port', ['line' => $l])
+        @endif
 
         @include('staff.customers.profile._actions')
 
         @include('staff.customers.profile._family')
+
+        @unless ($t5Line)
+            @include('staff.lines._steps', ['line' => $l])
+        @endunless
 
         @if ($l->t5_diff && ! $t5Line)
             <x-section title="Compared with Telgoo5" class="full">

@@ -20,4 +20,14 @@ abstract class StaffTestCase extends TestCase
 
         return $user;
     }
+
+    /** A line's place: the customer's Lines tab, the caller marked as not verified with a reason (as staff do). */
+    protected function linePage(\App\Models\Line $line): \Illuminate\Testing\TestResponse
+    {
+        if (\App\Models\CallerVerification::current($line->customer, auth()->user()) === null) {   // once: a POST would use up a message waiting to be shown
+            $this->post(route('staff.profile.verify', $line->customer_id), ['method' => 'skipped', 'reason' => 'test look']);
+        }
+
+        return $this->get(route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]));
+    }
 }

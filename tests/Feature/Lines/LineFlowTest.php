@@ -102,7 +102,7 @@ class LineFlowTest extends StaffTestCase
             $line->billingCode->code, $line->homeBillingCode->code, $line->hotlined]);
         $this->assertNotNull($line->msisdn);
         $this->assertEqualsWithDelta(30, now()->diffInDays($line->paid_through), 0.01);
-        $this->get("/lines/{$line->id}")->assertOk()->assertSee('Activated')->assertSee('G01POOL500')->assertSee('Top up');
+        $this->linePage($line)->assertOk()->assertSee('Activated')->assertSee('G01POOL500')->assertSee('Top up');
         $this->get('/lines')->assertOk()->assertSee($line->number());
     }
 
@@ -138,7 +138,7 @@ class LineFlowTest extends StaffTestCase
         $line = $this->line();
         $this->pwg->update(['settings' => ['hotline_number' => '8005551212'] + $this->pwg->settings]);
         $this->staff('admin');
-        $this->get("/lines/{$line->id}")->assertSee('Suspend line')->assertSee('Non-payment suspension (for testing)');
+        $this->linePage($line)->assertSee('Suspend line')->assertSee('Non-payment suspension (for testing)');
         $this->post("/lines/{$line->id}/suspend", [])->assertSessionHasErrors('reason');
         $this->post("/lines/{$line->id}/suspend", ['reason' => 'lost'])->assertSessionHas('ok');
         $line->refresh();
@@ -151,7 +151,7 @@ class LineFlowTest extends StaffTestCase
         $this->assertSame(['hotlined', true], [$line->fresh()->status, $line->fresh()->hotlined]);
         $this->assertTrue($line->fresh()->paid_through->gt($until));
 
-        $this->get("/lines/{$line->id}")->assertSee('Remove hotline');
+        $this->linePage($line)->assertSee('Remove hotline');
         $this->post("/lines/{$line->id}/unsuspend")->assertSessionHas('ok');
         $this->assertSame(['active', false], [$line->fresh()->status, $line->fresh()->hotlined]);
 
@@ -209,7 +209,7 @@ class LineFlowTest extends StaffTestCase
         $line = $this->line();
         $this->assertSame(['on', '1 Main St'], [$line->wifi_calling, $line->e911['street1']]);   // 511 has Wi-Fi Calling; sent with the plan
         $this->staff('admin');
-        $this->get("/lines/{$line->id}")->assertSee('Wi-Fi Calling')->assertSee('1 Main St, Miami, FL 33101')->assertSee('Update the E911 address');
+        $this->linePage($line)->assertSee('Wi-Fi Calling')->assertSee('1 Main St, Miami, FL 33101')->assertSee('Update the E911 address');
 
         $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'update'])->assertSessionHasErrors('street1');
         $this->post("/lines/{$line->id}/wifi-calling", ['action' => 'update', 'street1' => '9 Ocean Dr', 'city' => 'Miami Beach', 'state' => 'fl', 'zip' => '33139'])
@@ -403,7 +403,7 @@ class LineFlowTest extends StaffTestCase
     {
         $line = $this->line();
         $this->staff('csr');
-        $this->get("/lines/{$line->id}")->assertOk()->assertDontSee('Top up and restore')->assertDontSee('Suspend line');
+        $this->linePage($line)->assertOk()->assertDontSee('Top up and restore')->assertDontSee('Suspend line');
         $this->post("/lines/{$line->id}/suspend")->assertForbidden();
         $this->get('/lines/new')->assertForbidden();
     }

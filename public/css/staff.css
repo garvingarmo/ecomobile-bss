@@ -574,3 +574,6 @@ details.fold[open] > summary::before { content: '▾ '; }
 @media (max-width: 620px) { .lc-row { flex-direction: column; align-items: stretch; } .lc-row .btn { width: 100%; } .lc-choice form { flex: 1; } }
 .lc-result.in-row { margin: 2px 0 12px; }
 .lc-rows > .lc-result.in-row:last-child { margin-bottom: 0; }
+
+/* A line's actions on the customer's Lines tab: one column, so the boxes line up without gaps. */
+.pf-grid.pf-stack { grid-template-columns: minmax(0, 1fr); }

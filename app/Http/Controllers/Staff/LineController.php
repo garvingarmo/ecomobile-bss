@@ -37,8 +37,18 @@ class LineController
         return view('staff.lines.new', ['q' => $q, 'customers' => $q === '' ? collect() : CustomerController::search($q)->limit(20)->get()]);
     }
 
-    public function show(Line $line): View
+    /**
+     * One place per line (owner, Dec 14 2026): a line with an account opens on the customer's Lines tab, where its plan,
+     * expiry, actions and history are together. Only a line with no account keeps this page.
+     */
+    public function show(Line $line): View|RedirectResponse
     {
+        if ($line->customer_id) {
+            session()->reflash();   // a message for the line (e.g. after an activation) shows on the customer's page
+
+            return redirect()->route('staff.customers.show', ['customer' => $line->customer_id, 'tab' => 'lines', 'line' => $line->id]);
+        }
+
         return view('staff.lines.show', ['line' => $line->load(['customer', 'plan', 'carrier', 'carrierPlan', 'homeBillingCode', 'billingCode', 'events', 'portIn']),
             'plans' => self::plans($line->carrier_id)]);
     }

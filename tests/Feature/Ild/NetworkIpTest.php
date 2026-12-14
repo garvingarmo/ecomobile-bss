@@ -115,7 +115,7 @@ class NetworkIpTest extends StaffTestCase
         $mk('ILD-UNL', 'unlimited');
         $mk('ILD-PAYGO', 'paygo');
         $this->staff('admin');
-        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('International calling')->assertSee('Set (…0001)');   // account 20000001
+        $this->linePage($line)->assertOk()->assertSee('International calling')->assertSee('Set (…0001)');   // account 20000001
         $this->post(route('staff.lines.ild.top-up', $line), ['addon' => 'ILD-UNL', 'free' => '1', 'reason' => 'courtesy'])->assertSessionHas('ok', 'ILD-UNL given free.');
         $reload = Http::recorded()->map(fn ($x) => $x[0]->data())->firstWhere('method', 'requestAccountReload');
         $this->assertSame(['UILD', 'Unlimited', '10.00', '20000001'], [$reload['transCode'], $reload['retailPlan'], $reload['adjustment'], $reload['account']]);   // account 20000001

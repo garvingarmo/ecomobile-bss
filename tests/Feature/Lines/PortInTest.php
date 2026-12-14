@@ -55,7 +55,7 @@ class PortInTest extends StaffTestCase
         $this->assertSame('pending', Customer::sole()->status);                     // no account number yet
         $this->assertNull(Customer::sole()->account_number);
 
-        $this->get("/lines/{$line->id}")->assertOk()->assertSee('Port-in')->assertSee('In progress')->assertDontSee('4321')->assertDontSee('998877');
+        $this->linePage($line)->assertOk()->assertSee('Port-in')->assertSee('In progress')->assertDontSee('4321')->assertDontSee('998877');
         $this->get('/port-ins')->assertOk()->assertSee('(305) 555-0123')->assertSee('Open (1)');
 
         // Still pending at the carrier.
@@ -125,7 +125,7 @@ class PortInTest extends StaffTestCase
         $line = Line::sole();
         $this->staff('csr');
         $this->get('/port-ins')->assertOk();
-        $this->get("/lines/{$line->id}")->assertOk()->assertSee('Check now')->assertDontSee('Fix the port-in');
+        $this->linePage($line)->assertOk()->assertSee('Check now')->assertDontSee('Fix the port-in');
         $this->post("/lines/{$line->id}/port/cancel", ['reason' => 'test cancel'])->assertForbidden();
     }
 

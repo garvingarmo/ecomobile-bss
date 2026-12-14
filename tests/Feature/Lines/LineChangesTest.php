@@ -105,13 +105,13 @@ class LineChangesTest extends StaffTestCase
 
         // The lookup answer is shown in the Network box as a panel.
         $this->post(route('staff.lines.change', $line), ['change' => 'hlr'])->assertRedirectContains('#lc-network');
-        $this->get(route('staff.lines.show', $line))->assertSee('Features at the carrier (2)')->assertSee('310260000000101')->assertSee('INUSE');
-        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('Network lookup')->assertSee('Reset password')->assertSee('Check and swap')->assertSee('Ask on the customer');
+        $this->linePage($line)->assertSee('Features at the carrier (2)')->assertSee('310260000000101')->assertSee('INUSE');
+        $this->linePage($line)->assertOk()->assertSee('Network lookup')->assertSee('Reset password')->assertSee('Check and swap')->assertSee('Ask for approval');
         foreach (['vm_reset' => 'Voicemail password reset', 'network_reset' => 'Network reset sent', 'hlr' => 'Network lookup done'] as $change => $said) {
             $this->post(route('staff.lines.change', $line), ['change' => $change])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], $said));
         }
         $this->post(route('staff.lines.change', $line), ['change' => 'vm_language', 'language' => 'es'])->assertSessionHas('line_change', fn ($r) => $r['text'] === 'Voicemail language set to Spanish.' && $r['box'] === 'voicemail');
-        $this->get(route('staff.lines.show', $line))->assertSee('Voicemail language set to Spanish.')->assertSee('Done');
+        $this->linePage($line)->assertSee('Voicemail language set to Spanish.')->assertSee('Done');
 
         $this->post(route('staff.lines.change', $line), ['change' => 'device', 'imei' => '35693803564380', 'reason' => 'new phone'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');
         $this->assertSame('35693803564380', $line->fresh()->imei);
@@ -126,7 +126,7 @@ class LineChangesTest extends StaffTestCase
         // A refused entry is shown under its form, the page opening at it.
         $this->post(route('staff.lines.change', $line), ['change' => 'device', 'imei' => '123', 'reason' => 'new phone'])->assertRedirectContains('#lc-device')
             ->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'bad' && str_contains($r['text'], 'IMEI'));
-        $this->get(route('staff.lines.show', $line))->assertSee('The IMEI is 15 digits')->assertSee('value="123"', false);
+        $this->linePage($line)->assertSee('The IMEI is 15 digits')->assertSee('value="123"', false);
         $this->assertSame('active', $line->fresh()->status);
         $code = app(TwoFactor::class)->currentCode($user->two_factor_secret);
         $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => $code, 'reason' => 'customer left'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');

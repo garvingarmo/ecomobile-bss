@@ -61,7 +61,7 @@ class EsimQrTest extends StaffTestCase
     public function test_the_line_page_asks_why(): void
     {
         $line = Line::sole();
-        $this->get("/lines/{$line->id}")->assertSee('Show eSIM QR');
+        $this->linePage($line)->assertSee('eSIM QR');
         $this->post("/lines/{$line->id}/esim", ['reason' => 'x'])->assertSessionHasErrors('line');
         $this->assertSame(0, SensitiveAccess::count());
 
@@ -76,7 +76,7 @@ class EsimQrTest extends StaffTestCase
             'address1' => '1 Main St', 'city' => 'Miami', 'state' => 'FL', 'zip' => '33101',
             'lines' => [['carrier' => 'pwg', 'plan' => Plan::where('code', 'ECO-1GB')->value('id'), 'esim' => '0', 'iccid' => '8901260000000001236', 'type' => 'new']]]);
         $line = Line::where('iccid', '8901260000000001236')->sole();
-        $this->get("/lines/{$line->id}")->assertDontSee('Show eSIM QR');
+        $this->linePage($line)->assertOk()->assertDontSee('Send QR to customer');
         $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking'])->assertSessionHasErrors('line');
     }
 }
