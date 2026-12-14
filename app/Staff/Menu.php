@@ -26,10 +26,11 @@ final class Menu
                 ['label' => 'Order queue', 'route' => 'staff.orders.queue', 'on' => ['staff.orders.queue', 'staff.orders.show'], 'roles' => ['admin']],
                 ['label' => 'Add a line', 'route' => 'staff.orders.add-line', 'on' => ['staff.orders.add-line', 'staff.customers.activate'], 'roles' => ['admin']],
             ],
-            'SIMs' => [
+            'Inventory' => [   // was "SIMs" (owner, Dec 14 2026)
                 ['label' => 'SIM lookup', 'route' => 'staff.sims.lookup', 'on' => ['staff.sims.lookup*'], 'roles' => null],
                 ['label' => 'SIM codes', 'route' => 'staff.sims.codes', 'on' => ['staff.sims.codes*'], 'roles' => ['csr']],
-                ['label' => 'Inventory', 'route' => 'staff.inventory', 'on' => ['staff.inventory*'], 'roles' => ['csr', 'inventory']],
+                ['label' => 'SIM inventory', 'route' => 'staff.inventory', 'on' => ['staff.inventory*'], 'roles' => ['csr', 'inventory']],
+                ['label' => 'Device check', 'route' => 'staff.devices.check', 'on' => ['staff.devices.check*'], 'roles' => ['csr', 'inventory']],
             ],
             'Catalog' => [
                 ['label' => 'Plans', 'route' => 'staff.plans', 'on' => ['staff.plans*'], 'roles' => ['csr']],

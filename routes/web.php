@@ -56,6 +56,8 @@ Route::middleware(['auth', 'staff'])->group(function () {
     });
 
     Route::middleware('staff.role:csr,inventory')->group(function () {
+        Route::get('/devices/check', [\App\Http\Controllers\Staff\DeviceCheckController::class, 'form'])->name('staff.devices.check');
+        Route::post('/devices/check', [\App\Http\Controllers\Staff\DeviceCheckController::class, 'check'])->middleware('throttle:30,1')->name('staff.devices.check.post');
         Route::get('/inventory', [InventoryController::class, 'index'])->name('staff.inventory');
     });
     Route::middleware('staff.role:inventory')->group(function () {
