@@ -40,6 +40,8 @@ final class SettingsRegistry
             'After deactivation, the customer can still reactivate the same number for this many days. Then the number is released.'],
         'plans.reactivation_fee_cents' => ['plans', 'Reactivation fee ($)', 'money', 0, 0, 100000,
             'Charged when a deactivated line is reactivated within the window. 0 = free.'],
+        'plans.autopay_hours_before' => ['plans', 'Autopay charges the card (hours before expiry)', 'int', 24, 1, 168,
+            'Accounts the BSS runs with autopay on: this long before a plan expires, the main card is charged for what the wallet is short of; the line then renews from the wallet at expiry. A declined card is tried again once a day until then.'],
         // Postpaid (owner, Dec 4 2026: two lifecycles): bill due → grace (line works) → suspended → deactivated → reactivate → released.
         'plans.postpaid.tax_display' => ['plans', 'Prices are shown', 'choice', 'added', null, null,
             'Postpaid prices with tax added on top or with tax included. A plan can differ.',
@@ -110,7 +112,7 @@ final class SettingsRegistry
     public const SECTIONS = [
         'plans' => [
             'Prepaid plans' => ['Prices, and what happens when a prepaid plan is not renewed. Defaults for every prepaid plan; a plan can set its own under Edit details → More settings.',
-                ['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents'], 'prepaid'],
+                ['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents', 'plans.autopay_hours_before'], 'prepaid'],
             'Postpaid plans' => ['Prices, and what happens when a postpaid bill is not paid. Defaults for every postpaid plan; a plan can set its own under Edit details → More settings.',
                 ['plans.postpaid.tax_display', 'plans.postpaid.grace_days', 'plans.postpaid.suspended_days', 'plans.postpaid.number_retention_days', 'plans.postpaid.reactivation_fee_cents'], 'postpaid'],
         ],

@@ -20,7 +20,7 @@ class LifecycleSettingsTest extends StaffTestCase
     public function test_the_page_follows_the_lifecycle_and_the_fee_is_in_dollars(): void
     {
         $this->staff('admin');
-        $this->assertSame(['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents',
+        $this->assertSame(['plans.tax_display', 'plans.grace_days', 'plans.number_retention_days', 'plans.reactivation_fee_cents', 'plans.autopay_hours_before',
             'plans.postpaid.tax_display', 'plans.postpaid.grace_days', 'plans.postpaid.suspended_days', 'plans.postpaid.number_retention_days', 'plans.postpaid.reactivation_fee_cents'],
             array_keys(SettingsRegistry::group('plans')));
 

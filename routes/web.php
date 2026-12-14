@@ -112,6 +112,7 @@ Route::middleware(['auth', 'staff'])->group(function () {
         Route::post('/customers/{customer}/telgoo5/autopay', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'autopayOn'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.autopay-on');
         Route::post('/customers/{customer}/telgoo5/autopay/cancel', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'autopayOff'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.autopay-off');
         Route::post('/customers/{customer}/telgoo5/pay', [\App\Http\Controllers\Staff\Telgoo5PaymentController::class, 'pay'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.t5pay.pay');
+        Route::post('/customers/{customer}/autopay', [\App\Http\Controllers\Staff\AccountController::class, 'autopay'])->whereNumber('customer')->middleware('throttle:10,1')->name('staff.accounts.autopay');
         Route::post('/customers/{customer}/charges/{charge}/refund', [\App\Http\Controllers\Staff\CardController::class, 'refund'])->whereNumber(['customer', 'charge'])->middleware('throttle:10,1')->name('staff.cards.refund');
         Route::post('/customers/{customer}/cards/{card}/remove', [\App\Http\Controllers\Staff\CardController::class, 'remove'])->whereNumber(['customer', 'card'])->name('staff.cards.remove');
         Route::post('/telgoo5/line-change', [\App\Http\Controllers\Staff\Telgoo5Controller::class, 'lineChange'])->middleware('throttle:10,1')->name('staff.telgoo5.line-change');

@@ -27,6 +27,23 @@ class AccountController
         return back()->with('ok', 'Payment of $'.number_format($cents / 100, 2).' added. Wallet: $'.number_format($customer->fresh()->wallet_cents / 100, 2).'.');
     }
 
+    /** BSS autopay on or off (accounts the BSS runs; owner, Dec 14 2026): on needs a card autopay can charge. */
+    public function autopay(Request $request, Customer $customer): RedirectResponse
+    {
+        abort_if($customer->managed_by === 'telgoo5', 404);
+        abort_unless(\App\Models\CallerVerification::current($customer, $request->user()) !== null, 403, 'Verify the caller first.');
+        $d = $request->validate(['on' => ['required', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:200']]);
+        $card = \App\Billing\Autopay::card($customer);
+        if ($d['on'] && $card === null) {
+            return back()->withErrors(['autopay' => 'Autopay needs a card it can charge: add a card, make it the main card, and switch its processor\'s card payments on (Settings > Integrations).']);
+        }
+        $customer->update(['autopay' => (bool) $d['on']]);
+        \App\Models\CustomerNote::create(['customer_id' => $customer->id, 'type' => 'billing', 'by' => $this->by($request),
+            'body' => 'Autopay '.($d['on'] ? 'turned on (card '.$card->label().')' : 'turned off').': '.$d['reason'].'.']);
+
+        return back()->with('ok', $d['on'] ? 'Autopay is on: '.$card->label().' is charged before each renewal for what the wallet is short of.' : 'Autopay is off.');
+    }
+
     /** A correction (admin): credit or debit with a reason. */
     public function adjust(Request $request, Customer $customer, Wallet $wallet): RedirectResponse
     {

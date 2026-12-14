@@ -42,4 +42,10 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
    paid into the account wallet; declined or unclear = nothing credited. The Payflow card's reference moves to the
    newest approved sale (references last about a year). Refund (CSR Manager): taken from the wallet, then refunded to
    the card (Stripe refund / Payflow credit); if the processor refuses, the wallet gets it back (reversal).
-5. ⬜ BSS autopay for direct accounts (charge the main card before the plan expires), receipts.
+5. ✅ BSS autopay for direct accounts (`App\Billing\Autopay`, `autopay:run` hourly at :07). For an account with autopay
+   on: lines due within Settings > Plans and lifecycle "Autopay charges the card (hours before expiry)" (default 24),
+   prepaid, run by the BSS, plan allows autopay → the main card (Stripe / Payflow, payments switched on, not expired)
+   is charged for the renewals' total minus the wallet; one try per account per day (reference autopay-<id>-<date>);
+   at expiry `lines:suspend-expired` renews from the wallet as always. A declined card or no card puts an "Autopay: …"
+   note on the line (cleared on the next success). Staff: Billing > Autopay (CSR Manager, reason; on needs a card it
+   can charge). Telgoo5 accounts keep Telgoo5's autopay. Not yet: the plan's autopay discount, customer receipts.

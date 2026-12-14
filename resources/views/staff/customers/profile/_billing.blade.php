@@ -172,9 +172,27 @@
         @endif
 
     @else
-        <x-section title="Autopay">
-            <p style="margin:0">{{ $c->autopay ? 'On' : 'Off' }}.</p>
-            <p class="hint" style="margin-top:6px">Invoices, saved cards, autopay setup and Redeem PIN come with the billing update.</p>
+        @php
+            $apCard = \App\Billing\Autopay::card($c);
+            $apHours = (int) \App\Support\Settings::get('plans.autopay_hours_before');
+            $apNext = $c->lines->filter(fn ($l) => in_array($l->status, ['active', 'hotlined'], true) && $l->paid_through)->sortBy('paid_through')->first();
+            $apLast = \App\Models\CardCharge::where('customer_id', $c->id)->where('reference', 'like', 'autopay-%')->latest('id')->first();
+        @endphp
+        <x-section title="Autopay" :lead="'Before a plan expires ('.$apHours.' h), the main card is charged for what the wallet is short of; the line then renews from the wallet. A declined card is tried again daily until expiry.'">
+            <x-slot:actions><span class="pf-chip {{ $c->autopay ? '' : 'grey' }}">{{ $c->autopay ? 'On' : 'Off' }}</span></x-slot:actions>
+            @error('autopay')<p class="err" style="margin:0 0 10px">{{ $message }}</p>@enderror
+            <x-facts cols="2" :items="[
+                'Card it charges' => $apCard ? $apCard->label().($apCard->expires() ? ' · expires '.$apCard->expires() : '') : 'None yet (add a card; its processor\'s card payments must be on)',
+                'Next renewal' => $apNext ? $apNext->numberLabel().' on '.Fmt::dateTime($apNext->paid_through).($c->autopay ? ' · charged from '.Fmt::dateTime($apNext->paid_through->copy()->subHours($apHours)) : '') : '–',
+                'Last autopay charge' => $apLast ? Fmt::money($apLast->amount_cents).' · '.Fmt::label($apLast->status).' · '.Fmt::dateTime($apLast->created_at).($apLast->status !== 'succeeded' ? ' ('.$apLast->message.')' : '') : 'None yet',
+            ]" />
+            @if (auth()->user()->hasRole('csr_manager'))
+                <form method="post" action="{{ route('staff.accounts.autopay', $c) }}" class="inline-form" style="margin-top:12px" data-confirm="{{ $c->autopay ? 'Turn autopay off?' : 'Turn autopay on with this card?' }}">@csrf
+                    <input type="hidden" name="on" value="{{ $c->autopay ? 0 : 1 }}">
+                    <input type="text" name="reason" minlength="3" maxlength="200" required placeholder="Reason" aria-label="Reason">
+                    <button class="btn {{ $c->autopay ? 'ghost' : '' }}" type="submit" @disabled(! $c->autopay && ! $apCard)>{{ $c->autopay ? 'Turn autopay off' : 'Turn autopay on' }}</button>
+                </form>
+            @endif
         </x-section>
     @endif
 </div>
