@@ -2,6 +2,7 @@
  * EcoMobile BSS staff site: the small page scripts, in a file (security standard: no inline scripts, so the CSP
  * needs no 'unsafe-inline' for scripts).
  * - data-confirm="Question?" on a form asks before it is sent.
+ * - a posting form's button shows "Working…" with a spinner once sent (data-busy sets the words, data-no-busy opts out).
  * - bssPlaces: the address search on the customer form (Google Places through eco-places.js, as in the dealer
  *   portal): picking a suggestion fills street, city, state and ZIP.
  * - form[data-maps-test]: the Google Maps Test button (Settings > Integrations). The key only works from these pages,
@@ -10,13 +11,70 @@
 (function () {
     'use strict';
 
+    // data-confirm: the portal's own confirmation box (not the browser's). Its main button says what the form does and is
+    // red when the form's button is (e.g. Cancel line). OK sends the form; Cancel, Esc or a click outside keeps it.
+    var dialog = null;
+    var askBox = function (question, button, onYes) {
+        if (!window.HTMLDialogElement) { if (window.confirm(question)) { onYes(); } return; }
+        if (!dialog) {
+            dialog = document.createElement('dialog');
+            dialog.className = 'confirm-box';
+            dialog.innerHTML = '<p class="confirm-text"></p><div class="confirm-foot"><button type="button" class="btn ghost" data-no>Go back</button>'
+                + '<button type="button" class="btn" data-yes></button></div>';
+            document.body.appendChild(dialog);
+            dialog.addEventListener('click', function (e) { if (e.target === dialog) { dialog.close(); } });
+            dialog.querySelector('[data-no]').addEventListener('click', function () { dialog.close(); });
+        }
+        dialog.querySelector('.confirm-text').textContent = question;
+        var yes = dialog.querySelector('[data-yes]');
+        var label = button ? (button.textContent || '').trim() : '';
+        yes.textContent = label && label.length <= 40 ? label : 'Yes, send';
+        yes.classList.toggle('danger', !!(button && button.classList.contains('danger')));
+        yes.onclick = function () { dialog.close(); onYes(); };
+        dialog.showModal();
+        yes.focus();
+    };
     document.addEventListener('submit', function (e) {
         var form = e.target;
         var question = form && form.getAttribute && form.getAttribute('data-confirm');
-        if (question && !window.confirm(question)) {
-            e.preventDefault();
-        }
+        if (!question) { return; }
+        if (form.getAttribute('data-confirmed') === '1') { form.removeAttribute('data-confirmed'); return; }
+        e.preventDefault();
+        var button = e.submitter || form.querySelector('button[type=submit], button:not([type])');
+        askBox(question, button, function () {
+            form.setAttribute('data-confirmed', '1');
+            if (form.requestSubmit) { form.requestSubmit(button || undefined); } else { form.submit(); }
+        });
     }, true);
+
+    // Every form that posts: once it is really sent, its button shows it is working (spinner, "Working…") and cannot be
+    // pressed twice. Carrier calls can take several seconds. data-busy="Label" sets the words; data-no-busy opts out.
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented || !form || !form.getAttribute || (form.getAttribute('method') || '').toLowerCase() !== 'post'
+            || form.hasAttribute('data-no-busy') || form.hasAttribute('data-maps-test')) { return; }
+        var button = e.submitter || form.querySelector('button[type=submit], button:not([type])');
+        if (!button || button.disabled) { return; }
+        if (button.name) {   // a disabled button is not sent: keep its value
+            var keep = document.createElement('input');
+            keep.type = 'hidden'; keep.name = button.name; keep.value = button.value;
+            form.appendChild(keep);
+        }
+        setTimeout(function () {
+            button.setAttribute('data-label', button.innerHTML);
+            button.classList.add('busy');
+            button.disabled = true;
+            button.textContent = button.getAttribute('data-busy') || form.getAttribute('data-busy') || 'Working…';
+            button.setAttribute('aria-busy', 'true');
+        }, 0);
+    });
+    // Back to a page from the browser's cache: buttons are usable again.
+    window.addEventListener('pageshow', function () {
+        Array.prototype.forEach.call(document.querySelectorAll('button.busy'), function (b) {
+            b.classList.remove('busy'); b.disabled = false; b.removeAttribute('aria-busy');
+            if (b.getAttribute('data-label') !== null) { b.innerHTML = b.getAttribute('data-label'); }
+        });
+    });
 
     // [data-pf-tabs]: tabs that show one .pf-panel at a time, without reloading (the link's #hash is kept)
     var pfTabs = function () {

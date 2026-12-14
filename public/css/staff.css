@@ -534,3 +534,41 @@ details.fold[open] > summary::before { content: '▾ '; }
 
 /* Stripe's card field (an iframe) styled like the other inputs */
 .stripe-field { border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px; background: var(--input-bg, #f5f7fa); min-height: 44px; }
+
+/* A button whose form is being sent (staff.js): spinner and "Working…" until the page answers. */
+.btn.busy, .btn.busy:disabled { opacity: 1; cursor: progress; }
+.btn.busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+    animation: btn-spin .7s linear infinite; flex: 0 0 auto; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.busy::before { animation-duration: 2s; } }
+
+/* The carrier's answer inside the box that sent it (line changes). */
+.lc-result { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #bfe6f4; border-left: 4px solid var(--action); border-radius: 10px; background: #f4fbfe; }
+.lc-result.bad { border-color: #f3c7c7; border-left-color: var(--bad); background: #fdf5f5; }
+.lc-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lc-result-text { font-weight: 600; }
+.lc-result-at { margin-left: auto; font-size: 12.5px; }
+.lc-result .facts { margin-top: 10px; }
+.lc-feat-label { margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
+.lc-feats { display: flex; flex-wrap: wrap; gap: 6px; }
+.section:target { scroll-margin-top: 16px; }
+
+/* The portal's confirmation box (data-confirm, staff.js). */
+.confirm-box { width: min(440px, calc(100vw - 32px)); padding: 22px 22px 18px; border: 1px solid var(--line); border-radius: 14px;
+    background: #fff; color: var(--text); box-shadow: 0 18px 50px rgba(11, 20, 36, .28); }
+.confirm-box::backdrop { background: rgba(11, 20, 36, .45); }
+.confirm-text { margin: 0 0 18px; font-size: 15.5px; font-weight: 600; line-height: 1.45; }
+.confirm-foot { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) { .confirm-foot .btn { flex: 1; } }
+
+/* Line change boxes as labelled rows: what it does on the left, the button(s) on the right. */
+.lc-rows { display: grid; }
+.lc-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #eef1f6; }
+.lc-row:first-child { border-top: 0; padding-top: 0; }
+.lc-row:last-child { padding-bottom: 0; }
+.lc-row-label { display: grid; gap: 2px; min-width: 0; }
+.lc-row-label b { font-size: 14.5px; }
+.lc-row-label span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.lc-row form { margin: 0; flex: 0 0 auto; }
+.lc-choice { display: flex; gap: 8px; flex: 0 0 auto; }
+@media (max-width: 620px) { .lc-row { flex-direction: column; align-items: stretch; } .lc-row .btn { width: 100%; } .lc-choice form { flex: 1; } }

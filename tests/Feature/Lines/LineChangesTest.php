@@ -101,19 +101,23 @@ class LineChangesTest extends StaffTestCase
         $user = $this->staff('csr_manager');
         $this->post(route('staff.profile.verify', $line->customer), ['method' => 'skipped', 'reason' => 'test look']);
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertOk()
-            ->assertSee('Network lookup')->assertSee('Reset voicemail password')->assertSee('Check and swap')->assertSee('Cancel line')->assertDontSee('comes with the carrier connection');
+            ->assertSee('Network lookup')->assertSee('Reset password')->assertSee('Check and swap')->assertSee('Cancel line')->assertDontSee('comes with the carrier connection');
 
-        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('Network lookup')->assertSee('Reset voicemail password')->assertSee('Check and swap')->assertSee('Ask on the customer');
-        foreach (['vm_reset' => 'Voicemail password reset', 'network_reset' => 'Network reset sent', 'hlr' => 'SIM status INUSE'] as $change => $said) {
-            $this->post(route('staff.lines.change', $line), ['change' => $change])->assertSessionHas('ok', fn ($m) => str_contains($m, $said));
+        // The lookup answer is shown in the Network box as a panel.
+        $this->post(route('staff.lines.change', $line), ['change' => 'hlr'])->assertRedirectContains('#lc-network');
+        $this->get(route('staff.lines.show', $line))->assertSee('Features at the carrier (2)')->assertSee('310260000000101')->assertSee('INUSE');
+        $this->get(route('staff.lines.show', $line))->assertOk()->assertSee('Network lookup')->assertSee('Reset password')->assertSee('Check and swap')->assertSee('Ask on the customer');
+        foreach (['vm_reset' => 'Voicemail password reset', 'network_reset' => 'Network reset sent', 'hlr' => 'Network lookup done'] as $change => $said) {
+            $this->post(route('staff.lines.change', $line), ['change' => $change])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok' && str_contains($r['text'], $said));
         }
-        $this->post(route('staff.lines.change', $line), ['change' => 'vm_language', 'language' => 'es'])->assertSessionHas('ok', 'Voicemail language set to Spanish.');
+        $this->post(route('staff.lines.change', $line), ['change' => 'vm_language', 'language' => 'es'])->assertSessionHas('line_change', fn ($r) => $r['text'] === 'Voicemail language set to Spanish.' && $r['box'] === 'voicemail');
+        $this->get(route('staff.lines.show', $line))->assertSee('Voicemail language set to Spanish.')->assertSee('Done');
 
-        $this->post(route('staff.lines.change', $line), ['change' => 'device', 'imei' => '35693803564380', 'reason' => 'new phone'])->assertSessionHas('ok');
+        $this->post(route('staff.lines.change', $line), ['change' => 'device', 'imei' => '35693803564380', 'reason' => 'new phone'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');
         $this->assertSame('35693803564380', $line->fresh()->imei);
 
         $old = $line->msisdn;
-        $this->post(route('staff.lines.change', $line), ['change' => 'number', 'zip' => '30301', 'reason' => 'spam calls'])->assertSessionHas('ok');
+        $this->post(route('staff.lines.change', $line), ['change' => 'number', 'zip' => '30301', 'reason' => 'spam calls'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');
         $this->assertNotSame($old, $line->fresh()->msisdn);
         $this->assertSame('30301', $line->fresh()->zip);
 
@@ -121,7 +125,7 @@ class LineChangesTest extends StaffTestCase
         $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => '000000', 'reason' => 'customer left'])->assertSessionHasErrors('code');
         $this->assertSame('active', $line->fresh()->status);
         $code = app(TwoFactor::class)->currentCode($user->two_factor_secret);
-        $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => $code, 'reason' => 'customer left'])->assertSessionHas('ok');
+        $this->post(route('staff.lines.change', $line), ['change' => 'cancel', 'code' => $code, 'reason' => 'customer left'])->assertSessionHas('line_change', fn ($r) => $r['tone'] === 'ok');
         $this->assertSame('deactivated', $line->fresh()->status);
         $this->get(route('staff.customers.show', [$line->customer, 'tab' => 'lines']))->assertSee('can be reconnected until');
     }

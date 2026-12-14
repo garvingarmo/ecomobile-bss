@@ -20,6 +20,10 @@ class LineChangeController
 {
     public const CHANGES = ['vm_reset', 'vm_language', 'network_reset', 'hlr', 'device', 'number', 'cancel', 'reconnect'];
 
+    /** The box on the page each change belongs to (its answer is shown there). */
+    private const BOX = ['vm_reset' => 'voicemail', 'vm_language' => 'voicemail', 'network_reset' => 'network', 'hlr' => 'network',
+        'device' => 'device', 'number' => 'number', 'cancel' => 'cancel', 'reconnect' => 'cancel'];
+
     public function change(Request $request, Line $line, LineService $lines, TwoFactor $twoFactor): RedirectResponse
     {
         $request->merge(['imei' => preg_replace('/\D/', '', (string) $request->input('imei')), 'zip' => preg_replace('/\D/', '', (string) $request->input('zip'))]);
@@ -43,22 +47,26 @@ class LineChangeController
         $by = $request->user()->name.' <'.$request->user()->email.'>';
         $why = trim((string) ($d['reason'] ?? ''));
 
+        $box = self::BOX[$d['change']];
+        $hlr = null;
         try {
             $msg = match ($d['change']) {
                 'vm_reset' => $lines->resetVoicemail($line, $by),
                 'vm_language' => $lines->voicemailLanguage($line, $d['language'], $by),
                 'network_reset' => $lines->networkReset($line, $by),
-                'hlr' => self::hlr($lines->queryHlr($line, $by)),
+                'hlr' => ($hlr = $lines->queryHlr($line, $by)) !== [] ? 'Network lookup done.' : 'The network sent nothing back.',
                 'device' => $lines->changeDevice($line, $d['imei'], $by.($why !== '' ? " ({$why})" : '')),
                 'number' => $lines->changeNumber($line, $d['zip'], $by, $why),
                 'cancel' => $lines->cancel($line, $by, $why),
                 'reconnect' => $lines->reconnect($line, $this->plan($line, (int) $d['plan']), $by.' ('.$why.')'),
             };
+            $result = ['line' => $line->id, 'box' => $box, 'tone' => 'ok', 'text' => $msg, 'hlr' => $hlr, 'at' => now()->toIso8601String()];
         } catch (LineProblem $e) {
-            return back()->withErrors(['line' => $e->getMessage()]);
+            $result = ['line' => $line->id, 'box' => $box, 'tone' => 'bad', 'text' => $e->getMessage(), 'hlr' => null, 'at' => now()->toIso8601String()];
         }
 
-        return back()->with('ok', $msg);
+        // The answer is shown in the box that was used, and the page opens at it.
+        return redirect()->to(url()->previous().'#lc-'.$box)->with('line_change', $result);
     }
 
     private function plan(Line $line, int $id): Plan
@@ -66,17 +74,5 @@ class LineChangeController
         $plan = LineController::plans($line->carrier_id)->firstWhere('id', $id);
 
         return $plan ?? throw new LineProblem('Choose a plan this carrier has.');
-    }
-
-    private static function hlr(array $d): string
-    {
-        $parts = array_filter([
-            'SIM status '.($d['sim_status'] ?? '?'),
-            ! empty($d['imei']) ? 'IMEI '.$d['imei'] : 'no IMEI seen',
-            ! empty($d['imsi']) ? 'IMSI '.$d['imsi'] : null,
-            ! empty($d['features']) ? 'features '.implode(', ', (array) $d['features']) : null,
-        ]);
-
-        return 'Network lookup: '.implode(' · ', $parts).'.';
     }
 }
