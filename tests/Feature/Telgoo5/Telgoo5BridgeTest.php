@@ -898,4 +898,16 @@ class Telgoo5BridgeTest extends StaffTestCase
         // A physical SIM: not marked, and no QR.
         $this->assertNull(app(\App\Suppliers\Suppliers::class)->get('pwg')->esimProfile('8901260000000001001')->data['activation_code'] ?? null);
     }
+
+    public function test_the_esim_qr_says_why_the_carrier_could_not_give_it(): void
+    {
+        $line = $this->bssLine(['managed_by' => 'bss']);   // ICCID …1001: a physical SIM at the fake PWG
+        $line->customer->update(['managed_by' => 'bss']);
+        $this->staff('admin');
+        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking'])->assertSessionHasErrors('line');
+        $this->assertStringContainsString('"eSIM profile / QR" is switched off for PWG', session('errors')->first('line'));
+        \App\Models\CarrierFunction::where('carrier_id', Carrier::where('code', 'pwg')->value('id'))->where('function', 'esim_profile')->update(['enabled' => true]);
+        $this->post("/lines/{$line->id}/esim", ['reason' => 'customer asking']);
+        $this->assertStringContainsString('PWG refused: No eSIM profile found for this ICCID (ESIM). A physical SIM has no eSIM profile.', session('errors')->first('line'));
+    }
 }

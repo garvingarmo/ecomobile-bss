@@ -34,11 +34,8 @@ final class EsimQr
         $code = trim((string) $sim?->activation_code);
         $source = 'inventory';
         if ($code === '') {
-            $code = (string) ($this->fromCarrier($line) ?? '');
+            $code = $this->fromCarrier($line);   // throws with the reason when the carrier cannot give it
             $source = 'carrier';
-        }
-        if ($code === '') {
-            throw new InvalidArgumentException('No eSIM activation code for this SIM (not in BSS inventory, and the carrier has no eSIM profile for it).');
         }
         SensitiveAccess::create(['subject_type' => 'sim', 'subject_ref' => '…'.substr((string) $line->iccid, -4), 'what' => 'esim_qr',
             'by' => mb_substr($by, 0, 100), 'reason' => mb_substr($reason, 0, 255), 'source' => $source]);
@@ -48,20 +45,40 @@ final class EsimQr
             'svg' => (new Writer(new ImageRenderer(new RendererStyle(260, 2), new SvgImageBackEnd)))->writeString($code)];
     }
 
-    /** The activation code from the carrier (lines the BSS runs, eSIM profile switched on), or null. */
-    private function fromCarrier(Line $line): ?string
+    /** The activation code from the carrier; otherwise an error that says why (owner, Dec 14 2026: say the real reason). */
+    private function fromCarrier(Line $line): string
     {
         $carrier = $line->carrier;
-        if ($carrier === null || $line->byTelgoo5() || ! $carrier->sending()
-            || ! \App\Models\CarrierFunction::where('carrier_id', $carrier->id)->where('function', 'esim_profile')->value('enabled')) {
-            return null;
+        $none = 'This SIM is not in BSS inventory, so its eSIM code comes from the carrier, but ';
+        if ($carrier === null) {
+            throw new InvalidArgumentException($none.'the line has no carrier.');
+        }
+        if ($line->byTelgoo5()) {
+            throw new InvalidArgumentException($none.'the line is still run by Telgoo5 (move it to the BSS first: Edit line details → Run by).');
+        }
+        if (! $carrier->sending()) {
+            throw new InvalidArgumentException($none.$carrier->name.' cannot take requests now ('.$carrier->waitReason().').');
+        }
+        if (! \App\Models\CarrierFunction::where('carrier_id', $carrier->id)->where('function', 'esim_profile')->value('enabled')) {
+            throw new InvalidArgumentException($none.'"eSIM profile / QR" is switched off for '.$carrier->name.' (Carriers → '.$carrier->name.' → Functions).');
         }
         try {
             $r = app(\App\Suppliers\Suppliers::class)->get($carrier->code)->esimProfile((string) $line->iccid);
-        } catch (\Throwable) {
-            return null;
+        } catch (\Throwable $e) {
+            throw new InvalidArgumentException($none.'the request to '.$carrier->name.' failed: '.mb_substr($e->getMessage(), 0, 160));
+        }
+        if ($r->unknown()) {
+            throw new InvalidArgumentException($none.$carrier->name.' did not answer: try again in a moment.');
+        }
+        if (! $r->ok()) {
+            throw new InvalidArgumentException($none.$carrier->name.' refused: '.rtrim((string) ($r->errorMessage ?? $r->errorCode ?? 'no reason given'), '.')
+                .($r->errorCode ? ' ('.$r->errorCode.')' : '').'. A physical SIM has no eSIM profile.');
+        }
+        $code = (string) ($r->data['activation_code'] ?? '');
+        if ($code === '') {
+            throw new InvalidArgumentException($none.$carrier->name.' answered without an activation code'.(! empty($r->data['state']) ? ' (profile state '.$r->data['state'].')' : '').'.');
         }
 
-        return $r->ok() ? ($r->data['activation_code'] ?? null) : null;
+        return $code;
     }
 }
