@@ -43,7 +43,7 @@
                         <div class="field"><label for="t5a">Telgoo5 account number</label><input type="text" id="t5a" name="t5_account_number" value="{{ $c->t5_account_number }}" maxlength="30"></div>
                         <div class="field"><label for="t5e">Telgoo5 enrollment ID</label><input type="text" id="t5e" name="t5_enrollment_id" value="{{ $c->t5_enrollment_id }}" maxlength="20"></div>
                         <div class="field"><label for="t5c">Telgoo5 customer ID</label><input type="text" id="t5c" name="t5_customer_id" value="{{ $c->t5_customer_id }}" maxlength="30"></div>
-                        <div class="field wide checks"><label><input type="checkbox" name="telgoo5" value="1" @checked($c->managed_by === 'telgoo5')> Run by Telgoo5 (until Telgoo5 is retired)</label></div>
+                        <div class="field wide checks"><label><input type="checkbox" name="telgoo5" value="1" @checked($c->managed_by === 'telgoo5')> Run by Telgoo5 (until Telgoo5 is retired)</label><div class="hint">The account's lines follow: unticked, they are run by the BSS (straight to the carrier). One line can also be moved on its own (Lines → Edit line details).</div></div>
                     </div>
                     <div class="form-foot"><button class="btn" type="submit">Save</button></div>
                 </form>

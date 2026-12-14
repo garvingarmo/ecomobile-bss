@@ -802,4 +802,31 @@ class Telgoo5BridgeTest extends StaffTestCase
         $this->post(route('staff.plans.linked.remove', [$plan, $addon]), ['reason' => 'not bundled any more'])->assertSessionHas('ok');
         $this->assertCount(0, $plan->fresh()->linkedAddons);
     }
+
+    /** Owner, Dec 14 2026: a Telgoo5 line switched to the BSS talks to PWG directly. */
+    public function test_a_line_moves_from_telgoo5_to_the_bss_with_its_account_or_on_its_own(): void
+    {
+        $line = $this->bssLine();
+        $c = $line->customer;
+        $this->staff('admin');
+        $this->post(route('staff.profile.verify', $c), ['method' => 'skipped', 'reason' => 'test look']);
+        $this->assertTrue($line->byTelgoo5());
+
+        // The account unticked: its lines follow.
+        $this->post(route('staff.profile.identity', $c), ['dob' => '1990-01-01'])->assertSessionHas('ok', fn ($m) => str_contains($m, '1 line(s) now run by the BSS'));
+        $line->refresh();
+        $this->assertSame(['bss', 'bss', false], [$c->fresh()->managed_by, $line->managed_by, $line->byTelgoo5()]);
+        $this->assertStringContainsString('Now run by the BSS', $line->events()->where('event', 'run_by')->value('summary'));
+        $this->assertStringContainsString('still to set: the carrier plan, the billing code', (string) $line->attention);   // what the import did not bring
+
+        // Live status now asks the carrier directly (the fake PWG), not Telgoo5.
+        $this->post(route('staff.profile.live', [$c, $line]))->assertSessionHas('live', fn ($l) => ($l['source'] ?? null) === 'PWG');
+
+        // One line back to Telgoo5 on its own, and to the BSS again (the account follows the line to the BSS).
+        $this->post(route('staff.profile.line', [$c, $line]), ['run_by' => 'telgoo5'])->assertSessionHas('ok', fn ($m) => str_contains($m, 'Now run by Telgoo5'));
+        $this->assertTrue($line->fresh()->byTelgoo5());
+        $c->update(['managed_by' => 'telgoo5']);
+        $this->post(route('staff.profile.line', [$c, $line]), ['run_by' => 'bss'])->assertSessionHas('ok', fn ($m) => str_contains($m, 'straight to PWG'));
+        $this->assertSame(['bss', 'bss'], [$line->fresh()->managed_by, $c->fresh()->managed_by]);
+    }
 }

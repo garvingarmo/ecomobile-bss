@@ -155,6 +155,9 @@
                             <div class="field"><label for="mm">Make / model</label><input type="text" id="mm" name="make_model" value="{{ $l->make_model }}" maxlength="80" placeholder="e.g. Apple iPhone 15"></div>
                             <div class="field"><label for="t5le">Telgoo5 enrollment ID</label><input type="text" id="t5le" name="t5_enrollment_id" value="{{ $l->t5_enrollment_id }}" maxlength="20"></div>
                             @if ($ild)<div class="field"><label for="nip">NetIP account ID</label><input type="text" id="nip" name="netip_account_id" value="{{ $ild->netip_account_id }}" inputmode="numeric" maxlength="20">@error('netip_account_id')<div class="err">{{ $message }}</div>@enderror</div>@endif
+                            <div class="field"><label for="runby">Run by</label>
+                                <select id="runby" name="run_by"><option value="telgoo5" @selected($t5Line)>Telgoo5 (changes go through Telgoo5)</option><option value="bss" @selected(! $t5Line)>The BSS (straight to {{ $l->carrier->name }})</option></select>
+                                <div class="hint">Moving to the BSS: the BSS renews, suspends and changes the line at {{ $l->carrier->name }} from now on. Telgoo5 still has the account: stop its renewals and autopay there, or both will act.</div></div>
                             <div class="field wide checks"><label><input type="checkbox" name="is_esim" value="1" @checked($l->is_esim)> eSIM</label></div>
                         </div>
                         <div class="form-foot"><button class="btn" type="submit">Save</button></div>

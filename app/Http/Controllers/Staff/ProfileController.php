@@ -102,11 +102,13 @@ class ProfileController
         $d = $request->validate(['dob' => ['nullable', 'date', 'before:-13 years', 'after:1900-01-01'],
             't5_account_number' => ['nullable', 'string', 'max:30'], 't5_enrollment_id' => ['nullable', 'string', 'max:20'], 't5_customer_id' => ['nullable', 'string', 'max:30']],
             ['dob.before' => 'Check the date of birth.']);
-        $d['managed_by'] = $request->boolean('telgoo5') ? 'telgoo5' : 'bss';
+        $to = $request->boolean('telgoo5') ? 'telgoo5' : 'bss';
         $d['t5_enrollment_id'] = isset($d['t5_enrollment_id']) ? strtoupper(trim($d['t5_enrollment_id'])) : null;
         $customer->update($d);
+        $moved = $customer->managed_by !== $to || $customer->lines()->where('managed_by', '!=', $to)->exists()
+            ? \App\Lines\RunBy::switchAccount($customer, $to, $request->user()->name.' <'.$request->user()->email.'>') : 0;
 
-        return back()->with('ok', 'Customer details saved.');
+        return back()->with('ok', 'Customer details saved.'.($moved ? ' '.$moved.' line(s) now run by '.($to === 'bss' ? 'the BSS' : 'Telgoo5').'.' : ''));
     }
 
     /** A line's device and its NetworkIP account ID. Admin. */
@@ -115,7 +117,8 @@ class ProfileController
         abort_unless($line->customer_id === $customer->id, 404);
         $this->mustBeVerified($request, $customer);
         $d = $request->validate(['imei' => ['nullable', 'digits_between:14,16'], 'make_model' => ['nullable', 'string', 'max:80'],
-            'netip_account_id' => ['nullable', 'regex:/^\d{4,20}$/'], 't5_enrollment_id' => ['nullable', 'string', 'max:20']],
+            'netip_account_id' => ['nullable', 'regex:/^\d{4,20}$/'], 't5_enrollment_id' => ['nullable', 'string', 'max:20'],
+            'run_by' => ['nullable', 'in:telgoo5,bss']],
             ['netip_account_id.regex' => 'The NetIP account ID is digits only.']);
         $line->update(['imei' => $d['imei'] ?? null, 'make_model' => $d['make_model'] ?? null, 'is_esim' => $request->boolean('is_esim'),
             't5_enrollment_id' => isset($d['t5_enrollment_id']) ? strtoupper(trim($d['t5_enrollment_id'])) : $line->t5_enrollment_id]);
@@ -123,7 +126,18 @@ class ProfileController
             $line->ildAccount->update(['netip_account_id' => $d['netip_account_id']]);
         }
 
-        return redirect()->route('staff.customers.show', [$customer, 'tab' => 'lines', 'line' => $line->id])->with('ok', 'Line '.$line->number().' saved.');
+        $note = '';
+        if (! empty($d['run_by']) && $d['run_by'] !== ($line->managed_by ?? 'bss')) {
+            $by = $request->user()->name.' <'.$request->user()->email.'>';
+            if ($d['run_by'] === 'bss' && $customer->managed_by === 'telgoo5') {
+                $customer->update(['managed_by' => 'bss']);   // otherwise the account keeps the line with Telgoo5
+            }
+            $missing = \App\Lines\RunBy::switchLine($line, $d['run_by'], $by);
+            $note = $d['run_by'] === 'bss' ? ' Now run by the BSS: Live status and changes go straight to '.$line->carrier?->name.'.'.($missing ? ' Still to set: '.$missing.'.' : '')
+                : ' Now run by Telgoo5.';
+        }
+
+        return redirect()->route('staff.customers.show', [$customer, 'tab' => 'lines', 'line' => $line->id])->with('ok', 'Line '.$line->number().' saved.'.$note);
     }
 
     /**
