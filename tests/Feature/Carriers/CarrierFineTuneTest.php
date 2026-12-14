@@ -74,7 +74,7 @@ class CarrierFineTuneTest extends StaffTestCase
         $this->get('/carriers/pwg')->assertOk()->assertSee('PWG support')->assertSee('Lookups')->assertSee('Line changes')
             ->assertSee('Is the SIM valid, free')->assertSee('live')->assertSee('Not built yet')->assertSee('not tested')->assertSee('Recent calls')->assertSee('QuerySIM');
 
-        $this->post('/carriers/pwg/functions/deactivate', ['enabled' => 1])->assertSessionHasErrors('function');   // not built for PWG
+        $this->post('/carriers/pwg/functions/sms', ['enabled' => 1])->assertSessionHasErrors('function');   // not built for PWG
         $this->post('/carriers/pwg/contacts', ['contacts' => [['name' => 'x', 'email' => 'not-an-email']]])->assertSessionHasErrors('contacts.0.email');
     }
 

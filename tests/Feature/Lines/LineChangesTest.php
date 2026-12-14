@@ -162,4 +162,15 @@ class LineChangesTest extends StaffTestCase
         $this->expectExceptionMessage('Voicemail is switched off for PWG');
         app(LineService::class)->resetVoicemail($line, 'test');
     }
+
+    public function test_the_new_functions_can_be_switched_on_on_the_carrier_page(): void
+    {
+        CarrierFunction::where('carrier_id', $this->pwg->id)->whereIn('function', ['change_number', 'network_tools'])->delete();
+        $this->staff('admin');
+        $this->get(route('staff.carriers.show', $this->pwg))->assertOk()->assertSee('Change number')->assertSee('Network tools')->assertSee('SwapMDN');
+        foreach (['change_sim', 'change_number', 'voicemail', 'network_tools', 'deactivate', 'reactivate'] as $f) {
+            $this->post(route('staff.carriers.function', [$this->pwg, $f]), ['enabled' => 1])->assertSessionHas('ok');
+        }
+        $this->assertSame(6, CarrierFunction::where('carrier_id', $this->pwg->id)->whereIn('function', ['change_sim', 'change_number', 'voicemail', 'network_tools', 'deactivate', 'reactivate'])->where('enabled', true)->count());
+    }
 }

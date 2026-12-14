@@ -87,7 +87,8 @@ final class Functions
      */
     public const BUILT = [
         'pwg' => ['sim_status' => 'live', 'line_details' => 'live', 'activate' => 'written', 'renew_plan' => 'written',
-            'change_plan' => 'written', 'billing_code' => 'written', 'suspend' => 'written', 'restore' => 'written', 'e911' => 'written', 'port_in' => 'written', 'device_check' => 'written'],
+            'change_plan' => 'written', 'billing_code' => 'written', 'suspend' => 'written', 'restore' => 'written', 'e911' => 'written', 'port_in' => 'written', 'device_check' => 'written',
+            'change_sim' => 'written', 'change_number' => 'written', 'voicemail' => 'written', 'network_tools' => 'written', 'deactivate' => 'written', 'reactivate' => 'written'],
         '321' => ['sim_status' => 'written', 'activate' => 'written', 'line_details' => 'written', 'suspend' => 'written',
             'restore' => 'written', 'deactivate' => 'written', 'adjust_balance' => 'written'],
     ];
@@ -96,7 +97,9 @@ final class Functions
     public const SENDS = [
         'pwg' => ['sim_status' => 'QuerySIM', 'line_details' => 'GetServiceInfo', 'activate' => 'Activate', 'renew_plan' => 'Purchase',
             'change_plan' => 'ChangePlan', 'billing_code' => 'ChangeBillingCode', 'suspend' => 'Hotline', 'restore' => 'RemoveHotline', 'e911' => 'AddWFC, UpdateE911Address',
-            'port_in' => 'ValidatePort, ActivatePortin, QueryPortInStatus, ModifyPortIn, CancelPortIn', 'device_check' => 'QueryDevice'],
+            'port_in' => 'ValidatePort, ActivatePortin, QueryPortInStatus, ModifyPortIn, CancelPortIn', 'device_check' => 'QueryDevice',
+            'change_sim' => 'SwapESN', 'change_number' => 'SwapMDN', 'voicemail' => 'ResetVoicemailPassword, ResetVoicemailLanguage',
+            'network_tools' => 'QueryHLR, CancelDeviceLocation', 'deactivate' => 'Disconnect', 'reactivate' => 'Reconnect'],
     ];
 
     public static function sends(string $carrier, string $key): ?string
