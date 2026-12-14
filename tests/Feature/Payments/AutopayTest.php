@@ -26,6 +26,9 @@ class AutopayTest extends StaffTestCase
         $this->artisan('billing-codes:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-billing-codes.json'), '--apply' => true]);
         $this->artisan('carrier-plans:load', ['carrier' => 'pwg', 'file' => base_path('database/data/pwg-plans.json'), '--apply' => true]);
         $this->artisan('plans:load', ['file' => base_path('database/data/ecomobile-plans.json'), '--apply' => true]);
+        $pwg = Carrier::where('code', 'pwg')->sole();
+        $pwg->update(['handled_by' => 'bss', 'settings' => ['suspend_plan' => '888'] + ($pwg->settings ?? [])]);
+        \App\Models\CarrierFunction::where('carrier_id', $pwg->id)->whereIn('function', ['renew_plan', 'change_plan', 'billing_code', 'suspend', 'restore'])->update(['enabled' => true]);
         config(['services.stripe' => ['secret_key' => 'sk_test_x', 'publishable_key' => 'pk_test_x', 'enabled' => true, 'timeout' => 30]]);
         Http::fake(function (Request $r) {
             $this->charges++;
@@ -60,6 +63,35 @@ class AutopayTest extends StaffTestCase
 
         $this->artisan('autopay:run')->expectsOutputToContain('Charged 0; wallet already enough 1;')->assertSuccessful();
         $this->assertSame(1, CardCharge::count());
+    }
+
+    /** The plan's autopay discount (card) comes off the price before tax, for the autopay charge and the renewal debit. */
+    public function test_the_plans_autopay_discount_lowers_the_charge_and_the_renewal(): void
+    {
+        [$c, $line] = $this->account();
+        $full = app(\App\Billing\RenewalPrice::class)->forLine($line);
+        Plan::where('code', 'ECO-1GB')->update(['autopay_discount_card_cents' => 200]);
+        $line->refresh();
+        $auto = app(\App\Billing\RenewalPrice::class)->forLine($line, null, true);
+        $this->assertSame([$full['price'] - 200, 200], [$auto['price'], $auto['discount']]);
+        $this->assertTrue(\App\Billing\RenewalPrice::autopays($line));
+
+        $this->artisan('autopay:run')->expectsOutputToContain('Charged 1;')->assertSuccessful();
+        $this->assertSame($auto['total'], CardCharge::sole()->amount_cents);
+        $this->assertSame($auto['total'], $c->fresh()->wallet_cents);
+
+        // at expiry the wallet pays the discounted renewal
+        $this->travel(11)->hours();
+        $this->artisan('lines:suspend-expired')->assertSuccessful();
+        $this->assertSame('active', $line->fresh()->status);
+        $this->assertSame(0, $c->fresh()->wallet_cents);
+        $debit = \App\Models\WalletEntry::where('customer_id', $c->id)->where('kind', 'debit')->sole();
+        $this->assertSame($auto['total'], $debit->amount_cents);
+        $this->assertStringContainsString('autopay discount $2.00', (string) $debit->note);
+
+        // without autopay: the full price
+        $c->update(['autopay' => false]);
+        $this->assertFalse(\App\Billing\RenewalPrice::autopays($line->fresh()));
     }
 
     public function test_a_declined_card_is_noted_and_tried_again_the_next_day(): void

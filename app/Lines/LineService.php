@@ -546,15 +546,16 @@ class LineService
      * Pays a top-up from the account wallet (docs/accounts-design.md): the period's price (multi-line discount, tax) is
      * debited first and given back (reversal) if the carrier refuses. Callers credit the payment to the wallet first.
      */
-    public function topUpFromWallet(Line $line, Plan $plan, string $by, string $channel = 'system'): string
+    public function topUpFromWallet(Line $line, Plan $plan, string $by, string $channel = 'system', bool $autopay = false): string
     {
         self::notTelgoo5($line);
         $customer = $line->customer ?? throw new LineProblem('This line has no account.');
         $type = match (true) { in_array($line->status, ['suspended', 'pending_payment'], true) => 'restore', $plan->id === $line->plan_id => 'renewal', default => 'plan_change' };
-        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan);
+        $price = app(\App\Billing\RenewalPrice::class)->forLine($line, $plan, $autopay && $type === 'renewal');
         $wallet = app(\App\Billing\Wallet::class);
         try {
-            $wallet->debit($customer, $price['total'], $type, $by, $channel, null, $line->id, $plan->code.' for '.$line->number());
+            $wallet->debit($customer, $price['total'], $type, $by, $channel, null, $line->id, $plan->code.' for '.$line->number()
+                .($price['discount'] ? ' (autopay discount '.\App\Support\Fmt::money($price['discount']).')' : ''));
         } catch (\App\Billing\InsufficientFunds $e) {
             throw new LineProblem($e->getMessage().' Add a payment first.');
         }
@@ -651,10 +652,12 @@ class LineService
             ->get()->filter(fn (Line $l) => $l->plan->service_type !== 'postpaid' && $l->carrier->setting('suspend_plan') !== '');
         foreach ($due as $line) {
             try {
-                // The account wallet pays the renewal when it holds the period's price; otherwise non-payment suspension.
-                if ($line->customer && $line->customer->wallet_cents >= app(\App\Billing\RenewalPrice::class)->forLine($line)['total']) {
+                // The account wallet pays the renewal when it holds the period's price (with the plan's autopay discount
+                // when the account is on autopay); otherwise non-payment suspension.
+                $autopay = \App\Billing\RenewalPrice::autopays($line);
+                if ($line->customer && $line->customer->wallet_cents >= app(\App\Billing\RenewalPrice::class)->forLine($line, null, $autopay)['total']) {
                     try {
-                        $this->topUpFromWallet($line, $line->plan, $by);
+                        $this->topUpFromWallet($line, $line->plan, $by, 'system', $autopay);
                         $done++;
 
                         continue;

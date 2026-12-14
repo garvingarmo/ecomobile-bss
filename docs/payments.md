@@ -48,4 +48,6 @@ a card, which checks the login only (RESULT 1 or 26 = login refused; any other a
    is charged for the renewals' total minus the wallet; one try per account per day (reference autopay-<id>-<date>);
    at expiry `lines:suspend-expired` renews from the wallet as always. A declined card or no card puts an "Autopay: …"
    note on the line (cleared on the next success). Staff: Billing > Autopay (CSR Manager, reason; on needs a card it
-   can charge). Telgoo5 accounts keep Telgoo5's autopay. Not yet: the plan's autopay discount, customer receipts.
+   can charge). Telgoo5 accounts keep Telgoo5's autopay. The plan's autopay discount (card) comes off the price before
+   tax for autopay renewals (RenewalPrice::autopays: autopay on, a chargeable card, same plan renewed): the autopay
+   charge and the wallet debit at expiry both use it. Not yet: customer receipts.

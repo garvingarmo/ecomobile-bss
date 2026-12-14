@@ -177,6 +177,11 @@
             $apHours = (int) \App\Support\Settings::get('plans.autopay_hours_before');
             $apNext = $c->lines->filter(fn ($l) => in_array($l->status, ['active', 'hotlined'], true) && $l->paid_through)->sortBy('paid_through')->first();
             $apLast = \App\Models\CardCharge::where('customer_id', $c->id)->where('reference', 'like', 'autopay-%')->latest('id')->first();
+            try {
+                $apPrice = $apNext && $apNext->plan->autopay_allowed !== false ? app(\App\Billing\RenewalPrice::class)->forLine($apNext, null, true) : null;
+            } catch (\Throwable) {
+                $apPrice = null;
+            }
         @endphp
         <x-section title="Autopay" :lead="'Before a plan expires ('.$apHours.' h), the main card is charged for what the wallet is short of; the line then renews from the wallet. A declined card is tried again daily until expiry.'">
             <x-slot:actions><span class="pf-chip {{ $c->autopay ? '' : 'grey' }}">{{ $c->autopay ? 'On' : 'Off' }}</span></x-slot:actions>
@@ -184,6 +189,7 @@
             <x-facts cols="2" :items="[
                 'Card it charges' => $apCard ? $apCard->label().($apCard->expires() ? ' · expires '.$apCard->expires() : '') : 'None yet (add a card; its processor\'s card payments must be on)',
                 'Next renewal' => $apNext ? $apNext->numberLabel().' on '.Fmt::dateTime($apNext->paid_through).($c->autopay ? ' · charged from '.Fmt::dateTime($apNext->paid_through->copy()->subHours($apHours)) : '') : '–',
+                'Renewal with autopay' => $apPrice ? Fmt::money($apPrice['total']).($apPrice['discount'] ? ' (autopay discount '.Fmt::money($apPrice['discount']).' off the plan price)' : ' (this plan has no autopay discount)') : ($apNext ? 'This plan does not allow autopay' : '–'),
                 'Last autopay charge' => $apLast ? Fmt::money($apLast->amount_cents).' · '.Fmt::label($apLast->status).' · '.Fmt::dateTime($apLast->created_at).($apLast->status !== 'succeeded' ? ' ('.$apLast->message.')' : '') : 'None yet',
             ]" />
             @if (auth()->user()->hasRole('csr_manager'))

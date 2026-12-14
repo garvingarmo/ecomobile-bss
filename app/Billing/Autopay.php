@@ -32,7 +32,8 @@ class Autopay
             if ($due->isEmpty()) {
                 continue;
             }
-            $needed = (int) $due->sum(fn (Line $l) => $this->price->forLine($l)['total']) - (int) $c->fresh()->wallet_cents;
+            // the renewals at autopay price (the plan's autopay discount): what the wallet will be debited at expiry
+            $needed = (int) $due->sum(fn (Line $l) => $this->price->forLine($l, null, $l->plan->autopay_allowed !== false)['total']) - (int) $c->fresh()->wallet_cents;
             if ($needed <= 0) {
                 $out['covered']++;   // the wallet already holds the renewals
 
