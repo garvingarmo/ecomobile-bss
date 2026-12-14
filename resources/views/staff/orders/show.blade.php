@@ -10,7 +10,7 @@
         <x-slot:actions><a class="btn ghost" href="{{ route('staff.orders.queue') }}">Order queue</a><a class="btn ghost" href="{{ route('staff.orders.new') }}">New activation</a>@if ($order->customerRecord?->status === 'active')<a class="btn ghost" href="{{ route('staff.orders.add-line', ['customer' => $order->customer_id]) }}">Add a line</a>@endif</x-slot:actions>
     </x-head>
 
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
     <x-section flush>
         <div class="table-scroll"><table>
             <thead><tr><th>#</th><th>Network</th><th>Plan</th><th>Retail</th><th>Status</th><th>Number</th><th>SIM</th><th>Wi-Fi Calling</th><th>Message</th></tr></thead>

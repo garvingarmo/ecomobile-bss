@@ -21,7 +21,7 @@
             <a class="btn ghost" href="{{ route('staff.queue', ['carrier' => $carrier->code]) }}">Queue</a>
         </x-slot:actions>
     </x-head>
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     <div class="stats">
         <div class="stat"><div class="n">{{ ($queue['waiting']->n ?? 0) + ($queue['sending']->n ?? 0) }}</div><div class="l">requests waiting{{ isset($queue['waiting']) ? ' · oldest '.\Illuminate\Support\Carbon::parse($queue['waiting']->oldest)->diffForHumans() : '' }}</div></div>

@@ -10,7 +10,7 @@
         <x-slot:meta>{{ $i['kind'] }} · {!! Fmt::badge($tone, $label) !!}</x-slot:meta>
         <x-slot:actions>@isset($i['carrier'])<a class="btn ghost" href="{{ route('staff.carriers.show', $i['carrier']) }}">Carrier page</a>@endisset</x-slot:actions>
     </x-head>
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     @if (\App\Integrations\IntegrationTester::testable($key))
         @php

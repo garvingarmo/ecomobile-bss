@@ -3,6 +3,7 @@
  * needs no 'unsafe-inline' for scripts).
  * - data-confirm="Question?" on a form asks before it is sent.
  * - a posting form's button shows "Working…" with a spinner once sent (data-busy sets the words, data-no-busy opts out).
+ * - the message that comes back ([data-flash]) moves into the box the form was in, and the page scrolls there.
  * - bssPlaces: the address search on every address form (Google Places through eco-places.js, as in the dealer
  *   portal): any …address1 / …street1 field; picking a suggestion fills the form's apt, city, state and ZIP.
  * - form[data-maps-test]: the Google Maps Test button (Settings > Integrations). The key only works from these pages,
@@ -68,6 +69,53 @@
             button.setAttribute('aria-busy', 'true');
         }, 0);
     });
+    // The answer to a form shows in the box the form is in (owner, Dec 14 2026: "all the responses near or under the
+    // function"). When a form is sent, its box is remembered; when the page comes back with a message ([data-flash]:
+    // done, a warning, an error), the message moves into that box and the page scrolls to it.
+    var boxOf = function (form) { return form.closest('section, details.section'); };
+    var boxTitle = function (box) {
+        var h = box && box.querySelector('h2, summary, .edit-summary, .ln-num');
+        return h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
+    };
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented || !form || !form.getAttribute || (form.getAttribute('method') || '').toLowerCase() !== 'post') { return; }
+        var box = boxOf(form);
+        if (!box) { return; }
+        var all = Array.prototype.slice.call(document.querySelectorAll('section, details.section'));
+        try {
+            sessionStorage.setItem('bss-last-box', JSON.stringify({path: location.pathname, title: boxTitle(box), index: all.indexOf(box)}));
+        } catch (err) { /* storage off: the message stays at the top */ }
+    });
+    var messagesInPlace = function () {
+        var last = null;
+        try { last = JSON.parse(sessionStorage.getItem('bss-last-box') || 'null'); sessionStorage.removeItem('bss-last-box'); } catch (err) { return; }
+        var flashes = document.querySelectorAll('[data-flash]');
+        if (!last || last.path !== location.pathname || !flashes.length) { return; }
+        var all = Array.prototype.slice.call(document.querySelectorAll('section, details.section'));
+        var box = (last.title && all.filter(function (b) { return boxTitle(b) === last.title; })[0]) || all[last.index];
+        if (!box || box.contains(flashes[0])) { return; }
+        if (box.tagName === 'DETAILS') { box.open = true; }
+        var into = box.querySelector('.section-body') || box;
+        var at = into.firstChild;
+        Array.prototype.forEach.call(flashes, function (m) {
+            m.classList.add('in-box');
+            into.insertBefore(m, at);
+        });
+        // after the browser's own scroll restore on load
+        var go = function () {
+            // room for whatever stays stuck at the top (e.g. the profile's tabs)
+            var stuck = 0;
+            Array.prototype.forEach.call(document.querySelectorAll('.pf-tabs, [data-pf-tabs], .mobilebar, .top'), function (el) {
+                var st = getComputedStyle(el);
+                if (st.position === 'sticky' || st.position === 'fixed') { stuck = Math.max(stuck, el.getBoundingClientRect().bottom); }
+            });
+            window.scrollTo(0, Math.max(0, box.getBoundingClientRect().top + window.scrollY - stuck - 16));
+        };
+        if (document.readyState === 'complete') { setTimeout(go, 0); } else { window.addEventListener('load', function () { setTimeout(go, 0); }); }
+    };
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', messagesInPlace); } else { messagesInPlace(); }
+
     // Back to a page from the browser's cache: buttons are usable again.
     window.addEventListener('pageshow', function () {
         Array.prototype.forEach.call(document.querySelectorAll('button.busy'), function (b) {

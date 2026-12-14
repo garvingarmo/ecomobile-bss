@@ -70,7 +70,7 @@
 
     @if ($admin)
         <x-section title="Add or update a feature" lead="An existing code is updated.">
-            @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+            @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
             <form method="post" action="{{ route('staff.carriers.features.create', $carrier) }}">
                 @csrf
                 <div class="form-grid">

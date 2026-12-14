@@ -583,3 +583,6 @@ details.fold[open] > summary::before { content: '▾ '; }
 .ln-live .live-sub:first-of-type { margin-top: 8px; }
 .live-table { width: 100%; font-size: 13.5px; }
 .live-table th, .live-table td { padding: 7px 10px 7px 0; text-align: left; border-bottom: 1px solid #eef1f6; }
+
+/* A message moved into the box whose form was sent (staff.js). */
+.msg.in-box { margin: 0 0 12px; }

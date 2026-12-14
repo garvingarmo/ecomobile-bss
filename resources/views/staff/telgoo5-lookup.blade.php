@@ -66,7 +66,7 @@
             </div>
         </section>
 
-        @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+        @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
         @if ($line && $line->t5_diff)<div class="msg warn">The BSS copy of this line is out of step with Telgoo5: {{ \App\Http\Controllers\Staff\Telgoo5Controller::describe($line->t5_diff) }}.</div>@endif
 
         <nav class="pf-tabs" aria-label="Customer sections" data-pf-tabs>

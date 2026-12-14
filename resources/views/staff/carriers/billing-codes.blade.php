@@ -5,7 +5,7 @@
     <x-head :title="$carrier->name" :status="$carrier->status" :back="route('staff.carriers')" back-label="Carriers">
         <x-slot:tabs>@include('staff.carriers._tabs')</x-slot:tabs>
     </x-head>
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     <x-section title="Billing codes" :lead="'The wholesale rate is tied to each line through its billing code. Each '.$carrier->name.' plan names the code its new lines are activated on. Open a code for its rules and rate history.'" flush>
         @if ($codes->isEmpty())

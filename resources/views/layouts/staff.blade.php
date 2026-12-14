@@ -54,8 +54,8 @@
         @endauth
         {{-- a page that shows its messages itself (e.g. the customer profile, under its header) says so with @section('own-messages') --}}
         @unless (View::hasSection('own-messages'))
-            @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
-            @if (session('warn'))<div class="msg warn">{{ session('warn') }}</div>@endif
+            @if (session('ok'))<div class="msg ok" data-flash>{{ session('ok') }}</div>@endif
+            @if (session('warn'))<div class="msg warn" data-flash>{{ session('warn') }}</div>@endif
         @endunless
         @yield('content')
     </main>

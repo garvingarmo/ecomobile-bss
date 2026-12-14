@@ -25,7 +25,7 @@
     <main class="auth-side">
         <div class="auth-mobile-logo"><img src="{{ asset('img/brand/ecomobile-horizontal-white.svg') }}" alt="EcoMobile"></div>
         <div class="auth-card">
-            @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
+            @if (session('ok'))<div class="msg ok" data-flash>{{ session('ok') }}</div>@endif
             @yield('content')
         </div>
     </main>

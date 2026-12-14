@@ -71,8 +71,8 @@
     </section>
 
     {{-- messages of the last action, under the header (owner, Dec 13 2026: not above it) --}}
-    @if (session('ok'))<div class="msg ok">{{ session('ok') }}</div>@endif
-    @if (session('warn'))<div class="msg warn">{{ session('warn') }}</div>@endif
+    @if (session('ok'))<div class="msg ok" data-flash>{{ session('ok') }}</div>@endif
+    @if (session('warn'))<div class="msg warn" data-flash>{{ session('warn') }}</div>@endif
 
     @if (session('resync'))
         <x-section title="Resync" lead="Read again just now from where each part is kept. Also saved as a note." class="pf-resync">
@@ -85,7 +85,7 @@
     @endif
 
     @if ($t5Down)<div class="msg warn">Telgoo5: {{ $t5Down }}</div>@endif
-    @if ($errors->any() && ! $errors->hasAny(['pin', 'reason', 'id_type']))<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any() && ! $errors->hasAny(['pin', 'reason', 'id_type']))<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     @if (! $v)
         {{-- CPNI: personal details, line details, billing and notes stay hidden until the caller is verified --}}

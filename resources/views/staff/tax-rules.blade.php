@@ -30,7 +30,7 @@
 
     @if ($admin)
         <x-section title="Add a tax rule">
-            @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+            @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
             <form method="post" action="{{ route('staff.tax-rules.create') }}">
                 @csrf
                 <div class="form-grid">

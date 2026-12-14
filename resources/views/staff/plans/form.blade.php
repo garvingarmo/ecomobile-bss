@@ -21,7 +21,7 @@
     @endphp
     <x-head :title="$plan->exists ? 'Edit '.$plan->name : 'New plan'" :back="$plan->exists ? route('staff.plans.show', $plan) : route('staff.plans')" :back-label="$plan->exists ? $plan->name : 'Plans'"
         :lead="$plan->exists ? 'Details only: price, carriers and status are set on the plan page.' : 'Starts as a draft. Then set its price and carrier on the plan page.'" />
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     <form method="post" action="{{ $plan->exists ? route('staff.plans.update', $plan) : route('staff.plans.store') }}">
         @csrf

@@ -7,7 +7,7 @@
     <x-head :title="$code->code" :status="$code->status" :back="route('staff.carriers.billing-codes', $carrier)" :back-label="$carrier->name.' billing codes'">
         <x-slot:meta><span>Name <b>{{ $code->name }}</b></span><span>Per month <b>{{ Fmt::money($code->costOn()) }}</b></span><span>Plans on it <b>{{ $code->plans->pluck('code')->implode(', ') ?: 'none' }}</b></span></x-slot:meta>
     </x-head>
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     @php
         $C = \App\Models\CarrierBillingCode::class;

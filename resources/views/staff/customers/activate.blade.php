@@ -5,7 +5,7 @@
         lead="The SIM is checked first (BSS inventory when it is there, then the carrier must say it can be activated); nothing is sent if it fails. Then the line is activated on the plan's carrier plan and billing code.">
         <x-slot:meta><span>Customer <b>{{ $customer->name() }}</b></span><span>Account <b class="code">{{ $customer->accountLabel() }}</b></span></x-slot:meta>
     </x-head>
-    @if ($errors->any())<div class="msg bad">{{ $errors->first() }}</div>@endif
+    @if ($errors->any())<div class="msg bad" data-flash>{{ $errors->first() }}</div>@endif
 
     <x-section>
         <form method="post" action="{{ route('staff.customers.lines.store', $customer) }}">
