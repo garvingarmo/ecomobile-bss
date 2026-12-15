@@ -586,3 +586,7 @@ details.fold[open] > summary::before { content: '▾ '; }
 
 /* A message moved into the box whose form was sent (staff.js). */
 .msg.in-box { margin: 0 0 12px; }
+
+/* Customer information → Addresses: an address being changed takes the whole row, so its form has room. */
+.addr-col:has(details[open]) { grid-column: 1 / -1; }
+.addr-col details[open] .form-grid { max-width: 760px; }

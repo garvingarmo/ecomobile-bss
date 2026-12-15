@@ -24,7 +24,7 @@
         <div class="block-label" style="margin:18px 0 4px">Addresses</div>
         <p class="hint" style="margin:0 0 10px">The physical address is also the 911 address: lines without their own E911 address use it for Wi-Fi Calling.</p>
         <div class="pf-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr))">
-            <div>
+            <div class="addr-col">
                 <div class="block-label">Physical address (911)</div>
                 <p style="margin:0 0 6px">{{ $c->address() ?? 'Not set.' }}</p>
                 @if ($admin)
@@ -48,7 +48,7 @@
                 @php
                     $a = $c->addresses->firstWhere('kind', $kind);
                 @endphp
-                <div>
+                <div class="addr-col">
                     <div class="block-label">{{ $label }}</div>
                     <p style="margin:0 0 6px">{{ $a?->text() ?? 'Not set (the physical address is used).' }}</p>
                     @if ($admin)
